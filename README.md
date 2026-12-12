@@ -29,6 +29,14 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.4.1 (12-12-2026)
+
+Onda Viaje:
+- **Horas fijas** de una emisora, de un **episodio pendiente** (dura lo que dure) o de **tu música**. Al añadir una, se sugiere la siguiente hora libre: el final de la última o, si no hay, la siguiente hora en punto. La fila de añadir es más compacta.
+- **Cuándo suena cada episodio**: «Cuando encaje» (como antes), «Al empezar», «Al final» o «A una hora…», que lo pone en la fila de horas fijas.
+- **La mezcla sólo cuenta lo que hay**: sin canciones, sin emisoras elegidas o sin podcasts pendientes, esa parte no aparece y se dice por qué.
+- **Conexión**: en lugar de «Buena / Irregular / Sin conexión», una casilla «Viajaré sin cobertura (sólo lo descargado y tu música)». El aviso de descargar los episodios sale siempre que el plan tenga alguno sin descargar.
+
 ## Onda 2.4.0 (12-12-2026)
 
 - **La letra de las canciones**, apagada hasta que se activa en Ajustes, «Qué está sonando». Se busca en LRCLIB, una base abierta de letras (se envían artista y título). Un botón «Letra» bajo el título, y también en el tocadiscos y en «Clásica», abre su pantalla; sólo aparece si hay letra.

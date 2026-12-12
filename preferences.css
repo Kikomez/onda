@@ -404,3 +404,13 @@ html.fx .lyrBtn{background:rgb(0 0 0/.38);color:#eef0f5}
 #deck .dkLy,#clasica .clLy{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:max(12px,env(safe-area-inset-right));z-index:2;min-height:44px;padding:0 16px;border-radius:22px;background:rgb(255 255 255/.14);color:#eef1f6;font-weight:700;font-size:.9375rem;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 #clasica.land .clLy{top:auto;bottom:max(8px,env(safe-area-inset-bottom))}
 html.driving #letra{visibility:hidden}
+/* 2.4.1 · viaje: horas fijas compactas, «cuándo» de cada episodio y mezcla sólo con lo que hay */
+.taddfix{grid-template-columns:auto minmax(0,1fr) 58px}
+#tripBody .taddfix .tft input{width:8.6em;padding-inline:8px}
+#tripBody .taddfix .tfm input{padding-inline:6px;text-align:center}
+.taddfix .tfm input:disabled{opacity:.35}
+.taddfix select{min-width:0;width:100%;text-overflow:ellipsis}
+.teps li{display:flex;flex-direction:column;gap:4px}
+.teps .twhen{display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:.75rem;color:var(--mute);padding:0 4px 4px;background:none;width:auto;align-self:flex-end}
+#tripBody .twhen select{width:auto;min-height:34px;padding:4px 8px;font-size:.8125rem}
+.tmix.solo{cursor:default}

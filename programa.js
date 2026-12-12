@@ -407,8 +407,30 @@ const bmb=b=>b.t==='radio'?blen(b)/60*MBmin(KBs(b.station)):b.t==='ep'&&app.dlSt
 const tripLogo=(size,hue=TRIP_HUE)=>`<i class="plogo" style="width:${size}px;height:${size}px;background:linear-gradient(140deg,hsl(${hue} 70% 58%),hsl(${(hue+40)%360} 65% 42%));font-size:${Math.round(size*.46)}px"><svg aria-hidden="true" viewBox="0 0 24 24" width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 20 9 4h6l5 16M12 5v4m0 3v3m0 3v4"/></svg></i>`;
 const tripName=c=>c.name?.trim()||`Viaje de ${fmtMin(c.dur*60)}`;
 let viajes=st.get('viajes',[]);      // hasta 5 viajes guardados; el último usado, primero
-let tc=null,tmode='form',tplan=null,tdel=false,askT=0,barT=0,tpoll=0;
-const newCfg=()=>({id:'v'+Date.now().toString(36),name:'',dur:120,mix:{m:40,r:30,p:30},st:app.favStations().slice(0,2),excl:[],fixed:[],conn:'buena',data:0,whole:true});
+let tc=null,tmode='form',tplan=null,tdel=false,askT=0,barT=0,tpoll=0,fixPick=null,fixT=null;
+const newCfg=()=>({id:'v'+Date.now().toString(36),name:'',dur:120,mix:{m:40,r:30,p:30},st:app.favStations().slice(0,2),excl:[],when:{},fixed:[],conn:'buena',data:0,whole:true});
+// una hora fija puede ser una emisora, un episodio pendiente o tu música (las de versiones anteriores eran siempre emisora)
+const fixKind=f=>f.kind||(f.epId?'ep':f.station?'radio':'music');
+const fixName=(f,pend)=>{const k=fixKind(f);return k==='radio'?f.station?.name||'Radio':k==='ep'?(pend.find(x=>x.ep.id===f.epId)?.ep.name||f.epName||'Episodio'):'Mi música'};
+// lo que hay para el viaje: canciones, emisoras elegidas y episodios pendientes (sin cobertura, sólo lo descargado)
+function avail(c){
+  const off=c.conn==='none',fixedEps=new Set((c.fixed||[]).filter(f=>fixKind(f)==='ep').map(f=>f.epId));
+  return {m:app.files().some(f=>f.dur>0),r:!off&&(c.st||[]).length>0,p:app.pendingList().some(x=>!c.excl.includes(x.ep.id)&&!fixedEps.has(x.ep.id)&&x.left>0&&(!off||x.dl))};
+}
+// la mezcla sólo entre lo que hay: lo que no hay cuenta 0 y el resto se reparte en proporción
+function effMix(c,av=avail(c)){
+  const m=av.m?c.mix.m:0,r=av.r?c.mix.r:0,p=av.p?c.mix.p:0,s=m+r+p;
+  if(!s){const n=(av.m?1:0)+(av.r?1:0)+(av.p?1:0);return n?{m:av.m?Math.round(100/n):0,r:av.r?Math.round(100/n):0,p:av.p?100-Math.round(100/n)*((av.m?1:0)+(av.r?1:0)):0}:{m:0,r:0,p:0}}
+  const M=Math.round(m/s*100),R=Math.round(r/s*100);return {m:M,r:R,p:av.p?100-M-R:0,...(!av.p?{r:100-M}:{})};
+}
+// la hora libre que se sugiere: el final de la última hora fija o, si no hay, la siguiente hora en punto
+function suggestFix(c){
+  const pend=app.pendingList();let end=-1;
+  for(const f of c.fixed||[]){const len=fixKind(f)==='ep'?(pend.find(x=>x.ep.id===f.epId)?.left||0):f.min*60;end=Math.max(end,secs(f.t)+len)}
+  if(end<0){const d=new Date();end=(d.getHours()+1)*3600}
+  end=Math.ceil(end/60)*60%86400;
+  return `${String(Math.floor(end/3600)).padStart(2,'0')}:${String(Math.floor(end%3600/60)).padStart(2,'0')}:00`;
+}
 const copy=o=>JSON.parse(JSON.stringify(o));
 
 /* ---------- canciones al azar que suman lo más cerca posible de un tiempo, sin repetir hasta agotar la lista ---------- */
@@ -460,29 +482,44 @@ function interleave(eps,R,M,sts,pick,stI,span){
 function buildPlan(c,t0=Date.now()){
   const off=c.conn==='none',end=t0+c.dur*60e3,notes=[],pick=songPicker(),stI={i:0};
   const sts=off?[]:c.st||[],hasM=app.files().some(f=>f.dur>0);
-  // 1 · las horas fijas: nada las pisa
-  const fx=[];
+  // 1 · las horas fijas (una emisora, un episodio o tu música): nada las pisa
+  const fx=[],allPend=app.pendingList(),fixedEps=new Set();
   for(const f of c.fixed||[]){
     let ts=dayAt(f.t,t0);if(ts<t0)ts+=864e5;
-    const nm=`${hhmm(f.t)} · ${f.station?.name||'Radio'}`;
+    const k=fixKind(f),nm=`${hhmm(f.t)} · ${fixName(f,allPend)}`;
+    if(k==='ep')fixedEps.add(f.epId);
     if(ts>=end){notes.push(`${nm}: es después de la llegada.`);continue}
-    if(off){notes.push(`${nm}: sin conexión no hay radio.`);continue}
-    fx.push({t:'radio',station:f.station,min:f.min,at:{m:'abs',ts}});
+    if(k==='radio'){if(off){notes.push(`${nm}: sin cobertura no hay radio.`);continue}fx.push({t:'radio',station:f.station,min:f.min,at:{m:'abs',ts}})}
+    else if(k==='ep'){const x=allPend.find(x=>x.ep.id===f.epId);
+      if(!x){notes.push(`${nm}: ya no está pendiente.`);continue}
+      if(off&&!x.dl){notes.push(`${nm}: sin cobertura hay que descargarlo antes.`);continue}
+      fx.push({t:'ep',ep:x.ep,len:x.left,at:{m:'abs',ts}})}
+    else{if(!hasM){notes.push(`${nm}: no hay canciones en Mi música.`);continue}fx.push({t:'music',min:f.min,at:{m:'abs',ts}})}
   }
   fx.sort((a,b)=>a.at.ts-b.at.ts);
-  fx.forEach((f,k)=>{const nx=fx[k+1]?.at.ts??end;f.min=Math.max(1,Math.min(f.min,(nx-f.at.ts)/60e3))});
+  for(let k=0;k<fx.length;k++){const f=fx[k],nx=fx[k+1]?.at.ts??end,room=(nx-f.at.ts)/60e3;
+    if(f.t==='ep'){if(f.len/60>room+.5&&c.whole){notes.push(`${clockS(f.at.ts)} · ${f.ep.name}: no cabe entero antes de lo siguiente.`);fx.splice(k--,1)}continue}
+    f.min=Math.max(1,Math.min(f.min,room));
+    if(f.t==='music'){f.songs=pick(f.min*60);delete f.min}}
   const segs=[];let t=t0;
-  for(const f of fx){segs.push({from:t,to:Math.max(t,f.at.ts),eps:[]});segs.push(f);t=f.at.ts+f.min*60e3}
+  for(const f of fx){segs.push({from:t,to:Math.max(t,f.at.ts),eps:[]});segs.push(f);t=f.at.ts+blen(f)*1000}
   segs.push({from:t,to:Math.max(t,end),eps:[]});
+  // (cada hora fija ocupa su duración: un episodio, lo que dure; una emisora o tu música, sus minutos)
   const gs=segs.filter(x=>!x.t);gs.forEach(g=>g.free=(g.to-g.from)/1000);
   const F=gs.reduce((a,g)=>a+g.free,0);
-  // 2 · los episodios elegidos, enteros (el empezado primero), en el primer hueco donde caben
-  const pend=app.pendingList().filter(x=>!c.excl.includes(x.ep.id)&&x.left>0&&(!off||x.dl));
-  const m=hasM?c.mix.m:0,r=sts.length?c.mix.r:0,p=pend.length?c.mix.p:0,sum=m+r+p;
-  const nofit=[];
+  // 2 · los episodios elegidos, enteros (el empezado primero): los de «al empezar» y «al final», en su sitio;
+  //     los demás, en el primer hueco donde caben y hasta la parte de podcasts de la mezcla
+  const pend=allPend.filter(x=>!c.excl.includes(x.ep.id)&&!fixedEps.has(x.ep.id)&&x.left>0&&(!off||x.dl));
+  const mx=effMix(c,{m:hasM,r:sts.length>0,p:pend.length>0}),m=mx.m,r=mx.r,p=mx.p,sum=m+r+p;
+  const nofit=[],when=c.when||{};gs.forEach(g=>{g.first=[];g.last=[]});
+  let used=0;
+  for(const [w,g] of [['start',gs[0]],['end',gs[gs.length-1]]])for(const x of pend.filter(x=>when[x.ep.id]===w)){
+    if(!g||(g.free<x.left&&c.whole)){nofit.push(x);continue}
+    g[w==='start'?'first':'last'].push({t:'ep',ep:x.ep,len:x.left,at:null});g.free=Math.max(0,g.free-x.left);used+=x.left;
+  }
   if(sum){
-    const Tp=F*p/sum;let used=0;
-    for(const x of pend){
+    const Tp=F*p/sum;
+    for(const x of pend.filter(x=>!when[x.ep.id]||when[x.ep.id]==='auto')){
       if(used+x.left>Tp*1.25+300){nofit.push(x);continue}
       let g=gs.find(g=>g.free>=x.left);
       if(!g&&!c.whole&&gs.length)g=gs.reduce((a,b)=>b.free>a.free?b:a);
@@ -502,8 +539,8 @@ function buildPlan(c,t0=Date.now()){
   const blocks=[];
   segs.forEach(sg=>{
     if(sg.t){blocks.push(sg);return}
-    const sh=F2?sg.free/F2:0;
-    blocks.push(...interleave(sg.eps,R*sh,M*sh,sts,pick,stI,sg));
+    const sh=F2?sg.free/F2:0,a=sg.first.reduce((s,b)=>s+b.len*1000,0),z=sg.last.reduce((s,b)=>s+b.len*1000,0);
+    blocks.push(...sg.first,...interleave(sg.eps,R*sh,M*sh,sts,pick,stI,{from:sg.from+a,to:Math.max(sg.from+a,sg.to-z)}),...sg.last);
   });
   if(!blocks.length)notes.push('No hay nada que poner: añade emisoras a Favoritas, canciones a Mi música o sigue algún podcast.');
   return {blocks:merge(blocks),notes,nofit,start:t0,arrive:end};
@@ -604,17 +641,20 @@ function onTripCard(a){
 function openTrip(mode){
   tmode=mode;tdel=false;
   if(mode==='form'&&!tc)tc=viajes[0]?copy(viajes[0]):newCfg();
-  if(tc)tc.st=(tc.st||[]).filter(Boolean);
+  if(tc){tc.st=(tc.st||[]).filter(Boolean);tc.when=tc.when||{};if(tc.conn!=='none')tc.conn='buena'}
+  if(mode==='form'){fixPick=null;fixT=null}
   $('#tripSheet').hidden=false;renderTrip();
   clearInterval(tpoll);tpoll=setInterval(()=>{if($('#tripSheet').hidden){clearInterval(tpoll);return}if(tmode==='plan'&&$('#tripBody [data-dlst]'))renderTrip(true);if(tmode==='live')renderTrip(true)},3000);
 }
 function closeTrip(){$('#tripSheet').hidden=true;clearInterval(tpoll);paint()}
-const mixHtml=x=>`<div class="tmix" id="tMix" role="slider" aria-label="Mezcla" aria-valuetext="Música ${x.m} %, radio ${x.r} %, podcasts ${x.p} %"><i class="k-mus" style="flex-basis:${x.m}%">${x.m>=22?'Música<br>':''}${x.m>=8?x.m+' %':''}</i><i class="k-rad" style="flex-basis:${x.r}%">${x.r>=22?'Radio<br>':''}${x.r>=8?x.r+' %':''}</i><i class="k-pod" style="flex-basis:${x.p}%">${x.p>=22?'Podcasts<br>':''}${x.p>=8?x.p+' %':''}</i></div>`;
+const mixHtml=x=>`<div class="tmix${[x.m,x.r,x.p].filter(v=>v>0).length<2?' solo':''}" id="tMix" role="slider" aria-label="Mezcla" aria-valuetext="Música ${x.m} %, radio ${x.r} %, podcasts ${x.p} %"><i class="k-mus" style="flex-basis:${x.m}%">${x.m>=22?'Música<br>':''}${x.m>=8?x.m+' %':''}</i><i class="k-rad" style="flex-basis:${x.r}%">${x.r>=22?'Radio<br>':''}${x.r>=8?x.r+' %':''}</i><i class="k-pod" style="flex-basis:${x.p}%">${x.p>=22?'Podcasts<br>':''}${x.p>=8?x.p+' %':''}</i></div>`;
 const PRESETS=[['Más música',{m:60,r:25,p:15}],['Equilibrada',{m:40,r:30,p:30}],['Más charla',{m:20,r:35,p:45}]];
 const DURS=[30,60,90,120,180,240];
 const DATA=[[0,'Sin límite'],[100,'100 MB'],[300,'300 MB'],[500,'500 MB'],[1000,'1 GB'],[2000,'2 GB']];
 function formHtml(){
-  const c=tc,fav=app.favStations(),pend=app.pendingList();
+  const c=tc,fav=app.favStations(),pend=app.pendingList(),av=avail(c),when=c.when||{};
+  const fixedEps=new Set(c.fixed.filter(f=>fixKind(f)==='ep').map(f=>f.epId));
+  const miss=[!av.m&&'sin canciones en Mi música',!av.r&&(c.conn==='none'?'sin cobertura no hay radio':'sin emisoras elegidas'),!av.p&&'sin podcasts pendientes elegidos'].filter(Boolean);
   const sel=pend.filter(x=>!c.excl.includes(x.ep.id));
   const nofit=new Set((tplan?.nofit||[]).map(x=>x.ep.id));
   const hh=String(Math.floor(c.dur/60)).padStart(2,'0')+':'+String(c.dur%60).padStart(2,'0');
@@ -625,19 +665,25 @@ function formHtml(){
     <div class="chips wrap">${DURS.map(d=>`<button data-tv="dur" data-d="${d}" class="${c.dur===d?'on':''}">${fmtMin(d*60)}</button>`).join('')}</div>
     <label class="tlab">Otra duración (horas:minutos)<input type="time" id="tvDur" value="${hh}"></label>
     <p class="thint">Si sales ahora, llegada hacia las ${clock(Date.now()+c.dur*60e3)}.</p></section>
-  <section class="pe"><h3>Mezcla</h3>${mixHtml(c.mix)}
-    <div class="chips wrap">${PRESETS.map(([n,x])=>`<button data-tv="mix" data-m="${x.m},${x.r},${x.p}" class="${c.mix.m===x.m&&c.mix.r===x.r?'on':''}">${n}</button>`).join('')}</div>
-    <p class="thint">Arrastra la barra para cambiar la mezcla.</p></section>
+  <section class="pe"><h3>Mezcla</h3>${mixHtml(tc._eff=effMix(c,av))}
+    ${[av.m,av.r,av.p].filter(Boolean).length>1?`<div class="chips wrap">${PRESETS.map(([n,x])=>`<button data-tv="mix" data-m="${x.m},${x.r},${x.p}" class="${c.mix.m===x.m&&c.mix.r===x.r?'on':''}">${n}</button>`).join('')}</div>
+    <p class="thint">Arrastra la barra para cambiar la mezcla.</p>`:''}
+    ${miss.length?`<p class="thint">Sólo cuenta lo que hay: ${miss.join(' · ')}.</p>`:''}</section>
   <section class="pe"><h3>Radio</h3>${fav.length?`<div class="chips wrap">${fav.map(s=>`<button data-tv="st" data-id="${esc(s.id)}" class="${c.st.some(x=>x.id===s.id)?'on':''}" aria-pressed="${c.st.some(x=>x.id===s.id)}">${esc(s.name)}</button>`).join('')}</div>`:'<p class="thint">Añade emisoras a Favoritas para tener radio en el viaje.</p>'}</section>
   <section class="pe"><h3>Podcasts pendientes</h3>${pend.length?`<ul class="teps">${pend.map(x=>{const on=!c.excl.includes(x.ep.id),dl=app.dlState(x.ep.id);
+      const fx=fixedEps.has(x.ep.id),w=fx?'hora':when[x.ep.id]||'auto';
       return `<li><label><input type="checkbox" data-tv="ep" data-id="${esc(x.ep.id)}" ${on?'checked':''}><span><b>${esc(x.ep.pname||'')}</b>${esc(x.ep.name)}<small>${x.left?(x.started?'Quedan '+fmtMin(x.left):fmtMin(x.left)):'duración desconocida'}${x.started?' · empezado':''}${on&&nofit.has(x.ep.id)?' · no cabe con esta mezcla':''}</small></span>
-      <em class="${dl==='ok'?'ok':''}">${dl==='ok'?'Descargado':dl==='run'?'Descargando…':'≈ '+Math.max(1,Math.round(x.left/60*EP_MBMIN))+' MB'}</em></label></li>`}).join('')}</ul>`
+      <em class="${dl==='ok'?'ok':''}">${dl==='ok'?'Descargado':dl==='run'?'Descargando…':'≈ '+Math.max(1,Math.round(x.left/60*EP_MBMIN))+' MB'}</em></label>
+      ${on?`<label class="twhen">Cuándo<select data-when="${esc(x.ep.id)}">${[['auto','Cuando encaje'],['start','Al empezar'],['end','Al final'],['hora',fx?'A su hora fija':'A una hora…']].map(([v,n])=>`<option value="${v}" ${w===v?'selected':''}>${n}</option>`).join('')}</select></label>`:''}</li>`}).join('')}</ul>`
       :'<p class="thint">No hay episodios pendientes de los podcasts que sigues.</p>'}</section>
-  <section class="pe"><h3>Horas fijas</h3><ul class="tfix">${c.fixed.map((f,i)=>`<li><span><b>${esc(hhmm(f.t))}</b> · ${esc(f.station?.name||'Radio')} · ${Math.round(f.min)} min</span><button class="ib" data-tv="delfix" data-i="${i}" aria-label="Quitar">✕</button></li>`).join('')}</ul>
-    ${fav.length?`<div class="taddfix"><label>Hora<input type="time" step="1" id="tvFixT" value="09:00:00"></label><label>Emisora<select id="tvFixS">${fav.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></label><label>Minutos<input type="number" id="tvFixM" min="1" max="120" value="10" inputmode="numeric"></label><button class="pill" data-tv="addfix">＋ Añadir</button></div>`:'<p class="thint">Las horas fijas son de radio: añade emisoras a Favoritas.</p>'}</section>
+  <section class="pe" id="tvFix"><h3>Horas fijas</h3><ul class="tfix">${c.fixed.map((f,i)=>{const k=fixKind(f),x=k==='ep'&&pend.find(y=>y.ep.id===f.epId);
+      return `<li><span><b>${esc(hhmm(f.t))}</b> · ${k==='ep'?'🎙 ':k==='music'?'🎵 ':''}${esc(fixName(f,pend))} · ${k==='ep'?(x?fmtMin(x.left):'ya escuchado'):Math.round(f.min)+' min'}</span><button class="ib" data-tv="delfix" data-i="${i}" aria-label="Quitar">✕</button></li>`}).join('')}</ul>
+    ${fav.length||pend.length||av.m?`<div class="taddfix"><label class="tft">Hora<input type="time" step="1" id="tvFixT" value="${fixT||suggestFix(c)}"></label>
+      <label class="tfs">Qué suena<select id="tvFixS">${fav.length?`<optgroup label="Emisoras">${fav.map(s=>`<option value="s:${esc(s.id)}">${esc(s.name)}</option>`).join('')}</optgroup>`:''}${pend.filter(x=>!fixedEps.has(x.ep.id)).length?`<optgroup label="Podcasts pendientes">${pend.filter(x=>!fixedEps.has(x.ep.id)).map(x=>`<option value="e:${esc(x.ep.id)}" ${fixPick===x.ep.id?'selected':''}>${esc(x.ep.name)} (${fmtMin(x.left)})</option>`).join('')}</optgroup>`:''}${av.m?'<optgroup label="Tu música"><option value="m">Mi música, al azar</option></optgroup>':''}</select></label>
+      <label class="tfm">Min<input type="number" id="tvFixM" min="1" max="120" value="10" inputmode="numeric" ${fixPick?'disabled':''}></label><button class="pill" data-tv="addfix">＋ Añadir</button></div>`:'<p class="thint">Añade emisoras a Favoritas, sigue algún podcast o sube tu música para tener horas fijas.</p>'}</section>
   <section class="pe"><h3>Conexión en el camino</h3>
-    <div class="tseg" role="radiogroup">${[['buena','Buena'],['irregular','Irregular'],['none','Sin conexión']].map(([v,n])=>`<button role="radio" aria-checked="${c.conn===v}" data-tv="conn" data-v="${v}" class="${c.conn===v?'on':''}">${n}</button>`).join('')}</div>
-    <label class="tlab">Datos móviles para el viaje<select id="tvData">${DATA.map(([v,n])=>`<option value="${v}" ${c.data===v?'selected':''}>${n}</option>`).join('')}</select></label>
+    <label class="chk"><input type="checkbox" id="tvOff" ${c.conn==='none'?'checked':''}> Viajaré sin cobertura (sólo lo descargado y tu música)</label>
+    ${c.conn==='none'?'':`<label class="tlab">Datos móviles para el viaje<select id="tvData">${DATA.map(([v,n])=>`<option value="${v}" ${c.data===v?'selected':''}>${n}</option>`).join('')}</select></label>`}
     <label class="chk"><input type="checkbox" id="tvWhole" ${c.whole?'checked':''}> Solo episodios que quepan enteros</label></section>
   <div class="pfoot"><button class="btn" data-tv="plan">Ver el plan</button>
     ${viajes.some(v=>v.id===c.id)?`<button class="lnk" data-tv="forget">${tdel?'¿Seguro? Toca otra vez':'Olvidar este viaje'}</button>`:''}</div>`;
@@ -674,22 +720,24 @@ function checkHtml(pl,c){
   const L=[],ok=t=>L.push(`<p><i class="ok">✓</i><span>${t}</span></p>`),wa=t=>L.push(`<p><i class="wa">!</i><span>${t}</span></p>`);
   const eps=pl.blocks.filter(b=>b.t==='ep'),dlEps=eps.filter(b=>app.dlState(b.ep.id)==='ok');
   const offS=pl.blocks.filter(b=>b.t==='music').reduce((a,b)=>a+blen(b),0)+dlEps.reduce((a,b)=>a+blen(b),0);
-  ok(`${fmtMin(offS)} sin conexión (tu música${dlEps.length?` y ${dlEps.length} episodio${dlEps.length>1?'s':''} descargado${dlEps.length>1?'s':''}`:''}).`);
+  const hasMus=pl.blocks.some(b=>b.t==='music');
+  if(offS>0)ok(`${fmtMin(offS)} sin conexión (${[hasMus&&'tu música',dlEps.length&&`${dlEps.length} episodio${dlEps.length>1?'s':''} descargado${dlEps.length>1?'s':''}`].filter(Boolean).join(' y ')}).`);
+  else if(c.conn!=='none')wa('Nada de este plan suena sin conexión: todo depende de la cobertura.');
   const mb=pl.blocks.reduce((a,b)=>a+bmb(b),0);
   if(c.conn!=='none')(c.data&&mb>c.data?wa:ok)(`Datos previstos: ≈ ${Math.round(mb)} MB${c.data?` de ${c.data>=1000?c.data/1000+' GB':c.data+' MB'}`:''}.`);
   const undl=c.conn==='none'
     ?app.pendingList().filter(x=>!c.excl.includes(x.ep.id)&&!x.dl&&x.left>0&&x.left<=c.dur*60).map(x=>({ep:x.ep,len:x.left}))
-    :c.conn==='irregular'?eps.filter(b=>app.dlState(b.ep.id)!=='ok'):[];
+    :eps.filter(b=>app.dlState(b.ep.id)!=='ok');
   const running=undl.filter(x=>app.dlState(x.ep.id)==='run');
   if(undl.length){
     const tot=undl.reduce((a,x)=>a+x.len/60*EP_MBMIN,0);
     wa(c.conn==='none'
       ?`Sin conexión solo entran episodios descargados. Puedes descargar ${undl.length} (≈ ${Math.round(tot)} MB) y tocar «Otra mezcla».`
-      :`Con conexión irregular, mejor descargar antes de salir: ${undl.map(x=>'«'+esc(x.ep.name)+'»').join(', ')} (≈ ${Math.round(tot)} MB).`);
+      :`Si hay tramos sin cobertura, mejor descargar antes de salir: ${undl.map(x=>'«'+esc(x.ep.name)+'»').join(', ')} (≈ ${Math.round(tot)} MB).`);
     L.push(running.length?`<p class="tdl" data-dlst="1">Descargando ${running.length}… Las descargas solo avanzan con Onda abierta.</p>`
       :`<button class="tmini" data-tv="dl">Descargar ahora</button>`);
   }
-  if(!app.files().some(f=>f.dur>0))wa('No hay canciones en Mi música (Archivos): el plan usa solo radio y podcasts.');
+
   pl.notes.forEach(wa);
   const nf=pl.nofit;if(nf.length)wa(`No entran con esta duración y esta mezcla: ${nf.map(x=>'«'+esc(x.ep.name)+'» ('+fmtMin(x.left)+')').join(', ')}.`);
   return `<div class="tcheck">${L.join('')}</div>`;
@@ -729,11 +777,14 @@ function onTrip(e){
     case 'dur':c.dur=+t.dataset.d;break;
     case 'mix':{const [m,r,p]=t.dataset.m.split(',').map(Number);c.mix={m,r,p};break}
     case 'st':{const s=app.favStations().find(x=>x.id===t.dataset.id);if(!s)return;c.st=c.st.some(x=>x.id===s.id)?c.st.filter(x=>x.id!==s.id):[...c.st,s];break}
-    case 'addfix':{const tt=$('#tvFixT').value,s=app.favStations().find(x=>x.id===$('#tvFixS').value),mn=Math.max(1,Math.min(120,Math.round(+$('#tvFixM').value)||10));
-      if(!/^\d{1,2}:\d{2}(:\d{2})?$/.test(tt)||!s){app.msg('Pon una hora y una emisora.');return}
-      c.fixed.push({t:tt.length===5?tt+':00':tt,station:s,min:mn});c.fixed.sort((x,y)=>secs(x.t)-secs(y.t));break}
+    case 'addfix':{const tt=$('#tvFixT').value,v=$('#tvFixS')?.value||'',mn=Math.max(1,Math.min(120,Math.round(+$('#tvFixM').value)||10));
+      if(!/^\d{1,2}:\d{2}(:\d{2})?$/.test(tt)||!v){app.msg('Pon una hora y qué debe sonar.');return}
+      const t2=tt.length===5?tt+':00':tt;
+      if(v.startsWith('s:')){const s=app.favStations().find(x=>x.id===v.slice(2));if(!s)return;c.fixed.push({t:t2,kind:'radio',station:s,min:mn})}
+      else if(v.startsWith('e:')){const x=app.pendingList().find(y=>y.ep.id===v.slice(2));if(!x)return;c.fixed.push({t:t2,kind:'ep',epId:x.ep.id,epName:x.ep.name});c.excl=c.excl.filter(id=>id!==x.ep.id);if(c.when)delete c.when[x.ep.id]}
+      else c.fixed.push({t:t2,kind:'music',min:mn});
+      c.fixed.sort((x,y)=>secs(x.t)-secs(y.t));fixPick=null;fixT=null;break}
     case 'delfix':c.fixed.splice(i,1);break;
-    case 'conn':c.conn=t.dataset.v;break;
     case 'forget':if(!tdel){tdel=true;renderTrip(true);setTimeout(()=>{tdel=false},4000);return}
       tdel=false;viajes=viajes.filter(v=>v.id!==c.id);st.set('viajes',viajes);tc=newCfg();break;
     case 'plan':case 'remix':tplan=buildPlan(c);tmode='plan';renderTrip();$('#tripBody').closest('[role=dialog]').scrollTop=0;return;
@@ -757,21 +808,35 @@ function onTripChange(e){
   else if(t.id==='tvDur'){const [h,m]=(t.value||'0:0').split(':').map(Number);const d=(h||0)*60+(m||0);if(d>=10)c.dur=Math.min(d,24*60);renderTrip(true);return}
   else if(t.id==='tvData')c.data=+t.value;
   else if(t.id==='tvWhole')c.whole=t.checked;
-  else if(t.dataset.tv==='ep'){const id=t.dataset.id;c.excl=t.checked?c.excl.filter(x=>x!==id):[...c.excl,id]}
+  else if(t.dataset.tv==='ep'){const id=t.dataset.id;c.excl=t.checked?c.excl.filter(x=>x!==id):[...c.excl,id];renderTrip(true)}
+  else if(t.id==='tvOff'){c.conn=t.checked?'none':'buena';renderTrip(true)}
+  else if(t.id==='tvFixT')fixT=t.value;
+  else if(t.id==='tvFixS'){const ep=t.value.startsWith('e:');$('#tvFixM').disabled=ep;fixPick=ep?t.value.slice(2):null}
+  else if(t.dataset.when){
+    const id=t.dataset.when;c.when=c.when||{};
+    if(t.value==='hora'){
+      // «A una hora…»: se elige en la fila de horas fijas, con este episodio ya puesto
+      if(c.fixed.some(f=>fixKind(f)==='ep'&&f.epId===id))return;
+      fixPick=id;renderTrip(true);const r=$('#tvFix');r?.scrollIntoView({block:'center',behavior:'smooth'});setTimeout(()=>$('#tvFixT')?.focus(),350);return}
+    // si tenía hora fija y se cambia, deja de tenerla
+    c.fixed=c.fixed.filter(f=>!(fixKind(f)==='ep'&&f.epId===id));
+    if(t.value==='auto')delete c.when[id];else c.when[id]=t.value;renderTrip(true);
+  }
 }
 // arrastrar la mezcla: el corte más cercano al dedo (música|radio o radio|podcasts) sigue al dedo
 let mixDrag=null;
 function mixMove(e){
   const bar=$('#tMix');if(!bar||!mixDrag)return;
   const q=bar.getBoundingClientRect(),x=Math.round(Math.max(0,Math.min(100,(e.clientX-q.left)/q.width*100))/5)*5;
-  let a=tc.mix.m,b=tc.mix.m+tc.mix.r;
+  const av=avail(tc),ef=tc._eff||effMix(tc,av);let a=ef.m,b=ef.m+ef.r;
   if(mixDrag==='a')a=Math.min(x,b);else b=Math.max(x,a);
-  tc.mix={m:a,r:b-a,p:100-b};bar.outerHTML=mixHtml(tc.mix);
+  if(!av.m)a=0;if(!av.p)b=100;if(!av.r){if(mixDrag==='a')b=a;else a=b}
+  tc.mix=tc._eff={m:a,r:b-a,p:100-b};bar.outerHTML=mixHtml(tc.mix);
 }
 function startTrip(){
   const c=tc,now=Date.now();
   if(!tplan?.blocks.length)return;
-  viajes=[copy(c),...viajes.filter(v=>v.id!==c.id)].slice(0,MAXV);st.set('viajes',viajes);
+  const {_eff,...cc}=c;viajes=[copy(cc),...viajes.filter(v=>v.id!==c.id)].slice(0,MAXV);st.set('viajes',viajes);
   trip={name:tripName(c),hue:TRIP_HUE,cfg:copy(c),blocks:tplan.blocks,start:now,arrive:now+c.dur*60e3};saveTrip();
   unlockBeep();
   run={on:true,kind:'viaje',i:null,paused:false,skipped:null,waitFor:null,endsAt:null,frozen:null,songs:[],songI:0,cursor:run?.cursor||0,fired:{},mb:0,lastT:now};
@@ -784,9 +849,9 @@ function initTrip(){
   $('#tripBody').addEventListener('click',onTrip);
   $('#tripBody').addEventListener('change',onTripChange);
   $('#tripBody').addEventListener('pointerdown',e=>{
-    const bar=e.target.closest('#tMix');if(!bar||!tc)return;
-    const q=bar.getBoundingClientRect(),x=(e.clientX-q.left)/q.width*100;
-    mixDrag=Math.abs(x-tc.mix.m)<=Math.abs(x-(tc.mix.m+tc.mix.r))?'a':'b';mixMove(e);e.preventDefault();
+    const bar=e.target.closest('#tMix');if(!bar||!tc||bar.classList.contains('solo'))return;
+    const q=bar.getBoundingClientRect(),x=(e.clientX-q.left)/q.width*100,av=avail(tc),ef=tc._eff||effMix(tc,av);
+    mixDrag=!av.m?'b':!av.p?'a':Math.abs(x-ef.m)<=Math.abs(x-(ef.m+ef.r))?'a':'b';mixMove(e);e.preventDefault();
   });
   window.addEventListener('pointermove',e=>{if(mixDrag)mixMove(e)});
   window.addEventListener('pointerup',()=>{if(mixDrag){mixDrag=null;renderTrip(true)}});

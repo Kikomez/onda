@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.4.0',FECHA='2026-12-12';
-const NOVEDADES='Nuevo: la letra de las canciones. Actívala en Ajustes, «Qué está sonando». En la radio se coloca de forma aproximada y puedes arrastrarla; Onda aprende el desfase de cada emisora. En tu música va al segundo.';
+const VERSION='2.4.1',FECHA='2026-12-12';
+const NOVEDADES='Onda Viaje mejora: las horas fijas pueden ser una emisora, un episodio o tu música, y se sugiere la siguiente hora libre; cada episodio puede ir al empezar, al final o a una hora; la mezcla sólo cuenta lo que tienes; y basta marcar «Viajaré sin cobertura».';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
