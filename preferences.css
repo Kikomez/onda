@@ -287,3 +287,9 @@ html.fx .tripBar{background:rgb(0 0 0/.38);color:#eef0f5}
 .tbb .ib{width:30px;height:30px}
 .teps li{display:block}.teps label{width:100%;box-sizing:border-box}
 .tplan li.tcur>div{background:color-mix(in oklab,var(--k) 14%,transparent)}
+
+/* El identificador de la emisora queda fuera de las máscaras de cada carátula. */
+#stationBadge,.dkCap #dkLive{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+#stationBadge{max-width:calc(100% - 115px);font-size:.84rem;font-weight:700}
+#stationBadge img,#dkLive img,#carLogo img{width:1.75em;height:1.75em;object-fit:contain;vertical-align:middle;padding:2px;background:#fff;border-radius:26%;margin-right:6px}
+#carLogo img{width:2.5rem;height:2.5rem;float:left;margin-right:10px}

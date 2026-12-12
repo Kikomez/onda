@@ -294,7 +294,13 @@ function paintUI(){
   q('#dkPrev').innerHTML=document.getElementById(pod?'b15':'prev').innerHTML;q('#dkPrev').setAttribute('aria-label',pod?'Retroceder 15 segundos':'Anterior');
   q('#dkNext').innerHTML=document.getElementById(pod?'f30':'next').innerHTML;q('#dkNext').setAttribute('aria-label',pod?'Avanzar 30 segundos':'Siguiente');
   q('#dkT').textContent=document.getElementById('title').textContent;q('#dkS').textContent=document.getElementById('sub').textContent;
-  q('#dkLive').textContent=document.getElementById('liveTx').textContent;
+  const badge=document.getElementById('stationBadge'),live=q('#dkLive');
+  const label=document.getElementById('liveTx').textContent;
+  const id=label+'|'+badge.textContent+'|'+(badge.firstElementChild?.src||'');
+  if(live.dataset.id!==id){
+    live.dataset.id=id;live.textContent=label;
+    if(!badge.hidden)live.append(' · ',...Array.from(badge.childNodes,n=>n.cloneNode(true)));
+  }
 }
 window.OndaDeck={
   open:false,

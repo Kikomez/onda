@@ -27,6 +27,14 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.2.0 (12-12-2026)
+
+- En **Ajustes → Qué está sonando**, activa la información musical de la radio. Conserva tu elección anterior. Si nunca la has activado, empieza desactivada. El historial guarda hasta 20 títulos en el dispositivo.
+- La emisora sigue identificada al cambiar de canción. La portada se comparte entre los estilos, los efectos y el tocadiscos. En el coche tiene prioridad la emisora. Si faltan datos o falla la imagen, se mantiene la escucha y se recupera el logo.
+- Se consulta directamente al proveedor de la señal por HTTPS o, en KISS FM España, por WebSocket. Hay lectores para Triton Digital, AzuraCast, Radio.co, Radiojar, laut.fm, Zeno, Icecast y SHOUTcast. La disponibilidad depende de los permisos del navegador, la señal concreta y los datos publicados. Puede haber desfase con el audio.
+- **Buscar portadas que falten** permite consultar artista y título en MusicBrainz y pedir una imagen a Cover Art Archive. Se exige coincidencia de ambos campos. La edición puede variar. Las imágenes pertenecen a sus titulares.
+- **Ampliar cobertura con ICY** lee muestras adicionales de la señal si faltan datos. Puede consumir datos móviles adicionales, que no se incluyen en la estimación de audio. Para Cadena 100 en HLS se consulta la señal MP3 nacional. Las dos opciones adicionales son voluntarias y requieren activar la información musical.
+
 ## Onda 2.1.1 (12-12-2026)
 
 - La presentación «Qué es Onda» (bienvenida y Ajustes) tiene una pantalla nueva, «Tu emisora y tus viajes», que explica Mi emisora y Onda Viaje.
@@ -121,7 +129,7 @@ Las actualizaciones llegan solas: al abrir Onda con conexión se carga lo public
 **Cada actualización publicada lleva una versión y una fecha nuevas.** Antes de subir a `main`, cambia a la vez:
 
 1. `app.js` → `VERSION`, `FECHA` (AAAA-MM-DD) y `NOVEDADES` (una o dos frases para el aviso).
-2. `index.html` → el número `?v=` de `preferences.css`, `tags.js`, `fx.js`, `deck.js`, `programa.js` y `app.js`.
+2. `index.html` → el número `?v=` de `preferences.css`, `tags.js`, `fx.js`, `deck.js`, `programa.js`, `music.js` y `app.js`.
 3. `sw.js` → `APP` (`onda-app-vNN`) y los mismos `?v=` en `SHELL`.
 4. Este README → el apartado de la versión con su fecha.
 

@@ -5,8 +5,8 @@
 //
 // CADA ACTUALIZACIÓN PUBLICADA lleva versión y fecha nuevas (ver README, «Publicar una versión»):
 //   app.js → VERSION y FECHA · index.html → ?v= de los recursos · aquí → APP y los ?v= de SHELL.
-const APP='onda-app-v2101',IMG='onda-img-v2';
-const SHELL=['./','icons/monochrome-512.png','index.html','app.js?v=2101','fx.js?v=2101','tags.js?v=2101','deck.js?v=2101','programa.js?v=2101','preferences.css?v=2101','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const APP='onda-app-v2200',IMG='onda-img-v2';
+const SHELL=['./','icons/monochrome-512.png','index.html','music.js?v=2200','app.js?v=2200','fx.js?v=2200','tags.js?v=2200','deck.js?v=2200','programa.js?v=2200','preferences.css?v=2200','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 for(const id of ['original','claro','oscuro','oled','glass','retro']){
   for(const size of [32,192])SHELL.push('icons/'+id+'/logo-'+size+'.png');
   if(id!=='original')SHELL.push('manifest-'+id+'.webmanifest');

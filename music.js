@@ -1,0 +1,182 @@
+// Información independiente del reproductor. Una sesión por cada señal de radio.
+(()=>{
+'use strict';
+const clean=x=>typeof x==='string'?x.replace(/\s+/g,' ').trim().slice(0,200):'';
+const key=x=>clean(x).normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+const empty=x=>/^(unknown( artist| title)?|desconocido|sin programa|undefined|null|n\/a|0|now playing info goes here)$/i.test(x);
+function song(name,title,artist,art,album){
+  if(typeof title==='string')title=title.replace(/\s+-\s+copia\.mp3$/i,'').replace(/\s{3,}/,' - ');
+  title=clean(title);artist=clean(artist);album=clean(album);
+  if(empty(artist))artist='';
+  if(!artist){
+    const pair=title.match(/^(.+?)\s+[-–—|]\s+(.+)$/);
+    if(pair){artist=pair[1];title=pair[2]}
+  }
+  if(artist&&title.startsWith(artist+' - '))title=title.slice(artist.length+3);
+  if(artist.length>=12&&artist.includes(" ")&&artist.length%2===0&&artist.slice(0,artist.length/2)===artist.slice(artist.length/2))artist=artist.slice(0,artist.length/2);
+  if(album.length>90||album.includes(';'))album='';
+  if(!key(title)||empty(title)||empty(artist)||key(title)===key(name)||
+    /ADWTAG_|AFTER THIS BREAK|https?:|www\.|\b(publicidad|advertisement|jingle|adbreak|commercial break|indicativo)\b/i.test(title+' '+artist))return null;
+  if(!/^https:\/\//i.test(art)||/default\.|\/static\/uploads\/|\.svg|\/art\/[a-f0-9]{24}$/i.test(art))art='';
+  return {title,artist,art,album:empty(album)?'':album};
+}
+const ports={
+  'c6.auracast.net/8090':'love_90s','c4.auracast.net/8050':'hits90s',
+  'stream.tunerplay.com/8010':'adagioradio','stream.tunerplay.com/8020':'jazz_radio_spain',
+  'stream.tunerplay.com/8040':'mix80radio','axarquia.emisiononline.es/8020':'energiaflamenca'
+};
+async function request(url,signal,mode='json'){
+  const ctrl=new AbortController(),cancel=()=>ctrl.abort();
+  if(signal.aborted)return;
+  signal.addEventListener('abort',cancel);
+  const timer=setTimeout(cancel,8500);
+  try{
+    const r=await fetch(url,{signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
+      headers:mode==='icy'?{'Icy-MetaData':'1'}:{}});
+    if(!r.ok)return;
+    if(mode==='xml')return await r.text();
+    if(mode==='json')return await r.json();
+    const reader=r.body.getReader(),icy=mode==='icy',decoder=new TextDecoder(icy?'windows-1252':'utf-8');
+    // La cabecera icy-metaint no siempre se expone por CORS. Buscar el bloque incluso entre dos lecturas.
+    const limit=icy?540672:16384;
+    let n=0,tail='';
+    while(n<limit){
+      const {value,done}=await reader.read();if(done)break;
+      const bytes=value.subarray(0,limit-n);n+=bytes.length;
+      const data=tail+(icy?Array.from(bytes,b=>String.fromCharCode(b)).join(''):decoder.decode(bytes,{stream:true}));
+      if(icy){
+        const m=data.match(/StreamTitle='([^\x00]{0,1024}?)';/i);
+        if(m){
+          const raw=Uint8Array.from(m[1],x=>x.charCodeAt(0));
+          try{return new TextDecoder('utf-8',{fatal:true}).decode(raw)}catch{return decoder.decode(raw)}
+        }
+      }else{
+        const line=data.match(/^data:\s*(\{[^\r\n]+\})\r?\n/m);
+        if(line)return decodeURIComponent(JSON.parse(line[1]).streamTitle.replace(/\+/g,' '));
+      }
+      tail=data.slice(-2048);
+    }
+  }catch{/* La señal de audio es independiente. */}
+  finally{clearTimeout(timer);cancel();signal.removeEventListener('abort',cancel)}
+}
+function sources(u,name,signal,extra){
+  const host=u.hostname,path=u.pathname,id=path.split('/').filter(Boolean).pop()||'';
+  const list=[],add=(url,read,mode)=>list.push(async()=>{
+    const data=await request(url,signal,mode);
+    return data?read(data):null;
+  });
+  const track=(...args)=>song(name,...args);
+  if(host.endsWith('.streamtheworld.com')){
+    const mount=id.replace(/\.(aac|mp3|m3u8)$/i,'').replace(/_SC$/i,'').replace(/_?AAC$/i,'');
+    add('https://np.tritondigital.com/public/nowplaying?mountName='+encodeURIComponent(mount)+'&numberToFetch=1&eventType=track',xml=>{
+      const item=new DOMParser().parseFromString(xml,'application/xml').querySelector('nowplaying-info');
+      if(item?.getAttribute('mountName')!==mount)return;
+      const val=k=>item.querySelector('[name="'+k+'"]')?.textContent;
+      const start=Number(val('cue_time_start'));
+      if(start&&Math.abs(Date.now()-start)>900000)return;
+      return track(val('cue_title'),val('track_artist_name'),val('track_cover_url'),val('track_album_name'));
+    },'xml');
+  }
+  const az=path.match(/^\/listen\/([\w.-]+)\//)?.[1]||ports[host+'/'+path.match(/^\/radio\/(\d+)\//)?.[1]];
+  if(az)add(u.origin+'/api/nowplaying/'+az,j=>{
+    const s=j.now_playing.song;
+    if(j.is_online!==false)return track(s.title||s.text,s.artist,host==='stream.animeradio.gal'?'':s.art,s.album);
+  });
+  if(host.endsWith('.radio.co')&&/^\/\w+\/listen/.test(path))
+    add('https://public.radio.co/stations/'+path.split('/')[1]+'/status',j=>{
+      const s=j.current_track;if(j.status!=='offline')return track(s.title,'',s.artwork_url_large||s.artwork_url);
+    });
+  if(host.endsWith('.radiojar.com'))add('https://www.radiojar.com/api/stations/'+id.split('.')[0]+'/now_playing/',j=>track(j.title,j.artist,j.thumb,j.album));
+  if(host.endsWith('.laut.fm'))add('https://api.laut.fm/station/'+id+'/current_song',j=>j.type==='song'&&track(j.title,j.artist?.name,'',j.album));
+  if(host.endsWith('.zeno.fm'))add('https://api.zeno.fm/mounts/metadata/subscribe/'+id,x=>track(x),'sse');
+  if(!list.length&&!/\.m3u8$/i.test(path)){
+    add(u.origin+'/status-json.xsl',j=>{
+      const s=[].concat(j.icestats?.source||[]).find(x=>{
+        try{return new URL(x.listenurl).pathname===path}catch{return false}
+      });
+      if(s)return track(s.title,s.artist);
+    });
+    if(/^\/(;|stream)?\/?$/.test(path))add(u.origin+'/stats?sid=1&json=1',j=>track(j.songtitle?.replace(/\+/g,' ')));
+  }
+  if(extra){
+    const stream=host==='cadena100-cope.flumotion.com'?'https://cadena100-cope-rrcast.flumotion.com/cope/cadena100-low.mp3':u.href;
+    if(!/\.m3u8(?:$|\?)/i.test(stream))add(stream,x=>{
+      if(path==='/inselradiosommer'&&host.endsWith('.revma.com')){
+        const pair=x.split(' - ');if(pair.length===2)return track(pair[0],pair[1]);
+      }
+      return track(x);
+    },'icy');
+  }
+  return list;
+}
+const cache=new Map();
+let nextQuery=0;
+async function lookup(t,signal){
+  if(!key(t.artist)||!key(t.title))return;
+  const id=key(t.artist)+'/'+key(t.title);
+  if(cache.has(id))return cache.get(id);
+  if(Date.now()<nextQuery)return;
+  nextQuery=Date.now()+1100;
+  const quote=s=>'"'+s.replace(/["\\]/g,' ')+'"';
+  const query='recording:'+quote(t.title)+' AND artist:'+quote(t.artist);
+  const j=await request('https://musicbrainz.org/ws/2/recording/?fmt=json&limit=6&query='+encodeURIComponent(query),signal);
+  if(!j?.recordings)return;
+  const releases=j.recordings.filter(r=>key(r.title)===key(t.title)&&
+    key(r['artist-credit']?.map(a=>a.name+(a.joinphrase||'')).join(''))===key(t.artist))
+    .flatMap(r=>r.releases||[]).filter(r=>r.status==='Official'&&/^[a-f0-9-]{36}$/.test(r.id));
+  const rank=r=>t.album&&key(r.title)===key(t.album)?0:key(r.title)===key(t.title)?1:r['release-group']?.['primary-type']==='Album'?2:3;
+  const release=releases.sort((a,b)=>rank(a)-rank(b))[0];
+  const art=release?'https://coverartarchive.org/release/'+release.id+'/front-500':'';
+  if(cache.size>=80)cache.delete(cache.keys().next().value);
+  cache.set(id,art);return art;
+}
+function start(url,name,options,change){
+  const u=new URL(url);
+  if(u.protocol!=='https:')return;
+  const controller=new AbortController(),{signal}=controller;
+  let timer,expiry,socket,last='',revision=0,misses=0;
+  function show(t){
+    if(signal.aborted)return;
+    clearTimeout(expiry);
+    if(t)expiry=setTimeout(()=>show(null),socket?480000:180000);
+    const id=t?JSON.stringify(t):'';
+    if(last===id)return;
+    last=id;
+    const token=++revision;
+    const fallback=()=>{
+      if(!t||!options.radioCatalog||signal.aborted||token!==revision)return;
+      lookup(t,signal).then(art=>{
+        if(art&&!signal.aborted&&token===revision)change({...t,art});
+      }).catch(()=>{});
+    };
+    change(t,fallback);
+    if(t&&!t.art)fallback();
+  }
+  async function poll(){
+    let result=null;
+    for(const read of sources(u,name,signal,options.radioIcy)){
+      if(signal.aborted)return;
+      try{result=await read()}catch{}
+      if(result)break;
+    }
+    if(signal.aborted)return;
+    show(result||null);
+    misses=result?0:Math.min(4,misses+1);
+    timer=setTimeout(poll,misses?30000*2**misses:options.radioIcy?60000:30000);
+  }
+  function kiss(){
+    const base='caratulaskiss.azurewebsites.net',user='onda'+Math.random().toString(36).slice(2);
+    socket=new WebSocket('wss://'+base+'/api/metadata?username='+user);
+    socket.onopen=()=>socket.send(user);
+    socket.onmessage=e=>{
+      const [,title,artist,file]=String(e.data).split(';');
+      show(song(name,title,artist,/^[\w-]+\.jpg$/i.test(file)?'https://'+base+'/Covers/'+file:''));
+    };
+    socket.onclose=()=>{if(!signal.aborted){show(null);timer=setTimeout(kiss,60000)}};
+  }
+  if(/^(adhandler|bbkissfm)\.kissfmradio\.cires21\.com$/.test(u.hostname))kiss();
+  else poll().catch(()=>{});
+  return ()=>{controller.abort();clearTimeout(timer);clearTimeout(expiry);socket?.close()};
+}
+window.OndaMusic={start};
+})();

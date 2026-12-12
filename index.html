@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Onda</title>
 <meta name="description" content="Reproductor web de radio por internet y música local, sin cuentas ni suscripciones.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://itunes.apple.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src * data: blob:; media-src * data: blob:; connect-src * data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://itunes.apple.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src * data: blob:; media-src * data: blob:; connect-src * wss://caratulaskiss.azurewebsites.net data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -289,7 +289,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 @media(min-width:900px),(orientation:landscape){#mini{display:none}}
 @media(prefers-reduced-motion:no-preference){.art img{animation:appear .32s ease-out}@keyframes appear{from{opacity:0;transform:scale(.94)}}}
 </style>
-<link rel="stylesheet" href="preferences.css?v=2101">
+<link rel="stylesheet" href="preferences.css?v=2200">
 </head>
 <body>
 <div class="amb" aria-hidden="true"></div>
@@ -309,7 +309,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
       <div class="art" id="art">♪</div>
     </div>
     <div class="meta">
-    <div class="stRow"><p class="live" id="live"><b></b><span id="liveTx">Listo</span></p><button class="pchip" id="pChip" hidden></button></div>
+    <div class="stRow"><p class="live" id="live"><b></b><span id="liveTx">Listo</span></p><span id="stationBadge" hidden></span><button class="pchip" id="pChip" hidden></button></div>
     <h1 id="title">Elige una emisora</h1>
     <p class="sub" id="sub">Radio, podcasts y tu música</p>
     <div class="tripBar" id="tripBar" hidden></div>
@@ -390,7 +390,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 
 <div class="car" id="car" hidden role="dialog" aria-label="Modo coche">
   <div class="carTop"><span id="carSt">Listo</span><button id="tunnel" hidden>Reserva</button><button class="carX" id="carX">Salir</button></div>
-  <div class="carNow"><b id="carTitle">Elige una emisora</b><span id="carSub"></span></div>
+  <div class="carNow"><i id="carLogo"></i><b id="carTitle">Elige una emisora</b><span id="carSub"></span></div>
   <div class="carCtl">
     <button id="carPrev" aria-label="Anterior"></button>
     <button id="carPlay" class="carPlay" aria-label="Reproducir"></button>
@@ -507,14 +507,20 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <input type="file" id="portable" aria-label="Fichero OPML" accept=".opml,.xml">
 <button id="importData">Importar suscripciones</button>
 </details>
-<details><summary>Qué está sonando</summary><label><input type="checkbox" data-key="metadata"> Consultar los títulos en emisoras Icecast compatibles</label><ol id="tracks"></ol></details><p id="usage"></p><small id="verTx">Onda</small> <small>Datos de radio estimados solo para señales con tasa conocida. Incluye wifi.</small>
+<details><summary>Qué está sonando</summary><label><input type="checkbox" data-key="metadata"> Mostrar canción y portada de la emisora</label>
+<label><input type="checkbox" data-key="radioCatalog"> Buscar portadas que falten</label>
+<small>Envía artista y título a MusicBrainz y pide la imagen a Cover Art Archive.</small>
+<label><input type="checkbox" data-key="radioIcy"> Ampliar cobertura con ICY</label>
+<small>Si faltan datos, lee un fragmento extra de radio cada minuto como máximo. Consume más datos. Ambas opciones requieren activar la primera.</small>
+<h4>Últimas canciones</h4><ol id="tracks"></ol></details><p id="usage"></p><small id="verTx">Onda</small> <small>Datos de radio estimados solo para señales con tasa conocida. Incluye wifi.</small>
 <output id="feedback" aria-live="polite"></output>
 </dialog>
-<script src="tags.js?v=2101"></script>
-<script src="fx.js?v=2101"></script>
-<script src="deck.js?v=2101"></script>
-<script src="programa.js?v=2101"></script>
-<script src="app.js?v=2101"></script>
+<script src="tags.js?v=2200"></script>
+<script src="fx.js?v=2200"></script>
+<script src="deck.js?v=2200"></script>
+<script src="programa.js?v=2200"></script>
+<script src="music.js?v=2200"></script>
+<script src="app.js?v=2200"></script>
 </body>
 </html>
 
