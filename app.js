@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='1.8.1',FECHA='2026-12-13';
-const NOVEDADES='En el tocadiscos, anterior y siguiente van a los discos de al lado de la estantería. Brazo de tocadiscos realista, etiquetas con el logo de la emisora y un vúmetro de aguja en la radio analógica.';
+const VERSION='1.9',FECHA='2026-12-13';
+const NOVEDADES='Nueva bienvenida para quien abre Onda por primera vez, con cómo ponerla en la pantalla de inicio. Puedes verla cuando quieras en Ajustes, «Qué es Onda».';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null?d:JSON.parse(v)}catch{return d}},
@@ -1096,7 +1096,7 @@ function showTab(t){
 for(const t in tabs)$('#'+t).addEventListener('click',()=>showTab(t));
 
 addEventListener('keydown',e=>{
-  if($('#options').open||e.target.matches('input,select,textarea'))return;
+  if($('#options').open||!$('#welcome').hidden||e.target.matches('input,select,textarea'))return;
   if(e.key==='Escape'){libOpen(false);closeFx();carOpen(false);window.OndaDeck?.close();return}
   const pod=kindOf(cur)==='pod';
   if(e.code==='Space'){e.preventDefault();toggle()}
@@ -1127,7 +1127,7 @@ showWake();holdWake();
 // color de la barra del sistema: el del fondo que se ve, para que no quede una franja oscura (o clara) encima
 function paintTheme(){
   requestAnimationFrame(()=>{
-    const el=carOn?$('#car'):window.OndaDeck?.open?$('#deck'):document.body,c=getComputedStyle(el).backgroundColor;
+    const el=!$('#welcome').hidden?$('#welcome'):carOn?$('#car'):window.OndaDeck?.open?$('#deck'):document.body,c=getComputedStyle(el).backgroundColor;
     document.querySelector('meta[name=theme-color]').content=c&&c!=='rgba(0, 0, 0, 0)'?c:'#0d0f14';
   });
 }
@@ -1331,6 +1331,44 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+/* ================= BIENVENIDA =================
+   Sale sola la primera vez que se abre Onda; después, desde Ajustes («Qué es Onda») o con ?modo=conoce. */
+function installHtml(){
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  const share='<svg viewBox="0 0 24 24" aria-label="compartir"><path d="M12 3l4 4-1.4 1.4L13 6.8V15h-2V6.8L9.4 8.4 8 7zM5 10h3v2H6v8h12v-8h-2v-2h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1z"/></svg>';
+  const dots='<svg viewBox="0 0 24 24" aria-label="menú"><path d="M12 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>';
+  if(standalone)return '<p>Ya la tienes en tu pantalla de inicio. <b>¡Todo listo!</b> Toca «Empezar» y elige tu primera emisora.</p>';
+  const steps=a=>`<p>Así la tendrás junto a tus apps, a un toque:</p><ol class="wSteps">${a.map((t,i)=>`<li><b class="n">${i+1}</b><span>${t}</span></li>`).join('')}</ol>`;
+  if(isIOS)return steps(['Abre esta página en <b>Safari</b>.',`Toca el botón de compartir ${share}.`,'Elige <b>«Añadir a pantalla de inicio»</b>.']);
+  if(/Android/i.test(navigator.userAgent))return steps(['Abre esta página en <b>Chrome</b>.',`Toca los tres puntos ${dots} de arriba a la derecha.`,'Elige <b>«Instalar aplicación»</b> o <b>«Añadir a pantalla de inicio»</b>.']);
+  return '<p>En el ordenador, usa el botón de instalar de la barra de direcciones (Chrome o Edge) o guárdala en tus marcadores.</p>';
+}
+function openWelcome(){
+  const w=$('#welcome'),tr=$('#wTrack');
+  let box=$('#wInstall');if(box){const d=document.createElement('div');d.className='wTxt';box.closest('p').replaceWith(d);d.id='wInstallBox'}
+  $('#wInstallBox').innerHTML=installHtml();
+  w.hidden=false;tr.scrollLeft=0;paintWelcome();$('#wNext').focus();paintTheme();
+}
+function closeWelcome(){$('#welcome').hidden=true;store.set('welcomed',true);paintTheme()}
+function paintWelcome(){
+  const tr=$('#wTrack'),n=tr.children.length,i=Math.round(tr.scrollLeft/Math.max(1,tr.clientWidth)),last=i>=n-1;
+  [...$('#wDots').children].forEach((d,j)=>d.classList.toggle('on',j===i));
+  $('#wNext').textContent=last?'Empezar':'Siguiente';$('#wSkip').style.visibility=last?'hidden':'visible';
+}
+$('#wTrack').addEventListener('scroll',paintWelcome,{passive:true});
+$('#wNext').addEventListener('click',()=>{
+  const tr=$('#wTrack'),i=Math.round(tr.scrollLeft/tr.clientWidth);
+  if(i>=tr.children.length-1)closeWelcome();else tr.scrollTo({left:(i+1)*tr.clientWidth,behavior:reduce?'auto':'smooth'});
+});
+$('#wSkip').addEventListener('click',closeWelcome);
+$('#welcome').addEventListener('keydown',e=>{
+  const tr=$('#wTrack'),i=Math.round(tr.scrollLeft/tr.clientWidth);
+  if(e.key==='Escape')closeWelcome();
+  else if(e.key==='ArrowRight')tr.scrollTo({left:(i+1)*tr.clientWidth});
+  else if(e.key==='ArrowLeft')tr.scrollTo({left:Math.max(0,i-1)*tr.clientWidth});
+});
+$('#aboutBtn').addEventListener('click',()=>{$('#options').close();openWelcome()});
 
 /* ================= TOCADISCOS ================= */
 window.OndaDeck?.init(S,{
@@ -1593,6 +1631,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
   // la copia de la app se renueva sola: cada vez que se abre con conexión se pide la versión publicada
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>reg.update?.()).catch(()=>{});
 }
+const firstRun=!store.get('welcomed',false)&&store.get('ver',null)===null&&!favs.length&&!recents.length&&!subs.length;
 // aviso al abrir una versión nueva (no la primera vez que se usa Onda)
 {
   const prev=store.get('ver',null),[a,m,d]=FECHA.split('-');
@@ -1608,6 +1647,7 @@ setTimeout(()=>refreshSubs(),1500);
 openLink();
 const route=new URLSearchParams(location.search).get('modo');
 if(route==='coche')carOpen(true);
+if(route==='conoce'||firstRun)openWelcome();
 if(route==='tocadiscos')window.OndaDeck?.show();
 if(route==='podcasts')showTab('tPod');
 if(route==='favoritas')showTab('tFav');

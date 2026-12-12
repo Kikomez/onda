@@ -5,8 +5,8 @@
 //
 // CADA ACTUALIZACIÓN PUBLICADA lleva versión y fecha nuevas (ver README, «Publicar una versión»):
 //   app.js → VERSION y FECHA · index.html → ?v= de los recursos · aquí → APP y los ?v= de SHELL.
-const APP='onda-app-v181',IMG='onda-img-v1';
-const SHELL=['./','index.html','app.js?v=181','fx.js?v=181','tags.js?v=181','deck.js?v=181','preferences.css?v=181','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const APP='onda-app-v190',IMG='onda-img-v1';
+const SHELL=['./','index.html','app.js?v=190','fx.js?v=190','tags.js?v=190','deck.js?v=190','preferences.css?v=190','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(APP).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()));

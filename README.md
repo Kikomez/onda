@@ -26,6 +26,10 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 1.9 (13-12-2026)
+
+- **Bienvenida**: la primera vez que alguien abre Onda (por ejemplo, desde un enlace en WhatsApp) ve seis pantallas que se deslizan: qué es, que es gratis y sin anuncios, radio, podcasts, coche, su música y efectos, y cómo ponerla en la pantalla de inicio de su teléfono (iPhone o Android). Se puede volver a ver en Ajustes, «Qué es Onda», o con [?modo=conoce](https://kikomez.github.io/onda/?modo=conoce).
+
 ## Onda 1.8.1 (13-12-2026)
 
 - Tocadiscos: la estantería tiene un orden fijo (favoritas y después lo reciente); el disco que suena está «sacado», y «anterior» y «siguiente» ponen el de su izquierda y el de su derecha.

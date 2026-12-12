@@ -286,7 +286,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 @media(min-width:900px),(orientation:landscape){#mini{display:none}}
 @media(prefers-reduced-motion:no-preference){.art img{animation:appear .32s ease-out}@keyframes appear{from{opacity:0;transform:scale(.94)}}}
 </style>
-<link rel="stylesheet" href="preferences.css?v=181">
+<link rel="stylesheet" href="preferences.css?v=190">
 </head>
 <body>
 <div class="amb" aria-hidden="true"></div>
@@ -406,6 +406,32 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
   </div>
 </div>
 
+<div class="welcome" id="welcome" role="dialog" aria-modal="true" aria-label="Qué es Onda" hidden>
+  <div class="wTop"><span class="brand"><i></i>Onda</span><button class="wSkip" id="wSkip">Saltar</button></div>
+  <div class="wTrack" id="wTrack"><section class="wSlide" aria-roledescription="diapositiva" aria-label="1 de 6"><div class="wArt"><svg viewBox="0 0 240 170" aria-hidden="true"><defs><linearGradient id="wg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient></defs>
+<circle cx="120" cy="85" r="78" fill="none" stroke="url(#wg1)" stroke-width="2" opacity=".35"/><circle cx="120" cy="85" r="66" fill="none" stroke="url(#wg1)" stroke-width="3" opacity=".6"/>
+<circle cx="120" cy="85" r="54" fill="#111317"/><g fill="none" stroke="#fff" stroke-opacity=".08"><circle cx="120" cy="85" r="47"/><circle cx="120" cy="85" r="41"/><circle cx="120" cy="85" r="35"/><circle cx="120" cy="85" r="29"/></g>
+<path d="M88 52a46 46 0 0 1 30-13" stroke="#fff" stroke-opacity=".35" stroke-width="3" fill="none" stroke-linecap="round"/>
+<circle cx="120" cy="85" r="21" fill="url(#wg1)"/><circle cx="120" cy="85" r="3" fill="#111317"/></svg></div><h2>Te damos la bienvenida a Onda</h2><p>Radio, podcasts y tu música en un solo sitio. <b>Gratis, sin anuncios</b> y sin crear ninguna cuenta.</p></section><section class="wSlide" aria-roledescription="diapositiva" aria-label="2 de 6"><div class="wArt"><svg viewBox="0 0 240 170" aria-hidden="true"><defs><linearGradient id="wg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient></defs>
+<g fill="none" stroke="url(#wg2)" stroke-linecap="round" stroke-width="7"><path d="M84 52a48 48 0 0 0 0 66"/><path d="M156 52a48 48 0 0 1 0 66"/><path d="M66 34a74 74 0 0 0 0 102" opacity=".55"/><path d="M174 34a74 74 0 0 1 0 102" opacity=".55"/></g>
+<circle cx="120" cy="85" r="18" fill="url(#wg2)"/><path d="M112 104h16l10 46h-36z" fill="url(#wg2)" opacity=".8"/>
+<path d="M190 136s-14-8.6-18-17.3c-2.8-6.3 1.1-13.6 8-13.6 3.9 0 6.5 2.2 8 4.5h4c1.5-2.3 4.1-4.5 8-4.5 6.9 0 10.8 7.3 8 13.6-4 8.7-18 17.3-18 17.3z" fill="#ff3b5c" transform="translate(-6 -8)"/></svg></div><h2>La radio de todo el mundo</h2><p>Busca emisoras por su nombre, por estilo o las que están <b>cerca de ti</b>. Toca el corazón para guardarlas en <b>Favoritas</b>.</p></section><section class="wSlide" aria-roledescription="diapositiva" aria-label="3 de 6"><div class="wArt"><svg viewBox="0 0 240 170" aria-hidden="true"><defs><linearGradient id="wg3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient></defs>
+<rect x="92" y="22" width="44" height="78" rx="22" fill="url(#wg3)"/><g stroke="#fff" stroke-opacity=".35" stroke-width="3"><path d="M100 46h28M100 58h28M100 70h28"/></g>
+<path d="M80 74a34 34 0 0 0 68 0" fill="none" stroke="url(#wg3)" stroke-width="6" stroke-linecap="round"/><path d="M114 108v24M96 134h36" stroke="url(#wg3)" stroke-width="6" stroke-linecap="round"/>
+<circle cx="178" cy="112" r="26" fill="#111317" stroke="url(#wg3)" stroke-width="3"/><path d="M178 98v22m-9-9 9 9 9-9" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h2>Podcasts, también sin cobertura</h2><p>Sigue tus podcasts, <b>descarga episodios</b> para el coche o el avión y continúa donde lo dejaste.</p></section><section class="wSlide" aria-roledescription="diapositiva" aria-label="4 de 6"><div class="wArt"><svg viewBox="0 0 240 170" aria-hidden="true"><defs><linearGradient id="wg4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient></defs>
+<path d="M40 112l14-40a14 14 0 0 1 13-9h106a14 14 0 0 1 13 9l14 40v28a6 6 0 0 1-6 6h-14a6 6 0 0 1-6-6v-8H66v8a6 6 0 0 1-6 6H46a6 6 0 0 1-6-6z" fill="url(#wg4)" opacity=".9"/>
+<path d="M60 108l9-26a6 6 0 0 1 6-4h90a6 6 0 0 1 6 4l9 26z" fill="#111317" opacity=".55"/><circle cx="66" cy="122" r="8" fill="#fff" opacity=".85"/><circle cx="174" cy="122" r="8" fill="#fff" opacity=".85"/>
+<circle cx="120" cy="54" r="30" fill="#ffc16b"/><path d="M111 40v28l24-14z" fill="#17100a"/></svg></div><h2>Pensada para el coche</h2><p>El <b>modo coche</b> muestra botones grandes y tus emisoras. Si se corta la señal, <b>vuelve a sonar sola</b>.</p></section><section class="wSlide" aria-roledescription="diapositiva" aria-label="5 de 6"><div class="wArt"><svg viewBox="0 0 240 170" aria-hidden="true"><defs><linearGradient id="wg5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient></defs>
+<rect x="84" y="10" width="72" height="150" rx="16" fill="#111317" stroke="url(#wg5)" stroke-width="3"/><circle cx="120" cy="70" r="26" fill="url(#wg5)"/><circle cx="120" cy="70" r="4" fill="#111317"/>
+<rect x="98" y="110" width="44" height="6" rx="3" fill="#fff" opacity=".5"/><rect x="104" y="122" width="32" height="5" rx="2.5" fill="#fff" opacity=".3"/>
+<path d="M178 34v34a10 10 0 1 1-6-9V44l20-5v24a10 10 0 1 1-6-9V30z" fill="url(#wg5)"/><path d="M50 40l4 11 11 4-11 4-4 11-4-11-11-4 11-4zM60 108l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="url(#wg5)"/></svg></div><h2>Tu música, como más te guste</h2><p>Añade tus canciones (se quedan en tu teléfono) y elige cómo verla: el <b>tocadiscos</b>, el océano o una radio antigua.</p></section><section class="wSlide" aria-roledescription="diapositiva" aria-label="6 de 6"><div class="wArt"><svg viewBox="0 0 240 170" aria-hidden="true"><defs><linearGradient id="wg6" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient></defs>
+<rect x="70" y="8" width="100" height="156" rx="18" fill="#111317" stroke="#fff" stroke-opacity=".25" stroke-width="2"/>
+<g fill="#fff" opacity=".18"><rect x="84" y="28" width="22" height="22" rx="6"/><rect x="134" y="28" width="22" height="22" rx="6"/><rect x="84" y="62" width="22" height="22" rx="6"/><rect x="134" y="62" width="22" height="22" rx="6"/></g>
+<rect x="104" y="58" width="32" height="32" rx="9" fill="url(#wg6)"/><path d="M116 66v16l12-8z" fill="#fff"/>
+<circle cx="168" cy="122" r="22" fill="url(#wg6)"/><path d="M168 112v20M158 122h20" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg></div><h2>Tenla como una app más</h2><p><span id="wInstall"></span></p></section></div>
+  <div class="wBottom"><div class="wDots" id="wDots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><button class="wNext" id="wNext">Siguiente</button></div>
+</div>
+
 <div class="news" id="news" role="status" hidden><div><b id="newsT"></b><span id="newsD"></span></div><button id="newsX" aria-label="Cerrar aviso">Entendido</button></div>
 
 <aside id="mini" hidden aria-label="Reproducción">
@@ -413,6 +439,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 </aside>
 <dialog id="options" aria-label="Ajustes">
 <header><strong>Ajustes de Onda</strong><form method="dialog"><button>Cerrar</button></form></header>
+<button class="fxRow" id="aboutBtn"><span>Qué es Onda</span><b>Ver</b></button>
 <button class="fxRow" id="fxBtn"><span>Efecto visual</span><b id="fxName">Ondas</b></button>
 <details><summary>Aspecto y sonido</summary>
 <label>Estilo<select data-key="style"><option value="onda">Onda</option><option value="cristal">Cristal · carátula ambiental</option><option value="oled">OLED</option><option value="minimal">Minimal · sin efectos</option></select></label>
@@ -454,10 +481,10 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <details><summary>Qué está sonando</summary><label><input type="checkbox" data-key="metadata"> Consultar los títulos en emisoras Icecast compatibles</label><ol id="tracks"></ol></details><p id="usage"></p><small id="verTx">Onda</small> <small>Datos de radio estimados solo para señales con tasa conocida. Incluye wifi.</small>
 <output id="feedback" aria-live="polite"></output>
 </dialog>
-<script src="tags.js?v=181"></script>
-<script src="fx.js?v=181"></script>
-<script src="deck.js?v=181"></script>
-<script src="app.js?v=181"></script>
+<script src="tags.js?v=190"></script>
+<script src="fx.js?v=190"></script>
+<script src="deck.js?v=190"></script>
+<script src="app.js?v=190"></script>
 </body>
 </html>
 
