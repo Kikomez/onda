@@ -177,7 +177,8 @@ li .fav svg{width:20px;height:20px}
 .ci .bd{top:6px;right:6px}
 .cn{font-size:13px;font-weight:700;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 li.ep{align-items:flex-start}
-li.ep .th{width:56px;height:56px}
+li.ep .th{width:50px;height:50px}
+li.ep{gap:10px;padding:8px 4px 8px 8px}
 li.ep .tx b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}
 li.ep.done .tx b{color:var(--mute)}
 .pbar{display:block;height:4px;border-radius:2px;background:var(--line);margin-top:6px;overflow:hidden}
@@ -224,6 +225,15 @@ html.fx .player{background:none;border-color:transparent;box-shadow:none;-webkit
 html.fx .player .top,html.fx .meta{text-shadow:0 1px 14px rgb(0 0 0/.7)}
 html.fx #viz,html.fx .art{visibility:hidden}
 html.fx .lib{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgb(12 14 19/.9)}
+/* ---- descargas y sin conexión ---- */
+.off{background:var(--line);border-radius:14px;padding:12px 14px;margin:14px 0 4px;font-weight:600}
+.dlnow{color:var(--mute);font-size:13px;margin:0 6px 6px}
+.stor{color:var(--mute);margin:0 4px 4px;font-size:14px}
+.dlx{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--line);border-radius:16px;padding:8px 8px 8px 14px;margin:0 0 14px;font-size:14px;color:var(--mute)}
+.ib.dim{opacity:.45}
+.fi{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.fi .lnk{color:var(--c1);font-weight:700;font-size:14px}
+li.ep .ib{width:38px;height:38px}
 @media(prefers-reduced-motion:reduce){.amb{animation:none}*{transition:none!important}}
 </style>
 </head>
@@ -302,14 +312,15 @@ html.fx .lib{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgb(12
 
     <div id="pFiles" hidden>
       <div class="drop" id="drop">
-        Arrastra aquí tus canciones o
+        Tus canciones se guardan en este dispositivo y siguen aquí la próxima vez.<br>Arrástralas aquí o
         <br><label class="btn" for="files">Abrir canciones</label>
         <input id="files" type="file" accept="audio/*" multiple hidden>
       </div>
+      <p class="count fi" id="fileInfo"></p>
       <ul id="fileList"></ul>
     </div>
 
-    <p class="foot">Emisoras del directorio abierto <a href="https://www.radio-browser.info" target="_blank" rel="noopener">radio-browser.info</a> y podcasts del catálogo público de Apple, sin cuenta. Tus canciones no salen de este dispositivo. Versión 2026-12-12 c.</p>
+    <p class="foot">Emisoras del directorio abierto <a href="https://www.radio-browser.info" target="_blank" rel="noopener">radio-browser.info</a> y podcasts del catálogo público de Apple, sin cuenta. Tus canciones no salen de este dispositivo. Versión 2026-12-12 d.</p>
   </section>
 </main>
 
@@ -321,8 +332,8 @@ html.fx .lib{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgb(12
   </div>
 </div>
 
-<script src="tags.js?v=20261212c"></script>
-<script src="fx.js?v=20261212c"></script>
-<script src="app.js?v=20261212c"></script>
+<script src="tags.js?v=20261212d"></script>
+<script src="fx.js?v=20261212d"></script>
+<script src="app.js?v=20261212d"></script>
 </body>
 </html>

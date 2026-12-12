@@ -9,6 +9,23 @@ const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform===
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
+/* ---------- almacén del dispositivo: audio descargado y canciones (IndexedDB) ---------- */
+const DB=(()=>{
+  let p=null;
+  const open=()=>p||(p=new Promise((ok,ko)=>{
+    const r=indexedDB.open('onda',1);
+    r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('audio'))d.createObjectStore('audio');if(!d.objectStoreNames.contains('files'))d.createObjectStore('files',{keyPath:'id'})};
+    r.onsuccess=()=>ok(r.result);r.onerror=()=>{p=null;ko(r.error)};
+  }));
+  const tx=async(st,mode,fn)=>{const d=await open();return new Promise((ok,ko)=>{const t=d.transaction(st,mode),q=fn(t.objectStore(st));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>ko(t.error||new Error('idb'))})};
+  return {get:(st,k)=>tx(st,'readonly',o=>o.get(k)),put:(st,v,k)=>tx(st,'readwrite',o=>k===undefined?o.put(v):o.put(v,k)),
+    del:(st,k)=>tx(st,'readwrite',o=>o.delete(k)),all:st=>tx(st,'readonly',o=>o.getAll()),clear:st=>tx(st,'readwrite',o=>o.clear())};
+})();
+const online=()=>navigator.onLine!==false;
+const fmtMB=b=>b>=1e9?(b/1e9).toFixed(1).replace('.',',')+' GB':Math.max(1,Math.round(b/1e6))+' MB';
+// silencio de un instante: en iPhone desbloquea el reproductor dentro del toque, antes de leer el audio del almacén
+const SILENT='data:audio/wav;base64,UklGRjQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YRAAAAAAAAAAAAAAAAAAAAAAAAAA';
+
 /* ---------- estado que comparten el reproductor y los efectos ---------- */
 const S={hue:212,on:false,t:0,ph:0,kick:0,lv:0,bins:new Float32Array(64),beat:false,real:false,spin:0,spinV:0,
   prog:null,listen:0,hasItem:false,bassAvg:0,lastBeat:0,art:{img:null,ok:false,cover:false,initials:'♪'}};
@@ -78,6 +95,9 @@ const ICO={
   qadd:'<svg viewBox="0 0 24 24"><path d="M3 6h12v2H3zm0 5h12v2H3zm0 5h8v2H3zm14-3V9h2v4h4v2h-4v4h-2v-4h-4v-2z"/></svg>',
   qdel:'<svg viewBox="0 0 24 24"><path d="M3 6h12v2H3zm0 5h12v2H3zm0 5h8v2H3zm11.6-2.2 1.4-1.4 2.5 2.5 2.5-2.5 1.4 1.4-2.5 2.5 2.5 2.5-1.4 1.4-2.5-2.5-2.5 2.5-1.4-1.4 2.5-2.5z"/></svg>',
   up:'<svg viewBox="0 0 24 24"><path d="m12 6 7 7-1.4 1.4L12 8.8l-5.6 5.6L5 13z"/></svg>',
+  x:'<svg viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg>',
+  dl:'<svg viewBox="0 0 24 24"><path d="M11 4h2v9.2l3.6-3.6L18 11l-6 6-6-6 1.4-1.4 3.6 3.6zM5 19h14v2H5z"/></svg>',
+  dlok:'<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1.2 13.6 6.4-6.4-1.4-1.4-5 5-2.4-2.4L7 11.8z"/></svg>',
   back:'<svg viewBox="0 0 24 24" style="width:22px;height:22px"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg>',
 };
 function thumb(it,big){
@@ -95,12 +115,14 @@ const isFav=id=>favs.some(f=>f.id===id);
 
 function row(it,i,kind){
   const k=kindOf(it),meta=k==='file'?it.sub:[it.tags,it.country,it.bitrate?it.bitrate+' kbps':''].filter(Boolean).join(' · ');
-  return `<li data-k="${kind}" data-i="${i}" class="${cur&&cur.id===it.id?'cur':''}">${thumb(it)}<div class="tx"><b>${esc(it.name)}</b><span>${esc(meta)}</span></div>${k==='file'?'':`<button class="fav ${isFav(it.id)?'on':''}" data-fav="${i}" aria-label="Favorita">${ICO.heart}</button>`}</li>`;
+  return `<li data-k="${kind}" data-i="${i}" class="${cur&&cur.id===it.id?'cur':''}">${thumb(it)}<div class="tx"><b>${esc(it.name)}</b><span>${esc(meta)}</span></div>${k==='file'?`<button class="fav" data-del="${i}" aria-label="Quitar de la biblioteca">${ICO.x}</button>`:`<button class="fav ${isFav(it.id)?'on':''}" data-fav="${i}" aria-label="Favorita">${ICO.heart}</button>`}</li>`;
 }
 function render(){
   $('#list').innerHTML=lists.radio.map((it,i)=>row(it,i,'radio')).join('');
   $('#favList').innerHTML=favs.length?favs.map((it,i)=>row(it,i,'fav')).join(''):'<p class="empty">Aún no tienes favoritas. Busca en «Emisoras» y pulsa el corazón de las que quieras tener aquí.</p>';
   $('#fileList').innerHTML=lists.files.map((it,i)=>row(it,i,'files')).join('');
+  const fs=lists.files.reduce((a,f)=>a+(f.size||0),0);
+  $('#fileInfo').innerHTML=lists.files.length?`<span>${lists.files.length} canci${lists.files.length>1?'ones':'ón'} · ${fmtMB(fs)} en este dispositivo</span><button class="lnk" id="filesClear">${clearArm?'¿Seguro? Toca otra vez':'Quitar todas'}</button>`:'';
   $('#favCur').classList.toggle('on',!!cur&&isFav(cur.id));
 }
 async function api(path){
@@ -136,7 +158,7 @@ async function load(reset=true){
     for(const s of pages.flat().map(norm)){const k=s.name.toLowerCase();if(s.url&&!Sr.seen.has(k)){Sr.seen.add(k);lists.radio.push(s)}}
     render();
   }catch{
-    if(Sr===srch)$('#more').innerHTML='<p class="empty">No se pudo llegar al directorio de emisoras. Revisa la conexión y <button class="more" data-act="retry">vuelve a intentarlo</button></p>';
+    if(Sr===srch)$('#more').innerHTML=online()?'<p class="empty">No se pudo llegar al directorio de emisoras. Revisa la conexión y <button class="more" data-act="retry">vuelve a intentarlo</button></p>':'<p class="empty">Sin conexión. Las emisoras necesitan internet; tus podcasts descargados y tus canciones sí suenan. <button class="more" data-act="retry">Reintentar</button></p>';
     return;
   }finally{if(Sr===srch)busy=false}
   moreBox();
@@ -215,26 +237,38 @@ function showNow(it){
     artwork:img&&!img.startsWith('blob:')?[{src:img,sizes:'512x512'}]:[]});
   S.hasItem=true;
 }
-function stop(){if(audio){audio.pause();audio.removeAttribute('src');audio.load();audio=null}}
+// En iPhone se reutiliza siempre el mismo reproductor: una vez desbloqueado con un toque, puede volver a sonar solo (reconexiones, siguiente episodio, audio descargado).
+let el1=null,evc=null,objUrl=null;
+let wantPlay=false,reconT=null,retries=0,lastProg=0,lastT=0;
+function stop(){
+  evc?.abort();evc=null;
+  if(audio){audio.pause();audio.removeAttribute('src');audio.load();audio=null}
+  if(objUrl){URL.revokeObjectURL(objUrl);objUrl=null}
+}
+function unlock(){if(!isIOS)return;el1=el1||new Audio();if(!el1.src){el1.src=SILENT;el1.play().then(()=>{if(!audio)el1.pause()},()=>{})}}
 
-function start(it,mode){
+function start(it,mode,src){
   stop();
-  const a=new Audio();audio=a;a.setAttribute('x-webkit-airplay','allow');
-  const k=kindOf(it),analyse=!isIOS&&(mode==='cors'||mode==='blob');
-  if(mode==='cors')a.crossOrigin='anonymous';
-  a.preload='auto';a.volume=$('#vol').value/100;a.src=it.url;
-  a.addEventListener('loadedmetadata',()=>{if(a!==audio)return;if(it._at&&isFinite(a.duration)&&it._at<a.duration-5){a.currentTime=it._at}a.defaultPlaybackRate=a.playbackRate=rate();onTime(a,true)});
-  a.addEventListener('playing',()=>{if(a!==audio)return;a.playbackRate=rate();setState(true,k==='radio'?'En directo':'Reproduciendo');msg('')});
-  a.addEventListener('waiting',()=>a===audio&&($('#liveTx').textContent='Cargando…'));
-  a.addEventListener('pause',()=>{if(a!==audio)return;setState(false,'En pausa');if(k==='pod')saveCur()});
-  a.addEventListener('timeupdate',()=>onTime(a));
-  a.addEventListener('ended',()=>{if(a!==audio)return;if(k==='pod')epEnded();else if(k==='file'){if(sleepEnd)sleepFire();else step(1)}});
+  const a=isIOS?(el1=el1||new Audio()):new Audio();audio=a;a.setAttribute('x-webkit-airplay','allow');
+  const k=kindOf(it),local=mode==='blob',analyse=!isIOS&&(mode==='cors'||local),ev=evc=new AbortController(),o={signal:ev.signal};
+  if(mode==='cors')a.crossOrigin='anonymous';else a.removeAttribute('crossorigin');
+  a.preload='auto';a.volume=$('#vol').value/100;a.src=src||it.url;a._played=false;a._local=local;
+  a.addEventListener('loadedmetadata',()=>{if(it._at&&isFinite(a.duration)&&it._at<a.duration-5){a.currentTime=it._at}a.defaultPlaybackRate=a.playbackRate=rate();onTime(a,true)},o);
+  a.addEventListener('playing',()=>{a._played=true;retries=0;lastProg=Date.now();a.playbackRate=rate();setState(true,k==='radio'?'En directo':local&&k==='pod'?'Descargado':'Reproduciendo');msg('')},o);
+  a.addEventListener('waiting',()=>{$('#liveTx').textContent='Cargando…'},o);
+  a.addEventListener('pause',()=>{if(a.ended)return;wantPlay=false;setState(false,'En pausa');if(k==='pod')saveCur()},o); // al terminar también llega «pause»: no es que el usuario haya parado
+  a.addEventListener('timeupdate',()=>{if(a.currentTime!==lastT){lastT=a.currentTime;lastProg=Date.now()}onTime(a)},o);
+  a.addEventListener('ended',()=>{
+    if(k==='pod')epEnded();
+    else if(k==='file'){if(sleepEnd)sleepFire();else step(1)}
+    else if(wantPlay)reconnectSoon();   // una emisora no termina: se ha cortado
+  },o);
   a.addEventListener('error',()=>{
-    if(a!==audio)return;
-    if(mode==='cors'){start(it,'plain');return}
-    setState(false,'Sin señal');
-    msg(k==='pod'?'No se puede reproducir este episodio ahora mismo. Prueba más tarde o con otro.':'Esta emisora no responde o usa un formato que el navegador no reproduce. Prueba otra.');
-  });
+    if(mode==='cors'&&!a._played){start(it,'plain',src);return}
+    if(!local&&wantPlay&&(a._played||!online()||reconT!=null||retries>0)){reconnectSoon();return}
+    wantPlay=false;setState(false,'Sin señal');
+    msg(k==='pod'?'No se puede reproducir este episodio ahora mismo. Prueba más tarde o con otro.':k==='file'?'No se puede reproducir esta canción.':'Esta emisora no responde o usa un formato que el navegador no reproduce. Prueba otra.');
+  },o);
   if(analyse){
     try{
       ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
@@ -243,15 +277,54 @@ function start(it,mode){
     }catch{a._an=false}
   }
   $('#liveTx').textContent='Conectando…';
-  a.play().catch(e=>{if(a===audio&&e.name==='NotAllowedError'){setState(false,'En pausa');msg('Pulsa reproducir para empezar.')}});
+  a.play().catch(e=>{if(a===audio&&e.name==='NotAllowedError'){wantPlay=false;setState(false,'En pausa');msg('Pulsa reproducir para empezar.')}});
 }
 
+/* ---- reconexión: si se corta la cobertura, vuelve a intentarlo solo y sigue donde estaba ---- */
+function reconnectSoon(){
+  if(reconT!=null||!wantPlay||!cur)return;
+  const d=Math.min(15000,2000*2**retries);retries++;
+  const pos=audio&&kindOf(cur)==='pod'&&isFinite(audio.currentTime)?audio.currentTime:null;if(pos)cur._at=pos;
+  setState(false,online()?'Reconectando…':'Sin cobertura');
+  $('#playIco').innerHTML='<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';$('#play').setAttribute('aria-label','Dejar de reintentar');
+  msg(online()?'Se ha cortado la señal. Reintentando…':'Sin cobertura. Seguirá sonando en cuanto vuelva.');
+  reconT=setTimeout(()=>{reconT=null;if(!wantPlay)return;if(!online()){reconnectSoon();return}reconnect()},d);
+}
+function reconnect(){
+  if(!cur||!wantPlay)return;
+  const k=kindOf(cur);
+  if(k==='radio')start(cur,isIOS?'plain':'cors');
+  else if(k==='pod'){if(audio?._local)return;start(cur,isIOS?'plain':'cors')}
+}
+function cancelReconnect(){clearTimeout(reconT);reconT=null;wantPlay=false;retries=0;stop();setState(false,'En pausa');msg('')}
+addEventListener('online',()=>{document.documentElement.classList.remove('off');if(wantPlay&&reconT!=null){clearTimeout(reconT);reconT=null;reconnect()}renderPod();if(!lists.radio.length)load()});
+addEventListener('offline',()=>{document.documentElement.classList.add('off');renderPod()});
+if(!online())document.documentElement.classList.add('off');
+// vigilante: si lo que suena por internet deja de avanzar un buen rato, se reconecta
+setInterval(()=>{
+  if(!wantPlay||!audio||audio._local||!audio._played||reconT!=null)return;
+  if(Date.now()-lastProg>12000)reconnectSoon();
+},2000);
+
 function begin(it,at){
+  clearTimeout(reconT);reconT=null;retries=0;
   cur=it;it._at=at||0;S.listen=0;
   const k=kindOf(it);setMode(k);
   store.set('last',k==='file'?null:k==='pod'?light(it):it);
   showNow(it);render();msg('');
-  start(it,k==='file'?'blob':(isIOS?'plain':'cors'));
+  wantPlay=true;
+  if(k==='pod'&&dls[it.id]){
+    // descargado: suena desde el dispositivo, con o sin cobertura
+    unlock();$('#liveTx').textContent='Abriendo…';
+    DB.get('audio',it.id).then(b=>{
+      if(cur!==it)return;
+      if(!b)throw new Error('falta');
+      const u=URL.createObjectURL(b);start(it,'blob',u);objUrl=u;
+    }).catch(()=>{if(cur!==it)return;delete dls[it.id];store.set('dl',dls);online()?start(it,isIOS?'plain':'cors'):(wantPlay=false,setState(false,'Sin conexión'),msg('Este episodio no está descargado y no hay conexión.'))});
+  }else if(k!=='file'&&!online()){
+    wantPlay=false;stop();setState(false,'Sin conexión');
+    msg(k==='pod'?'Sin conexión: este episodio no está descargado.':'Sin conexión: la radio necesita internet.');
+  }else start(it,k==='file'?'blob':(isIOS?'plain':'cors'));
   if(k==='radio'&&it.id)fetch(API[0]+'/json/url/'+encodeURIComponent(it.id)).catch(()=>{});
   if(k==='pod'){const i=pq.findIndex(e=>e.id===it.id);if(i>=0){pq.splice(i,1);store.set('pq',pq)}if(prog[it.id]?.done)setProg(it,0,it.dur,false);renderPod()}
 }
@@ -259,9 +332,13 @@ function playAt(list,i){const it=list[i];if(!it)return;queue=list;qi=i;begin(it)
 function toggle(){
   if(!cur){const l=favs.length?favs:lists.radio;if(l.length)playAt(l,0);return}
   ctx?.resume();
-  if(!audio){begin(cur,kindOf(cur)==='pod'?resumeAt(cur):0);return}
-  if(audio.paused){if(kindOf(cur)==='radio'){start(cur,isIOS?'plain':'cors');return}audio.play().catch(()=>{})}
-  else audio.pause();
+  if(reconT!=null){cancelReconnect();return}
+  if(!audio||!audio.src){begin(cur,kindOf(cur)==='pod'?resumeAt(cur):0);return}
+  if(audio.paused){
+    wantPlay=true;
+    if(kindOf(cur)==='radio'){if(!online()){wantPlay=false;msg('Sin conexión: la radio necesita internet.');return}start(cur,isIOS?'plain':'cors');return}
+    audio.play().catch(()=>{});
+  }else audio.pause();
 }
 function step(d){if(!queue.length)return;playAt(queue,(qi+d+queue.length)%queue.length)}
 function skip(d){if(audio&&isFinite(audio.duration)){audio.currentTime=Math.max(0,Math.min(audio.duration-1,audio.currentTime+d));onTime(audio,true)}}
@@ -310,7 +387,7 @@ if(window.WebKitPlaybackTargetAvailabilityEvent){
 
 /* temporizador: minutos o «al terminar» el episodio o la canción */
 const SLEEP=[0,15,30,60,'fin'];let sleepIdx=0,sleepT=null,sleepEnd=false;
-function sleepFire(){audio?.pause();sleepIdx=0;sleepEnd=false;clearTimeout(sleepT);$('#sleep').classList.remove('on');$('#sleepTx').textContent='';msg('Apagado por el temporizador.')}
+function sleepFire(){wantPlay=false;audio?.pause();sleepIdx=0;sleepEnd=false;clearTimeout(sleepT);$('#sleep').classList.remove('on');$('#sleepTx').textContent='';msg('Apagado por el temporizador.')}
 $('#sleep').addEventListener('click',()=>{
   sleepIdx=(sleepIdx+1)%SLEEP.length;
   if(SLEEP[sleepIdx]==='fin'&&kindOf(cur)==='radio')sleepIdx=0;
@@ -330,27 +407,52 @@ function onList(e){
   const li=e.target.closest('li');if(!li)return;
   const l=lists[li.dataset.k],i=+li.dataset.i;
   if(e.target.closest('[data-fav]')){toggleFav(l[i]);return}
+  if(e.target.closest('[data-del]')){delFile(l[i]);return}
   playAt(l,i);
 }
 ['#list','#favList','#fileList'].forEach(s=>$(s).addEventListener('click',onList));
 
-/* ================= ARCHIVOS LOCALES ================= */
+/* ================= ARCHIVOS LOCALES =================
+   Las canciones se copian al almacén del propio dispositivo para que sigan aquí la próxima vez. Nunca salen de él. */
+let clearArm=false,clearT=null;
+function fileItem(rec){
+  return {kind:'file',local:true,id:rec.id,name:rec.name,artist:rec.artist,album:rec.album,size:rec.size,
+    sub:[rec.artist,rec.album].filter(Boolean).join(' — ')||fmtMB(rec.size),url:URL.createObjectURL(rec.blob),art:rec.cover?URL.createObjectURL(rec.cover):''};
+}
+async function loadFiles(){
+  try{const all=(await DB.all('files')).sort((a,b)=>a.addedAt-b.addedAt);lists.files=all.map(fileItem);render()}catch{}
+}
 function addFiles(fl){
-  const add=[...fl].filter(f=>f.type.startsWith('audio/')||/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(f.name)).map(f=>{
-    const it={kind:'file',local:true,id:'f'+Math.random().toString(36).slice(2),name:f.name.replace(/\.[^.]+$/,'').replace(/_+/g,' '),
-      sub:(f.size/1048576).toFixed(1)+' MB',url:URL.createObjectURL(f)};
-    window.readTags?.(f).then(t=>{
-      if(t.title)it.name=t.title;if(t.artist)it.artist=t.artist;if(t.album)it.album=t.album;
+  const files=[...fl].filter(f=>f.type.startsWith('audio/')||/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(f.name));
+  if(!files.length){msg('No he encontrado audio en lo que has elegido.');return}
+  navigator.storage?.persist?.().catch(()=>{});
+  const add=files.map((f,n)=>{
+    const rec={id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),blob:f,name:f.name.replace(/\.[^.]+$/,'').replace(/_+/g,' '),size:f.size,addedAt:Date.now()+n};
+    const it=fileItem(rec);
+    (window.readTags?window.readTags(f):Promise.resolve({})).then(t=>{
+      if(t.title)rec.name=it.name=t.title;if(t.artist)rec.artist=it.artist=t.artist;if(t.album)rec.album=it.album=t.album;
       if(t.artist||t.album)it.sub=[t.artist,t.album].filter(Boolean).join(' — ');
-      if(t.cover)it.art=URL.createObjectURL(t.cover);
+      if(t.cover){rec.cover=t.cover;it.art=URL.createObjectURL(t.cover)}
       render();if(cur===it)showNow(it);
-    });
+    }).finally(()=>DB.put('files',rec).catch(e=>msg(e?.name==='QuotaExceededError'?'No queda espacio para guardar más canciones en este dispositivo.':'No se pudo guardar «'+rec.name+'» para la próxima vez.')));
     return it;
   });
-  if(!add.length){msg('No he encontrado audio en lo que has elegido.');return}
   const was=lists.files.length;lists.files=[...lists.files,...add];render();
   if(!playing)playAt(lists.files,was);
 }
+function delFile(it){
+  if(!it)return;
+  lists.files=lists.files.filter(f=>f!==it);render();
+  DB.del('files',it.id).catch(()=>{});
+  if(cur!==it){URL.revokeObjectURL(it.url);if(it.art)URL.revokeObjectURL(it.art)}
+  msg(`«${it.name}» quitada de la biblioteca.`);
+}
+document.addEventListener('click',e=>{
+  if(e.target.id!=='filesClear')return;
+  if(!clearArm){clearArm=true;render();clearT=setTimeout(()=>{clearArm=false;render()},4000);return}
+  clearTimeout(clearT);clearArm=false;
+  DB.clear('files').catch(()=>{});lists.files=[];render();msg('Biblioteca de canciones vaciada.');
+});
 $('#files').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
 const drop=$('#drop');
 ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
@@ -442,7 +544,117 @@ async function refreshSubs(force){
   if(refreshing||!subs.length)return;refreshing=true;
   const due=subs.filter(s=>force||!pcache[s.pid]||Date.now()-pcache[s.pid].ts>6*36e5).slice(0,15);
   for(const s of due){try{await fetchShow(s.pid,KEEP)}catch{}await wait(350)}
-  refreshing=false;badge();if(podVisible()&&pv.view==='home')renderPod();
+  refreshing=false;badge();autoDownload();if(podVisible()&&pv.view==='home')renderPod();
+}
+
+/* ---- descargas: el audio del episodio se guarda en el dispositivo ---- */
+let dls=store.get('dl',{}),dlOpts=store.get('dlopts',{autoDel:false}),noDl=store.get('nodl',{});
+const dlRun=new Map(),dlQueue=[];let dlBusy=false,dlPaintT=0;
+const isDl=id=>!!dls[id];
+const dlTotal=()=>Object.values(dls).reduce((a,d)=>a+(d.size||0),0);
+function download(ep,auto){
+  if(!ep?.url||isDl(ep.id)||dlRun.has(ep.id))return;
+  if(!online()){msg('Sin conexión: no se puede descargar ahora.');return}
+  navigator.storage?.persist?.().catch(()=>{});
+  dlRun.set(ep.id,{got:0,total:0,ctrl:null,wait:true,ep,auto});dlQueue.push(ep);paintDl(ep.id);pumpDl();
+}
+function cancelDl(id){const st=dlRun.get(id);if(!st)return;dlRun.delete(id);st.ctrl?.abort();paintDl(id)}
+async function delDl(id,quiet){
+  const d=dls[id];delete dls[id];store.set('dl',dls);
+  try{await DB.del('audio',id)}catch{}
+  if(!quiet&&d)msg(`Descarga borrada: «${d.ep.name}».`);
+  paintDl(id);softRender();
+}
+async function pumpDl(){
+  if(dlBusy)return;
+  const ep=dlQueue.shift();if(!ep)return;
+  const st=dlRun.get(ep.id);if(!st){pumpDl();return}
+  dlBusy=true;st.wait=false;paintDl(ep.id);
+  try{
+    await fetchToStore(ep,st);
+    dls[ep.id]={ep:light(ep),size:st.got,at:Date.now(),auto:!!st.auto};store.set('dl',dls);
+    if(noDl[ep.pid]){delete noDl[ep.pid];store.set('nodl',noDl)}
+    if(!st.auto)msg(`Descargado: «${ep.name}».`);
+  }catch(e){
+    if(e.name!=='AbortError'){
+      if(e.cors){noDl[ep.pid]=1;store.set('nodl',noDl)}
+      msg(e.cors?'Este podcast no permite descargar sus episodios desde una web. Se puede escuchar, pero no descargar.':
+        e.name==='QuotaExceededError'?'No queda espacio en el dispositivo para más descargas.':
+        online()?`No se pudo descargar «${ep.name}». Inténtalo más tarde.`:'Sin conexión: la descarga se ha parado.');
+    }
+  }
+  dlRun.delete(ep.id);dlBusy=false;paintDl(ep.id);softRender();pumpDl();
+}
+async function fetchToStore(ep,st){
+  const parts=[];let chunks=[],csize=0,type='';
+  const flush=()=>{if(chunks.length){parts.push(new Blob(chunks));chunks=[];csize=0}};
+  for(let attempt=0;attempt<5;attempt++){
+    if(!dlRun.has(ep.id)){const e=new Error('cancelada');e.name='AbortError';throw e}
+    const ctrl=st.ctrl=new AbortController();let r;
+    try{r=await fetch(ep.url,{mode:'cors',signal:ctrl.signal,headers:st.got?{Range:`bytes=${st.got}-`}:{}})}
+    catch(e){
+      if(e.name==='AbortError')throw e;
+      if(online()&&!st.got){
+        // ¿no hay red o el servidor no deja descargar? Se pregunta sin pedir permiso: si contesta, es que no deja
+        const c2=new AbortController(),t2=setTimeout(()=>c2.abort(),8000);
+        const ok=await fetch(ep.url,{mode:'no-cors',signal:c2.signal}).then(()=>true,()=>false);c2.abort();clearTimeout(t2);
+        if(ok){const er=new Error('cors');er.cors=true;throw er}
+      }
+      if(online()&&st.got){parts.length=0;chunks=[];csize=0;st.got=0} // no deja reanudar: desde el principio
+      await wait(3000*(attempt+1));continue;
+    }
+    if(!r.ok)throw new Error('http '+r.status);
+    if(st.got&&r.status!==206){parts.length=0;chunks=[];csize=0;st.got=0}
+    type=type||(r.headers.get('content-type')||'').split(';')[0];
+    const len=+r.headers.get('content-length')||0;if(len)st.total=st.got+len;
+    const rd=r.body.getReader();
+    try{
+      for(;;){const {done,value}=await rd.read();if(done)break;chunks.push(value);csize+=value.length;st.got+=value.length;if(csize>4e6)flush();tickDl(ep.id)}
+      flush();
+      if(st.total&&st.got<st.total)throw new Error('incompleta');
+      const blob=new Blob(parts,{type:/^audio\/|mpeg|mp4|aac|ogg/.test(type)?type:'audio/mpeg'});
+      await DB.put('audio',blob,ep.id);return;
+    }catch(e){
+      if(e.name==='AbortError'||e.name==='QuotaExceededError')throw e;
+      flush();await wait(3000*(attempt+1));
+    }
+  }
+  throw new Error('red');
+}
+function tickDl(id){const now=Date.now();if(now-dlPaintT>350){dlPaintT=now;paintDl(id)}}
+function dlPct(st){return st.total?Math.min(99,Math.floor(st.got/st.total*100)):null}
+function dlBtn(e){
+  const st=dlRun.get(e.id);
+  if(isDl(e.id))return `<button class="ib on" data-dlb="${e.id}" data-act="ep" data-id="${e.id}" aria-label="Descargado">${ICO.dlok}</button>`;
+  if(st){const p=dlPct(st)??0,c=2*Math.PI*9;
+    return `<button class="ib" data-dlb="${e.id}" data-act="dlcancel" data-id="${e.id}" aria-label="${st.wait?'En espera':'Descargando '+p+' %'}. Toca para cancelar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="var(--line)" stroke-width="2.4"/><circle cx="12" cy="12" r="9" fill="none" stroke="var(--c1)" stroke-width="2.4" stroke-dasharray="${c*p/100} ${c}" transform="rotate(-90 12 12)"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button>`}
+  return `<button class="ib${noDl[e.pid]?' dim':''}" data-dlb="${e.id}" data-act="dl" data-id="${e.id}" aria-label="Descargar">${ICO.dl}</button>`;
+}
+function dlLine(e){
+  const st=dlRun.get(e.id),d=dls[e.id];
+  if(d)return `<div class="dlx" data-dlx="${e.id}"><span>Descargado · ${fmtMB(d.size)}</span><button class="pill" data-act="dldel" data-id="${e.id}">Borrar descarga</button></div>`;
+  if(st){const p=dlPct(st);return `<div class="dlx" data-dlx="${e.id}"><span>${st.wait?'En espera de descarga…':`Descargando${p!=null?' '+p+' %':''} · ${fmtMB(st.got)}`}</span><button class="pill" data-act="dlcancel" data-id="${e.id}">Cancelar</button></div>`}
+  const est=e.dur?` (unos ${fmtMB(e.dur*16000)})`:'';
+  return `<div class="dlx" data-dlx="${e.id}"><span>${noDl[e.pid]?'Este podcast no dejó descargar otro episodio; se puede intentar.':'Para escucharlo sin cobertura.'}</span><button class="pill" data-act="dl" data-id="${e.id}">Descargar${est}</button></div>`;
+}
+function paintDl(id){
+  const e=epMap.get(id)||dls[id]?.ep||dlRun.get(id)?.ep;if(!e)return;
+  document.querySelectorAll(`[data-dlb="${id}"]`).forEach(b=>b.outerHTML=dlBtn(e));
+  document.querySelectorAll(`[data-dlx="${id}"]`).forEach(b=>b.outerHTML=dlLine(e));
+}
+// vuelve a pintar las listas que dependen de las descargas, salvo si alguien está escribiendo
+function softRender(){if(podVisible()&&['home','dl'].includes(pv.view)&&!document.activeElement?.matches?.('#podBox input'))renderPod()}
+// descarga automática de lo nuevo de los podcasts marcados (sólo con la app abierta)
+function autoDownload(){
+  if(!online())return;
+  for(const s of subs){
+    if(!s.auto)continue;
+    s.autoGot=s.autoGot||[];
+    const eps=(pcache[s.pid]?.eps||[]).filter(e=>e.date>=(s.autoFrom||'')&&!prog[e.id]?.done&&!isDl(e.id)&&!s.autoGot.includes(e.id)).slice(0,3);
+    for(const e of eps){s.autoGot.push(e.id);download(e,true)}
+    s.autoGot=s.autoGot.slice(-40);
+  }
+  store.set('subs',subs);
 }
 
 /* progreso de cada episodio, en este dispositivo */
@@ -456,9 +668,10 @@ const resumeAt=ep=>{const p=prog[ep.id];return p&&!p.done&&p.t>15&&(!p.d||p.t<p.
 function saveCur(){if(kindOf(cur)==='pod'&&audio&&isFinite(audio.duration)&&audio.currentTime>1)setProg(cur,audio.currentTime,audio.duration,false)}
 function epEnded(){
   setProg(cur,cur.dur,cur.dur,true);badge();
+  if(dlOpts.autoDel&&isDl(cur.id))delDl(cur.id,true);
   if(sleepEnd){sleepFire();renderPod();return}
   if(pq.length){const n=pq[0];begin(epMap.get(n.id)||n,resumeAt(n));return}
-  setState(false,'Terminado');renderPod();
+  wantPlay=false;setState(false,'Terminado');renderPod();
 }
 function toggleDone(e){
   const p=prog[e.id];
@@ -478,10 +691,10 @@ function cover(p,n){
 function epRow(e,o={}){
   epMap.has(e.id)||epMap.set(e.id,e);
   const p=prog[e.id],done=p?.done,started=p&&!done&&p.t>15,isCur=cur?.id===e.id,pl=isCur&&playing;
-  const meta=[o.pod?e.pname:'',fmtDate(e.date),started?`Quedan ${fmtDur((p.d||e.dur)-p.t)}`:fmtDur(e.dur),done?'Escuchado':''].filter(Boolean).join(' · ');
+  const meta=[o.pod?e.pname:'',fmtDate(e.date),started?`Quedan ${fmtDur((p.d||e.dur)-p.t)}`:fmtDur(e.dur),done?'Escuchado':'',o.size&&dls[e.id]?fmtMB(dls[e.id].size):''].filter(Boolean).join(' · ');
   const qbtn=o.q!=null?`${o.q>0?`<button class="ib" data-act="up" data-id="${e.id}" aria-label="Subir en la cola">${ICO.up}</button>`:''}<button class="ib" data-act="unq" data-id="${e.id}" aria-label="Quitar de la cola">${ICO.qdel}</button>`
-    :`<button class="ib${pq.some(x=>x.id===e.id)?' on':''}" data-act="${pq.some(x=>x.id===e.id)?'unq':'q'}" data-id="${e.id}" aria-label="A continuación">${ICO.qadd}</button>`;
-  return `<li class="ep${isCur?' cur':''}${done?' done':''}" data-act="ep" data-id="${e.id}">${thumb(e)}<div class="tx"><b>${esc(e.name)}</b><span>${esc(meta)}</span>${started?`<i class="pbar"><i style="width:${Math.min(100,p.t/(p.d||e.dur||1)*100)}%"></i></i>`:''}</div><button class="ib pb" data-act="play" data-id="${e.id}" aria-label="${pl?'Pausa':'Reproducir'}">${pl?ICO.pause:ICO.play}</button>${qbtn}</li>`;
+    :''; // añadir a la cola se hace desde la ficha del episodio: en la fila no cabe sin cortar el título
+  return `<li class="ep${isCur?' cur':''}${done?' done':''}" data-act="ep" data-id="${e.id}">${thumb(e)}<div class="tx"><b>${esc(e.name)}</b><span>${esc(meta)}</span>${started?`<i class="pbar"><i style="width:${Math.min(100,p.t/(p.d||e.dur||1)*100)}%"></i></i>`:''}</div><button class="ib pb" data-act="play" data-id="${e.id}" aria-label="${pl?'Pausa':'Reproducir'}">${pl?ICO.pause:ICO.play}</button>${o.q!=null?'':dlBtn(e)}${qbtn}</li>`;
 }
 function paintPlayButtons(){
   $('#podBox').querySelectorAll('.pb,[data-act=play].btn').forEach(b=>{
@@ -500,14 +713,19 @@ function renderPod(){
   else if(v==='search')box.innerHTML=searchView();
   else if(v==='show')box.innerHTML=showView();
   else if(v==='ep')box.innerHTML=epView();
+  else if(v==='dl'){box.innerHTML=dlView();paintStorage()}
   if(v==='home')loadDisc();
 }
 function homeView(){
   const cont=Object.values(prog).filter(p=>!p.done&&p.t>15&&p.ep&&p.ep.id!==cur?.id).sort((a,b)=>b.at-a.at).slice(0,6).map(p=>p.ep);
   const nw=newEps().slice(0,20);
-  let h=`<form class="bar" id="podSearch"><input id="podQ" type="search" placeholder="Buscar podcasts" aria-label="Buscar podcasts" enterkeyhint="search" value="${esc(pv.q)}"></form>`;
+  const off=!online(),dlist=Object.values(dls).sort((a,b)=>b.at-a.at).map(d=>epMap.get(d.ep.id)||d.ep);
+  let h=off?'<p class="off">Sin conexión. Puedes escuchar los episodios descargados.</p>':`<form class="bar" id="podSearch"><input id="podQ" type="search" placeholder="Buscar podcasts" aria-label="Buscar podcasts" enterkeyhint="search" value="${esc(pv.q)}"></form>`;
+  const dsec=()=>dlist.length||dlRun.size?sec('Descargados',`${dlRun.size?`<p class="dlnow">Descargando ${dlRun.size} episodio${dlRun.size>1?'s':''}… Deja Onda abierta hasta que termine.</p>`:''}<ul>${dlist.slice(0,off?50:4).map(e=>epRow(e,{pod:1,size:1})).join('')}</ul>`,`<button data-act="dlview">${dlist.length?`Gestionar · ${fmtMB(dlTotal())}`:'Gestionar'}</button>`):'';
+  if(off)h+=dsec();
   if(cur&&kindOf(cur)==='pod')h+=sec('Ahora suena',`<ul>${epRow(cur,{pod:1})}</ul>`);
   if(cont.length)h+=sec('Seguir escuchando',`<ul>${cont.map(e=>epRow(e,{pod:1})).join('')}</ul>`);
+  if(!off)h+=dsec();
   if(pq.length)h+=sec('A continuación',`<ul>${pq.map((e,i)=>epRow(e,{pod:1,q:i})).join('')}</ul>`,`<button data-act="clearq">Vaciar</button>`);
   if(subs.length){
     h+=sec('Episodios nuevos',nw.length?`<ul>${nw.map(e=>epRow(e,{pod:1})).join('')}</ul>`:`<p class="empty" style="padding:12px">${refreshing?'Buscando episodios nuevos…':'Estás al día.'}</p>`,
@@ -516,6 +734,7 @@ function homeView(){
   }else if(!cont.length&&!pq.length){
     h+=`<p class="empty" style="padding:18px 8px 4px">Busca un podcast o explora los más escuchados. Pulsa «Seguir» para tenerlo aquí y ver sus episodios nuevos.</p>`;
   }
+  if(off)return h;
   h+=sec('Descubrir',`<div class="chips" id="podCats">${CATS.map(([g,l])=>`<button data-act="cat" data-g="${g}" class="${g===pv.cat?'on':''}">${l}</button>`).join('')}</div><div id="disc"><p class="empty">Cargando…</p></div>`);
   return h;
 }
@@ -551,7 +770,8 @@ function showView(){
   let h=backBtn();
   const following=isSub(pod.pid);
   h+=`<div class="shw">${pod.art?`<img src="${esc(safeImg(pod.art))}" alt="" referrerpolicy="no-referrer">`:''}<div><h3>${esc(pod.name)}</h3><p>${esc([pod.author,pod.genre].filter(Boolean).join(' · '))}</p>${sh?`<p>${sh.eps.length} episodios disponibles</p>`:''}</div></div>`;
-  h+=`<div class="acts"><button class="pill${following?' on':''}" data-act="follow" data-pid="${pod.pid}">${following?'Siguiendo':'Seguir'}</button>${sh?.eps[0]?`<button class="pill" data-act="play" data-id="${sh.eps[0].id}">Escuchar el último</button>`:''}</div>`;
+  const sb=subs.find(x=>x.pid==pod.pid);
+  h+=`<div class="acts"><button class="pill${following?' on':''}" data-act="follow" data-pid="${pod.pid}">${following?'Siguiendo':'Seguir'}</button>${sb?`<button class="pill${sb.auto?' on':''}" data-act="auto" data-pid="${pod.pid}">${sb.auto?'✓ ':''}Descargar los nuevos</button>`:''}${sh?.eps[0]?`<button class="pill" data-act="play" data-id="${sh.eps[0].id}">Escuchar el último</button>`:''}</div>`;
   if(!sh)return h+(sh===null?'<p class="empty">No se pudieron cargar los episodios. <button class="more" data-act="reshow">Reintentar</button></p>':'<p class="empty">Cargando episodios…</p>');
   const F=[['all','Todos'],['new','Sin escuchar'],['started','Empezados']];
   h+=`<div class="tools">${F.map(([k,l])=>`<button class="pill${pv.f===k?' on':''}" data-act="filter" data-f="${k}">${l}</button>`).join('')}<button class="pill" data-act="sort">${pv.sort==='new'?'Más recientes primero':'Más antiguos primero'}</button></div>`;
@@ -578,6 +798,21 @@ async function openShow(pid){
   }
   markSeen(pid);
 }
+function dlView(){
+  const list=Object.values(dls).sort((a,b)=>b.at-a.at).map(d=>epMap.get(d.ep.id)||d.ep),run=[...dlRun.values()].map(s=>s.ep);
+  let h=backBtn()+`<h2 style="margin-top:8px">Descargados</h2><p class="stor" id="stor">${list.length} episodio${list.length!==1?'s':''} · ${fmtMB(dlTotal())}</p>`;
+  h+=`<div class="acts"><button class="pill${dlOpts.autoDel?' on':''}" data-act="autodel">${dlOpts.autoDel?'✓ ':''}Borrar al terminar de escucharlo</button>`+
+    (list.some(e=>prog[e.id]?.done)?`<button class="pill" data-act="deldone">Borrar los escuchados</button>`:'')+
+    (list.length?`<button class="pill" data-act="delall">${delAllArm?'¿Seguro? Toca otra vez':'Borrar todo'}</button>`:'')+`</div>`;
+  if(run.length)h+=`<p class="dlnow">Las descargas sólo avanzan con Onda abierta en pantalla.</p><ul>${run.map(e=>epRow(e,{pod:1})).join('')}</ul>`;
+  h+=list.length?`<ul>${list.map(e=>epRow(e,{pod:1,size:1})).join('')}</ul>`:'<p class="empty">Aún no has descargado nada. Pulsa la flecha de un episodio para tenerlo sin conexión.</p>';
+  return h;
+}
+let delAllArm=false;
+async function paintStorage(){
+  try{const e=await navigator.storage?.estimate?.();if(!e||!$('#stor'))return;
+    const free=e.quota-e.usage;$('#stor').textContent+=` · quedan unos ${fmtMB(free)} disponibles para Onda`}catch{}
+}
 function epView(){
   const e=epMap.get(pv.id);if(!e)return backBtn()+'<p class="empty">Episodio no disponible.</p>';
   if(e.desc==null&&!e._pidiendo&&e.pid){e._pidiendo=1;fetchShow(e.pid).catch(()=>{e._pidiendo=2}).then(()=>{if(pv.view==='ep'&&pv.id===e.id)renderPod()})}
@@ -586,6 +821,7 @@ function epView(){
   <div class="acts"><button class="btn" data-act="play" data-id="${e.id}">${pl?'Pausa':playLabel(e)}</button>
   <button class="pill${inQ?' on':''}" data-act="${inQ?'unq':'q'}" data-id="${e.id}">${inQ?'En la cola':'A continuación'}</button>
   <button class="pill" data-act="done" data-id="${e.id}">${p?.done?'Marcar como no escuchado':'Marcar como escuchado'}</button></div>
+  ${dlLine(e)}
   <div class="desc">${linkify(plain(e.desc))||`<span style="color:var(--mute)">${e.desc==null&&e._pidiendo===1&&!shows[e.pid]?'Cargando la descripción…':'Sin descripción.'}</span>`}</div>`;
 }
 function go(state){pv.stack.push({view:pv.view,pid:pv.pid,id:pv.id,q:pv.q,f:pv.f,sort:pv.sort,eq:pv.eq,n:pv.n});Object.assign(pv,state);renderPod();$('#pPod').scrollIntoView?.({block:'nearest'})}
@@ -597,7 +833,7 @@ function playEp(e){
 
 $('#podBox').addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');if(!t)return;
-  const act=t.dataset.act,id=t.dataset.id,ep=id&&(epMap.get(id)||pq.find(x=>x.id===id)||prog[id]?.ep);
+  const act=t.dataset.act,id=t.dataset.id,ep=id&&(epMap.get(id)||pq.find(x=>x.id===id)||prog[id]?.ep||dls[id]?.ep||dlRun.get(id)?.ep);
   if(t.tagName==='LI'&&e.target.closest('button'))return;
   switch(act){
     case 'ep':pv.id=id;go({view:'ep'});break;
@@ -612,6 +848,17 @@ $('#podBox').addEventListener('click',e=>{
     case 'back':back();break;
     case 'cat':pv.cat=t.dataset.g;renderPod();break;
     case 'refresh':refreshSubs(true);renderPod();break;
+    case 'dl':if(ep)download(ep);break;
+    case 'dlcancel':cancelDl(id);break;
+    case 'dldel':delDl(id);break;
+    case 'dlview':go({view:'dl'});break;
+    case 'autodel':dlOpts.autoDel=!dlOpts.autoDel;store.set('dlopts',dlOpts);renderPod();break;
+    case 'deldone':Object.keys(dls).filter(k=>prog[k]?.done).forEach(k=>delDl(k,true));msg('Borrados los episodios ya escuchados.');break;
+    case 'delall':if(!delAllArm){delAllArm=true;renderPod();setTimeout(()=>{delAllArm=false;if(pv.view==='dl')renderPod()},4000);break}
+      delAllArm=false;dls={};store.set('dl',dls);DB.clear('audio').catch(()=>{});msg('Todas las descargas borradas.');renderPod();break;
+    case 'auto':{const sb=subs.find(x=>x.pid==t.dataset.pid);if(sb){sb.auto=!sb.auto;
+      if(sb.auto){const eps=shows[sb.pid]?.eps||pcache[sb.pid]?.eps||[];sb.autoFrom=eps[0]?.date||new Date().toISOString();sb.autoGot=[];store.set('subs',subs);autoDownload();msg('Se descargarán solos los episodios nuevos (y el último) mientras Onda esté abierta.')}
+      else{store.set('subs',subs);msg('Descarga automática desactivada para este podcast.')}}renderPod();break}
     case 'seenall':subs.forEach(s=>markSeen(s.pid));for(const s of subs){const top=pcache[s.pid]?.eps?.[0]?.date;if(top&&top>s.seenAt)s.seenAt=top}store.set('subs',subs);badge();renderPod();break;
     case 'filter':pv.f=t.dataset.f;pv.n=60;renderPod();break;
     case 'sort':pv.sort=pv.sort==='new'?'old':'new';renderPod();break;
@@ -786,7 +1033,9 @@ if(lastIt){
   setMode(k);showNow(lastIt);setState(false,'En pausa');document.title='Onda';
   if(k==='pod'){const p=prog[lastIt.id],d=p?.d||lastIt.dur;if(p&&d){S.prog=p.t/d;$('#seek').value=Math.round(p.t/d*1000);$('#seek').style.setProperty('--v',p.t/d*100+'%');$('#tCur').textContent=fmtT(p.t);$('#tLeft').textContent='-'+fmtT(d-p.t)}}
 }else setMode('radio');
-render();load();badge();
+render();load();badge();loadFiles();
+// app sin conexión: el propio iPhone guarda una copia de Onda (service worker)
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 showTab(favs.length?'tFav':'tRadio');
 setTimeout(()=>refreshSubs(),1500);
 })();
