@@ -1,6 +1,6 @@
 # Programación: Mi emisora y Onda Viaje
 
-Especificación acordada antes de programar (13-12-2026). Nada de esto está construido todavía.
+Especificación acordada antes de programar (12-12-2026). Nada de esto está construido todavía.
 
 ## Objetivo
 

@@ -26,6 +26,10 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 1.10.1 (12-12-2026)
+
+- El pie de la biblioteca muestra la misma versión y fecha que Ajustes. Se corrigen las fechas de la documentación según el historial de Git.
+
 ## Onda 1.10.0 (12-12-2026)
 
 - En Ajustes → Icono de Onda se puede elegir Original (por defecto), Claro, Oscuro, OLED, Liquid Glass o Retro Hi-Fi. «Seguir la apariencia del teléfono» alterna entre Claro y Oscuro sin cambiar el estilo del reproductor.
@@ -33,45 +37,45 @@ Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio
 - Los seis manifiestos mantienen el mismo identificador, inicio y ámbito. Se ofrece al navegador el icono elegido para la instalación. El sistema puede seguir mostrando el icono anterior en la pantalla de inicio.
 - Cada carpeta de icons/ contiene el original SVG, PNG de 32, 180, 192, 512 y 1024 px y una variante de 512 px con margen para máscaras. Los tamaños usados en la app se guardan para uso sin conexión.
 
-## Onda 1.9.1 (13-12-2026)
+## Onda 1.9.1 (12-12-2026)
 
 - Seguridad: política de seguridad de contenidos (CSP) en `index.html`; sin código en línea.
 - La copia de logos para usar sin conexión guarda sólo los que se pueden leer, y como mucho 150 (los «opacos» cuentan como varios MB y podían llenar el espacio de las descargas).
 - Cancelar una descarga, o «Borrar todo» con descargas en marcha, ya no deja restos en el almacén.
 - El consumo de datos de la radio se guarda una vez por minuto, no cada 5 segundos.
 
-## Onda 1.9 (13-12-2026)
+## Onda 1.9 (12-12-2026)
 
 - **Bienvenida**: la primera vez que alguien abre Onda (por ejemplo, desde un enlace en WhatsApp) ve seis pantallas que se deslizan: qué es, que es gratis y sin anuncios, radio, podcasts, coche, su música y efectos, y cómo ponerla en la pantalla de inicio de su teléfono (iPhone o Android). Se puede volver a ver en Ajustes, «Qué es Onda», o con [?modo=conoce](https://kikomez.github.io/onda/?modo=conoce).
 
-## Onda 1.8.1 (13-12-2026)
+## Onda 1.8.1 (12-12-2026)
 
 - Tocadiscos: la estantería tiene un orden fijo (favoritas y después lo reciente); el disco que suena está «sacado», y «anterior» y «siguiente» ponen el de su izquierda y el de su derecha.
 - Brazo realista en Tocadiscos y Vinilo: base de metal cepillado, contrapeso, brazo tubular, cápsula en ángulo con aguja y levantador, y soporte de reposo.
 - Las etiquetas impresas llevan siempre el logo de la emisora; «33⅓» sólo en los vinilos.
 - Radio analógica: vúmetro de aguja en lugar del «ojo mágico».
 
-## Onda 1.8 (13-12-2026)
+## Onda 1.8 (12-12-2026)
 
 - **Tocadiscos** (primera opción de «Efecto visual», o `?modo=tocadiscos`): la carátula grande con su reflejo en un agua oscura que se ondula con la música, el vinilo girando con su aguja y, a los lados, los lomos de tus favoritas y recientes (tócalos para escucharlos). Toca el agua para lanzar ondas.
 - La etiqueta de los vinilos es papel impreso con el nombre y «33⅓»; si hay una portada buena (podcasts, tus canciones o logos grandes), se ve la portada.
 - Lámpara de lava, Neón y Polvo de estrellas, rehechos con la tarjeta gráfica: cera iluminada que se funde (unión suave de Inigo Quilez), tubo de neón con brillo y suelo reflectante, y una galaxia de catorce mil estrellas.
 
-## Onda 1.7.2 (13-12-2026)
+## Onda 1.7.2 (12-12-2026)
 
 - El estado («En directo», «En pausa», «Cargando…») es una etiqueta centrada sobre el nombre de lo que suena.
 - Botones de coche y ajustes más grandes, para pulsarlos con facilidad.
 - El logo de la emisora se ve mayor, sobre un disco claro con un aro de su color.
 - Modo coche: nombres centrados. El aviso de versión nueva aparece en el centro de la pantalla.
 
-## Onda 1.7.1 (13-12-2026)
+## Onda 1.7.1 (12-12-2026)
 
 - Los efectos a pantalla completa miden su lienzo en pantalla: en iPhone ya no se ven estirados.
 - Aurora boreal más tranquila, sin destellos; los paisajes se dibujan en cada fotograma.
 - Modo coche: memorias grandes otra vez y nada bajo la barra del sistema.
 - «Efecto visual»: el título y la X quedan siempre visibles.
 
-## Onda 1.7 (13-12-2026)
+## Onda 1.7 (12-12-2026)
 
 En Android, abre la web en Chrome y elige «Instalar aplicación» o «Añadir a pantalla de inicio». Abre Onda una vez con conexión antes de usarla sin ella.
 

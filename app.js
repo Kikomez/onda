@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='1.10.0',FECHA='2026-12-12';
-const NOVEDADES='Onda estrena icono. En Ajustes puedes elegir entre seis diseños o seguir la apariencia clara u oscura del teléfono.';
+const VERSION='1.10.1',FECHA='2026-12-12';
+const NOVEDADES='Se corrige la fecha del pie de la biblioteca. Puedes elegir uno de los seis iconos en Ajustes o seguir la apariencia del teléfono.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -1685,6 +1685,7 @@ const firstRun=!store.get('welcomed',false)&&store.get('ver',null)===null&&!favs
 {
   const prev=store.get('ver',null),[a,m,d]=FECHA.split('-');
   $('#verTx').textContent=`Onda ${VERSION} · ${+d}-${+m}-${a}.`;
+  $('#footVersion').textContent=$('#verTx').textContent;
   if(prev&&prev!==VERSION){
     $('#newsT').textContent=`Onda se ha actualizado a la versión ${VERSION} (${+d}-${+m}-${a})`;$('#newsD').textContent=NOVEDADES;$('#news').hidden=false;
     $('#newsX').onclick=()=>$('#news').hidden=true;setTimeout(()=>$('#news').hidden=true,15000);
