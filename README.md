@@ -27,6 +27,10 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.1.1 (12-12-2026)
+
+- La presentación «Qué es Onda» (bienvenida y Ajustes) tiene una pantalla nueva, «Tu emisora y tus viajes», que explica Mi emisora y Onda Viaje.
+
 ## Onda 2.1 (12-12-2026)
 
 - **Onda Viaje** (en Favoritas): dices cuánto dura el trayecto y Onda prepara un plan con tu música, la radio y tus podcasts pendientes. Se elige la mezcla (arrastrando una barra o con «Más música», «Equilibrada» y «Más charla»), las emisoras, los episodios pendientes de los podcasts que sigues, **horas fijas** al segundo, la conexión en el camino (buena, irregular o sin conexión) y los datos móviles del viaje.
@@ -69,7 +73,7 @@ Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio
 
 ## Onda 1.9 (12-12-2026)
 
-- **Bienvenida**: la primera vez que alguien abre Onda (por ejemplo, desde un enlace en WhatsApp) ve seis pantallas que se deslizan: qué es, que es gratis y sin anuncios, radio, podcasts, coche, su música y efectos, y cómo ponerla en la pantalla de inicio de su teléfono (iPhone o Android). Se puede volver a ver en Ajustes, «Qué es Onda», o con [?modo=conoce](https://kikomez.github.io/onda/?modo=conoce).
+- **Bienvenida**: la primera vez que alguien abre Onda (por ejemplo, desde un enlace en WhatsApp) ve siete pantallas que se deslizan: qué es, que es gratis y sin anuncios, radio, podcasts, coche, su música y efectos, Mi emisora y Onda Viaje, y cómo ponerla en la pantalla de inicio de su teléfono (iPhone o Android). Se puede volver a ver en Ajustes, «Qué es Onda», o con [?modo=conoce](https://kikomez.github.io/onda/?modo=conoce).
 
 ## Onda 1.8.1 (12-12-2026)
 

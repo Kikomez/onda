@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.1',FECHA='2026-12-12';
-const NOVEDADES='Nuevo: Onda Viaje. Dile cuánto dura tu trayecto y Onda prepara música, radio y tus podcasts pendientes, con horas fijas, sin conexión y con tus datos contados. Está en Favoritas.';
+const VERSION='2.1.1',FECHA='2026-12-12';
+const NOVEDADES='La presentación «Qué es Onda» (en Ajustes) explica ya Mi emisora y Onda Viaje. Recuerda: Onda Viaje está en Favoritas.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
