@@ -28,6 +28,13 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.3.2 (12-12-2026)
+
+- **Tocadiscos con perspectiva**: el plato y el disco se ven inclinados, posados sobre la lámina de agua, con el canto de aluminio del plato, el grosor del vinilo, el tapete, una sombra de contacto sobre el agua y el canto reflejado en ella. Se dibujan en planta y se inclinan, así que no pierden nitidez.
+- **Se nota que gira**: los puntos estroboscópicos del borde y del canto del plato, las motas del vinilo y la etiqueta giran juntos; el brillo de la luz en los surcos se queda quieto, como en un disco de verdad.
+- **El brazo se eleva** al pausar (con su columna y la sombra que se queda en el disco y se difumina) y baja al surco al reproducir.
+- Las ondas del agua también se ven en perspectiva, y las gotas caen junto al canto del plato.
+
 ## Onda 2.3.1 (12-12-2026)
 
 - **«Clásica» y «Clásica metal»** (en Efectos, a pantalla completa): un reproductor de escritorio de los 2000 dibujado de nuevo para Onda, sin gráficos, nombres ni logotipos de ningún programa real. «Clásica» es de metal grafito con pantallas verdes; «Clásica metal», de mediados de los 2000, con metal brillante, formas redondeadas y luz azul. Se dibujan a la resolución de la pantalla.

@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.3.1',FECHA='2026-12-12';
-const NOVEDADES='Nuevo en Efectos: las carátulas «Clásica» y «Clásica metal», un reproductor de escritorio de los 2000 con analizador, ecualizador de 10 bandas y tu lista. Y el reflejo del tocadiscos vuelve a mostrar la portada.';
+const VERSION='2.3.2',FECHA='2026-12-12';
+const NOVEDADES='El tocadiscos estrena perspectiva: el plato se posa sobre el agua, con su canto, sus puntos estroboscópicos girando y el brazo que se eleva sobre su sombra al pausar.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
