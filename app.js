@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.3.6',FECHA='2026-12-12';
-const NOVEDADES='Los botones de modo coche y Ajustes son algo mayores y están más separados. El registro de reproducción queda apagado: sólo guarda algo si lo activas en Ajustes, y se apaga solo a las 24 horas.';
+const VERSION='2.4.0',FECHA='2026-12-12';
+const NOVEDADES='Nuevo: la letra de las canciones. Actívala en Ajustes, «Qué está sonando». En la radio se coloca de forma aproximada y puedes arrastrarla; Onda aprende el desfase de cada emisora. En tu música va al segundo.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -330,7 +330,7 @@ function showNow(it){
   if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:it.name,
     artist:it._prog?it._prog.name:k==='pod'?it.pname:k==='file'?(it.artist||'Mis archivos'):'Radio en directo',album:k==='file'?(it.album||''):'Onda',
     artwork:img&&!img.startsWith('blob:')?[{src:img,sizes:'512x512'}]:defaultArtwork()});
-  S.hasItem=true;
+  S.hasItem=true;window.OndaLetra?.changed();
 }
 // En iPhone se reutiliza siempre el mismo reproductor: una vez desbloqueado con un toque, puede volver a sonar solo (reconexiones, siguiente episodio, audio descargado).
 let el1=null,evc=null,objUrl=null;
@@ -1202,7 +1202,7 @@ for(const t in tabs)$('#'+t).addEventListener('click',()=>showTab(t));
 
 addEventListener('keydown',e=>{
   if($('#options').open||!$('#welcome').hidden||e.target.matches('input,select,textarea'))return;
-  if(e.key==='Escape'){libOpen(false);closeFx();carOpen(false);window.OndaDeck?.close();window.OndaClasica?.close();return}
+  if(e.key==='Escape'){libOpen(false);closeFx();carOpen(false);window.OndaDeck?.close();window.OndaClasica?.close();window.OndaLetra?.close();return}
   const pod=kindOf(cur)==='pod';
   if(e.code==='Space'){e.preventDefault();toggle()}
   else if(e.key==='ArrowRight')pod?skip(30):step(1);
@@ -1232,7 +1232,7 @@ showWake();holdWake();
 // color de la barra del sistema: el del fondo que se ve, para que no quede una franja oscura (o clara) encima
 function paintTheme(){
   requestAnimationFrame(()=>{
-    const el=!$('#welcome').hidden?$('#welcome'):carOn?$('#car'):window.OndaDeck?.open?$('#deck'):window.OndaClasica?.open?$('#clasica'):document.body,c=getComputedStyle(el).backgroundColor;
+    const el=!$('#welcome').hidden?$('#welcome'):carOn?$('#car'):window.OndaLetra?.open?$('#letra'):window.OndaDeck?.open?$('#deck'):window.OndaClasica?.open?$('#clasica'):document.body,c=getComputedStyle(el).backgroundColor;
     document.querySelector('meta[name=theme-color]').content=c&&c!=='rgba(0, 0, 0, 0)'?c:'#0d0f14';
   });
 }
@@ -1597,6 +1597,27 @@ window.OndaClasica?.init(S,{
   theme:()=>paintTheme(),
 });
 
+/* ================= LA LETRA DE LAS CANCIONES ================= */
+window.OndaLetra?.init({
+  on:()=>!!settings.lyrics,
+  item:()=>{
+    const k=kindOf(cur);
+    if(k==='radio'&&radioTrack&&cur)return {kind:'radio',station:cur.id,stationName:cur.name,title:radioTrack.title,artist:radioTrack.artist,album:radioTrack.album,at:radioTrack._at||Date.now(),first:!!radioTrack._first};
+    if(k==='file'&&cur)return {kind:'file',title:cur.name,artist:cur.artist||'',album:cur.album||'',dur:cur.dur||0};
+    return null;
+  },
+  pos:()=>audio&&isFinite(audio.currentTime)?audio.currentTime:0,
+  cover:()=>S.art?.ok&&S.art.img?.src&&!S.art.img.src.startsWith('blob:')?S.art.img.src:(S.art?.ok&&S.art.img?.src)||'',
+  theme:()=>paintTheme(),
+});
+// en Ajustes: los desfases aprendidos de cada emisora, y olvidarlos
+function paintLyrOff(){
+  const o=window.OndaLetra?.offsets()||{},names=id=>[...favs,...recents,...lists.radio].find(x=>x?.id===id)?.name||'Emisora';
+  const l=Object.entries(o);$('#lyrOff').textContent=l.length?'Desfases aprendidos: '+l.map(([id,v])=>`${names(id)} ${Math.round(v)} s`).join(' · '):'';
+  $('#lyrForget').hidden=!l.length;
+}
+$('#lyrForget').addEventListener('click',()=>{window.OndaLetra?.forget();paintLyrOff();msg('Desfases olvidados.')});
+
 /* ================= ARRANQUE ================= */
 // Sólo se recortan fichas de catálogo regenerables. El progreso se guarda por separado.
 for(const pid in pcache){
@@ -1677,7 +1698,7 @@ function saveOptions(){
   store.set('options',settings);tune();
   document.documentElement.dataset.look=settings.style||'onda';
   $('#car').classList.toggle('day',settings.carTheme==='day'||(!['day','night'].includes(settings.carTheme)&&matchMedia('(prefers-color-scheme:light)').matches));
-  applyFx();paintCar();
+  applyFx();paintCar();window.OndaLetra?.changed();
 }
 const httpsURL=v=>{const u=new URL(v);if(u.protocol!=='https:'||u.username||u.password)throw Error('Usa un enlace HTTPS válido.');return u.href};
 async function getText(url){
@@ -1737,6 +1758,9 @@ function displayTrack(t,fallback){
   if(pendingCover){pendingCover.onload=pendingCover.onerror=null;pendingCover=null}
   const previous=radioTrack;
   radioTrack=t;
+  // desde cuándo suena: lo usa la letra (la primera canción tras conectar ya había empezado)
+  if(t){const same=previous&&trackText(previous)===trackText(t);t._at=same?previous._at:Date.now();t._first=same?previous._first:!previous}
+  window.OndaLetra?.changed();
   const badge=$('#stationBadge');
   if(!t){
     badge.hidden=true;badge.replaceChildren();$('#carLogo').replaceChildren();
@@ -1935,7 +1959,7 @@ function initOptions(){
       const b=document.createElement('button');b.textContent=fmtT(chapter.t)+' · '+chapter.name;
       b.onclick=()=>{dialog.close();begin(cur,chapter.t)};$('#chapters').append(b);
     }
-    status.textContent='';paintMarks();dialog.showModal();
+    paintLyrOff();status.textContent='';paintMarks();dialog.showModal();
   };
   $('#slots').onchange=()=>{
     settings.slots=[...$('#slots').querySelectorAll('select')].map(e=>e.value);

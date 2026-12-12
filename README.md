@@ -20,6 +20,7 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 - `programa.js` — motor de programación, Mi emisora y Onda Viaje.
 - `deck.js` — modo tocadiscos y etiqueta de los vinilos.
 - `clasica.js` — carátulas «Clásica» y «Clásica metal».
+- `letra.js` — la letra de las canciones (LRCLIB).
 - `tags.js` — lectura de etiquetas y carátulas de los ficheros locales.
 - `sw.js` — copia de la app para abrirla sin conexión.
 - `muestras.html` — página de muestras de efectos.
@@ -27,6 +28,13 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 ## Instalar en el iPhone
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
+
+## Onda 2.4.0 (12-12-2026)
+
+- **La letra de las canciones**, apagada hasta que se activa en Ajustes, «Qué está sonando». Se busca en LRCLIB, una base abierta de letras (se envían artista y título). Un botón «Letra» bajo el título, y también en el tocadiscos y en «Clásica», abre su pantalla; sólo aparece si hay letra.
+- **En la radio**: Onda sabe qué suena y desde cuándo, pero no el segundo exacto. Enseña unas siete líneas con una franja central más clara («vas por aquí») que avanza al ritmo de la canción (con las marcas de tiempo de la letra; si no las hay, repartida en su duración). Si no coincide, se arrastra con el dedo y Onda **aprende el desfase de esa emisora** para las siguientes canciones. La primera canción tras conectar ya había empezado: se coloca a mano sólo para ella. Los desfases se ven y se olvidan en Ajustes.
+- **En Mi música**: va al segundo y marca la línea que suena.
+- En el modo coche no se dibuja.
 
 ## Onda 2.3.6 (12-12-2026)
 
@@ -177,7 +185,7 @@ Las actualizaciones llegan solas: al abrir Onda con conexión se carga lo public
 **Cada actualización publicada lleva una versión y una fecha nuevas.** Antes de subir a `main`, cambia a la vez:
 
 1. `app.js` → `VERSION`, `FECHA` (AAAA-MM-DD) y `NOVEDADES` (una o dos frases para el aviso).
-2. `index.html` → el número `?v=` de `preferences.css`, `tags.js`, `fx.js`, `deck.js`, `clasica.js`, `programa.js`, `music.js` y `app.js`.
+2. `index.html` → el número `?v=` de `preferences.css`, `tags.js`, `fx.js`, `deck.js`, `clasica.js`, `letra.js`, `programa.js`, `music.js` y `app.js`.
 3. `sw.js` → `APP` (`onda-app-vNN`) y los mismos `?v=` en `SHELL`.
 4. Este README → el apartado de la versión con su fecha.
 

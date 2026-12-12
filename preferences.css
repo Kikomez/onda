@@ -368,3 +368,39 @@ html.driving .pull svg,html.driving .busy .play::after,html.driving .busy #miniP
 .top .tb svg{width:33px;height:33px}
 .top #libBtn{margin:-8px 0 -8px 2px}
 #evLog{white-space:pre-wrap;font-size:.75rem;max-height:40vh;overflow:auto;background:var(--hi);padding:10px;border-radius:12px}
+/* 2.4.0 · la letra de las canciones */
+.lyrBtn{display:inline-flex;align-items:center;gap:7px;margin:10px auto 0;padding:7px 15px;border-radius:999px;background:var(--line);font-weight:700;font-size:.875rem;color:var(--ink)}
+.lyrBtn[hidden]{display:none}
+.lyrBtn svg{width:17px;height:17px;fill:currentColor}
+html.fx .lyrBtn{background:rgb(0 0 0/.38);color:#eef0f5}
+#letra{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;color:#f3f5f9;overflow:hidden;
+  padding:calc(env(safe-area-inset-top) + 10px) max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));background:#0b0d12}
+#letra[hidden]{display:none}
+#letra .lyBg{position:absolute;inset:-60px;background:var(--lyCover) center/cover,radial-gradient(90% 60% at 30% 10%,hsl(var(--h,212) 60% 45%),transparent 60%),#101318;filter:blur(40px) saturate(1.1);opacity:.75}
+#letra .lyBg::after{content:"";position:absolute;inset:0;background:rgb(8 10 14/.55)}
+#letra>*:not(.lyBg){position:relative}
+.lyHead{display:flex;align-items:center;gap:12px}
+.lyBack{width:44px;height:44px;border-radius:50%;background:rgb(255 255 255/.14);display:grid;place-items:center;flex:none;color:#fff}
+.lyBack svg{width:24px;height:24px;fill:currentColor}
+.lyArt{width:48px;height:48px;border-radius:10px;background:rgb(255 255 255/.12) center/cover;flex:none}
+.lyHead b{display:block;font-size:1.02rem;line-height:1.2}
+.lyHead span{display:block;color:#c9cfdb;font-size:.82rem}
+.lyState{margin:10px 0 0;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.78rem;color:#c9cfdb;min-height:24px}
+.lyState em{font-style:normal;padding:3px 10px;border-radius:999px;background:rgb(0 0 0/.3)}
+.lyBox{flex:1;margin:8px -18px 0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;
+  -webkit-mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)}
+#letra.exact .lyBox{cursor:default}
+.lyBox.drag{cursor:grabbing}
+.lyBand{position:absolute;left:12px;right:12px;top:50%;height:200px;margin-top:-100px;border-radius:20px;background:rgb(255 255 255/.07);box-shadow:inset 0 0 0 1px rgb(255 255 255/.06);pointer-events:none}
+.lyTrack{position:absolute;left:0;right:0;top:0;padding:0 26px;will-change:transform}
+.lyTrack p{margin:0;height:62px;display:flex;align-items:center;font-size:1.32rem;font-weight:750;line-height:1.12;transition:opacity .35s}
+.lyTrack p.gap{font-size:1.1rem}
+#letra.exact .lyTrack p.now{text-shadow:0 0 18px rgb(255 255 255/.35)}
+.lyMsg{position:absolute;inset:0;margin:0;display:grid;place-items:center;text-align:center;padding:0 30px;color:#c9cfdb;font-size:1rem}
+.lyFoot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px;font-size:.8rem;color:#c9cfdb;min-height:40px}
+.lyFoot button{font-weight:700;color:#0b0d12;background:#f3f5f9;border-radius:999px;padding:8px 14px;flex:none}
+.lyToast{position:absolute;left:18px;right:18px;bottom:max(110px,calc(env(safe-area-inset-bottom) + 100px));padding:11px 14px;border-radius:14px;background:rgb(20 24 32/.92);font-size:.84rem;opacity:0;transform:translateY(8px);transition:.3s;pointer-events:none}
+.lyToast.on{opacity:1;transform:none}
+#deck .dkLy,#clasica .clLy{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:max(12px,env(safe-area-inset-right));z-index:2;min-height:44px;padding:0 16px;border-radius:22px;background:rgb(255 255 255/.14);color:#eef1f6;font-weight:700;font-size:.9375rem;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#clasica.land .clLy{top:auto;bottom:max(8px,env(safe-area-inset-bottom))}
+html.driving #letra{visibility:hidden}

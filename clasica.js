@@ -262,7 +262,7 @@ function draw(now){
 }
 function build(){
   root=document.createElement('div');root.id='clasica';root.hidden=true;root.setAttribute('role','dialog');root.setAttribute('aria-label','Carátula Clásica');
-  root.innerHTML=`<button class="clX" aria-label="Volver al reproductor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg><span>Volver</span></button><div class="clA"></div><div class="clB"></div>
+  root.innerHTML=`<button class="clX" aria-label="Volver al reproductor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg><span>Volver</span></button><button class="clLy" data-letra hidden>Letra</button><div class="clA"></div><div class="clB"></div>
     <div class="clsr"><button data-cl="close">Volver al reproductor</button><button data-cl="prev">Anterior</button><button data-cl="toggle">Reproducir o pausar</button><button data-cl="next">Siguiente</button></div>`;
   document.body.append(root);
   root.querySelector('.clX').addEventListener('click',close);

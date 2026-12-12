@@ -289,7 +289,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 @media(min-width:900px),(orientation:landscape){#mini{display:none}}
 @media(prefers-reduced-motion:no-preference){.art img{animation:appear .32s ease-out}@keyframes appear{from{opacity:0;transform:scale(.94)}}}
 </style>
-<link rel="stylesheet" href="preferences.css?v=2306">
+<link rel="stylesheet" href="preferences.css?v=2400">
 </head>
 <body>
 <div class="amb" aria-hidden="true"></div>
@@ -312,6 +312,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
     <div class="stRow"><p class="live" id="live"><b></b><span id="liveTx">Listo</span></p><span id="stationBadge" hidden></span><button class="pchip" id="pChip" hidden></button></div>
     <h1 id="title">Elige una emisora</h1>
     <p class="sub" id="sub">Radio, podcasts y tu música</p>
+    <button class="lyrBtn" data-letra hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg>Letra</button>
     <div class="tripBar" id="tripBar" hidden></div>
     <div class="prog" id="prog" hidden>
       <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Posición">
@@ -533,6 +534,8 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <details name="onda-settings"><summary>Qué está sonando</summary><label><input type="checkbox" data-key="metadata"> Mostrar canción y portada de la emisora</label>
 <label><input type="checkbox" data-key="radioCatalog"> Buscar portadas que falten</label>
 <small>Envía artista y título a MusicBrainz y pide la imagen a Cover Art Archive.</small>
+<label><input type="checkbox" data-key="lyrics"> Buscar la letra de las canciones</label>
+<small>Envía artista y título a LRCLIB, una base abierta de letras. En la radio, la letra se coloca de forma aproximada y se puede arrastrar; Onda aprende el desfase de cada emisora. <span id="lyrOff"></span></small> <button id="lyrForget" hidden>Olvidar los desfases</button>
 <label><input type="checkbox" data-key="radioIcy"> Ampliar cobertura con ICY</label>
 <small>Si faltan datos, lee un fragmento extra de radio como máximo una vez por minuto. Consume más datos. Ambas opciones requieren activar la primera.</small>
 <small>En Aspecto y sonido puedes elegir la calidad de las portadas. En Almacenamiento puedes limitar el historial y la caché.</small><h4>Últimas canciones</h4><ol id="tracks"></ol></details>
@@ -542,13 +545,14 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <output id="feedback" aria-live="polite"></output>
 </dialog>
 <button type="button" id="returnNotice" data-volver="1" hidden><span></span><b>Reanudar</b></button>
-<script src="tags.js?v=2306"></script>
-<script src="fx.js?v=2306"></script>
-<script src="deck.js?v=2306"></script>
-<script src="clasica.js?v=2306"></script>
-<script src="programa.js?v=2306"></script>
-<script src="music.js?v=2306"></script>
-<script src="app.js?v=2306"></script>
+<script src="tags.js?v=2400"></script>
+<script src="fx.js?v=2400"></script>
+<script src="deck.js?v=2400"></script>
+<script src="clasica.js?v=2400"></script>
+<script src="letra.js?v=2400"></script>
+<script src="programa.js?v=2400"></script>
+<script src="music.js?v=2400"></script>
+<script src="app.js?v=2400"></script>
 </body>
 </html>
 

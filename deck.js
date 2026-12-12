@@ -143,6 +143,7 @@ void main(){
 function build(){
   root=document.createElement('div');root.id='deck';root.hidden=true;root.setAttribute('role','dialog');root.setAttribute('aria-label','Tocadiscos');
   root.innerHTML=`<canvas class="dkgl" aria-hidden="true"></canvas><img class="dkRef" alt="" aria-hidden="true" hidden><canvas class="dk2d" aria-hidden="true"></canvas>
+    <button class="dkLy" data-letra hidden>Letra</button>
     <button class="dkX" id="dkX" aria-label="Volver al reproductor"><svg viewBox="0 0 24 24"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg><span>Volver</span></button>
     <div class="dkCtl"><button id="dkPrev"></button><button id="dkPlay" class="dkPlay"></button><button id="dkNext"></button></div>
     <div class="dkCap"><span class="dkLive" id="dkLive"></span><b id="dkT"></b><span id="dkS"></span></div>`;
