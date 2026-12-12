@@ -3,7 +3,8 @@
 'use strict';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('onda.'+k,JSON.stringify(v))}catch{}}};
+const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null?d:JSON.parse(v)}catch{return d}},
+  set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -358,6 +359,7 @@ drop.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
 
 /* ================= PODCASTS ================= */
 const IT='https://itunes.apple.com';
+const KEEP=15; // episodios recientes que se guardan de cada podcast seguido, para avisar de los nuevos
 const CATS=[['','Lo más escuchado'],['1310','Música'],['1489','Noticias'],['1303','Comedia'],['1324','Sociedad y cultura'],['1487','Historia'],
   ['1533','Ciencia'],['1318','Tecnología'],['1545','Deportes'],['1488','True crime'],['1304','Educación'],['1321','Empresa'],['1512','Salud'],
   ['1483','Ficción'],['1305','Infantil'],['1309','Cine y TV'],['1301','Arte']];
@@ -386,7 +388,8 @@ function normEp(r,pod){
     desc:r.description||r.shortDescription||''};
   epMap.set(e.id,e);return e;
 }
-const light=e=>({kind:'pod',id:e.id,pid:e.pid,pname:e.pname,name:e.name,date:e.date,dur:e.dur,url:e.url,art:e.art,desc:(e.desc||'').slice(0,1500)});
+// lo que se guarda de un episodio: lo justo para listarlo y reproducirlo; la descripción se vuelve a pedir al abrir su ficha
+const light=e=>({kind:'pod',id:e.id,pid:e.pid,pname:e.pname,name:e.name,date:e.date,dur:Math.round(e.dur||0),url:e.url,art:e.art});
 const isSub=pid=>subs.some(s=>s.pid==pid);
 
 async function topPods(g){
@@ -407,7 +410,7 @@ async function fetchShow(pid,limit=200){
     .sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   if(limit>=100)shows[pid]={pod,eps,ts:Date.now()};
   const s=subs.find(x=>x.pid==pid);
-  if(s){pcache[pid]={ts:Date.now(),eps:eps.slice(0,25).map(light)};store.set('pcache',pcache);if(pr){s.name=pod.name;s.art=pod.art;s.author=pod.author;store.set('subs',subs)}}
+  if(s){pcache[pid]={ts:Date.now(),eps:eps.slice(0,KEEP).map(light)};store.set('pcache',pcache);if(pr){s.name=pod.name;s.art=pod.art;s.author=pod.author;store.set('subs',subs)}}
   return {pod,eps};
 }
 function follow(pod){
@@ -415,7 +418,7 @@ function follow(pod){
   const eps=shows[pod.pid]?.eps;
   subs.push({pid:pod.pid,name:pod.name,author:pod.author,art:pod.art,genre:pod.genre,seenAt:eps?.[0]?.date||new Date().toISOString(),addedAt:Date.now()});
   store.set('subs',subs);
-  if(eps){pcache[pod.pid]={ts:Date.now(),eps:eps.slice(0,25).map(light)};store.set('pcache',pcache)}
+  if(eps){pcache[pod.pid]={ts:Date.now(),eps:eps.slice(0,KEEP).map(light)};store.set('pcache',pcache)}
   msg(`Sigues «${pod.name}».`);badge();
 }
 function unfollow(pid){
@@ -438,7 +441,7 @@ let refreshing=false;
 async function refreshSubs(force){
   if(refreshing||!subs.length)return;refreshing=true;
   const due=subs.filter(s=>force||!pcache[s.pid]||Date.now()-pcache[s.pid].ts>6*36e5).slice(0,15);
-  for(const s of due){try{await fetchShow(s.pid,25)}catch{}await wait(350)}
+  for(const s of due){try{await fetchShow(s.pid,KEEP)}catch{}await wait(350)}
   refreshing=false;badge();if(podVisible()&&pv.view==='home')renderPod();
 }
 
@@ -577,12 +580,13 @@ async function openShow(pid){
 }
 function epView(){
   const e=epMap.get(pv.id);if(!e)return backBtn()+'<p class="empty">Episodio no disponible.</p>';
+  if(e.desc==null&&!e._pidiendo&&e.pid){e._pidiendo=1;fetchShow(e.pid).catch(()=>{e._pidiendo=2}).then(()=>{if(pv.view==='ep'&&pv.id===e.id)renderPod()})}
   const p=prog[e.id],inQ=pq.some(x=>x.id===e.id),pl=cur?.id===e.id&&playing;
   return backBtn()+`<div class="epd">${e.art?`<img src="${esc(safeImg(e.art))}" alt="" referrerpolicy="no-referrer">`:''}<div><button class="lk" data-act="show" data-pid="${e.pid}">${esc(e.pname)}</button><h3>${esc(e.name)}</h3><p>${esc([fmtDate(e.date),fmtDur(e.dur),p?.done?'Escuchado':''].filter(Boolean).join(' · '))}</p></div></div>
   <div class="acts"><button class="btn" data-act="play" data-id="${e.id}">${pl?'Pausa':playLabel(e)}</button>
   <button class="pill${inQ?' on':''}" data-act="${inQ?'unq':'q'}" data-id="${e.id}">${inQ?'En la cola':'A continuación'}</button>
   <button class="pill" data-act="done" data-id="${e.id}">${p?.done?'Marcar como no escuchado':'Marcar como escuchado'}</button></div>
-  <div class="desc">${linkify(plain(e.desc))||'<span style="color:var(--mute)">Sin descripción.</span>'}</div>`;
+  <div class="desc">${linkify(plain(e.desc))||`<span style="color:var(--mute)">${e.desc==null&&e._pidiendo===1&&!shows[e.pid]?'Cargando la descripción…':'Sin descripción.'}</span>`}</div>`;
 }
 function go(state){pv.stack.push({view:pv.view,pid:pv.pid,id:pv.id,q:pv.q,f:pv.f,sort:pv.sort,eq:pv.eq,n:pv.n});Object.assign(pv,state);renderPod();$('#pPod').scrollIntoView?.({block:'nearest'})}
 function back(){const s=pv.stack.pop();if(s)Object.assign(pv,s);else pv.view='home';renderPod()}
@@ -758,6 +762,21 @@ function frame(now){
 requestAnimationFrame(frame);
 
 /* ================= ARRANQUE ================= */
+// recorte de emergencia si el almacenamiento se llena: menos episodios por podcast y menos progreso antiguo
+store.trim=()=>{
+  for(const pid in pcache)pcache[pid].eps=pcache[pid].eps.slice(0,8);
+  const k=Object.keys(prog).sort((a,b)=>prog[a].at-prog[b].at);k.slice(0,Math.max(0,k.length-150)).forEach(x=>delete prog[x]);
+  try{localStorage.setItem('onda.pcache',JSON.stringify(pcache));localStorage.setItem('onda.prog',JSON.stringify(prog))}catch{}
+};
+// lo guardado por versiones anteriores llevaba la descripción de cada episodio: se aligera una vez
+if(!store.get('ligero',false)){
+  for(const pid in pcache)pcache[pid].eps=(pcache[pid].eps||[]).slice(0,KEEP).map(light);
+  for(const id in prog)if(prog[id].ep)prog[id].ep=light(prog[id].ep);
+  pq=pq.map(light);
+  store.set('pcache',pcache);store.set('prog',prog);store.set('pq',pq);
+  const l=store.get('last',null);if(l?.kind==='pod')store.set('last',light(l));
+  store.set('ligero',true);
+}
 setHue(212);
 const lastIt=store.get('last',null);
 if(lastIt){
