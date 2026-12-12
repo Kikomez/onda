@@ -15,6 +15,8 @@ function song(name,title,artist,art,album){
   if(artist&&title.startsWith(artist+' - '))title=title.slice(artist.length+3);
   if(artist.length>=12&&artist.includes(" ")&&artist.length%2===0&&artist.slice(0,artist.length/2)===artist.slice(artist.length/2))artist=artist.slice(0,artist.length/2);
   if(album.length>90||album.includes(';'))album='';
+  // la emisora marca publicidad: se avisa (sin datos de canción) para que Onda pueda poner otra cosa
+  if(/ADWTAG_|AFTER THIS BREAK|\b(publicidad|advertisement|ad ?break|commercial break|anuncios?|cu[ñn]as?)\b/i.test(title+' '+artist))return {ad:true};
   if(!key(title)||empty(title)||empty(artist)||key(title)===key(name)||
     /ADWTAG_|AFTER THIS BREAK|https?:|www\.|\b(publicidad|advertisement|jingle|adbreak|commercial break|indicativo)\b/i.test(title+' '+artist))return null;
   if(!/^https:\/\//i.test(art)||/default\.|\/static\/uploads\/|\.svg|\/art\/[a-f0-9]{24}$/i.test(art))art='';

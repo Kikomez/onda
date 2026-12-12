@@ -22,6 +22,7 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 - `clasica.js` — carátulas «Clásica» y «Clásica metal».
 - `letra.js` — la letra de las canciones (LRCLIB).
 - `casete.js` — carátula «Casete portátil».
+- `sonidos.js` — sonidos de fondo generados en el teléfono.
 - `tags.js` — lectura de etiquetas y carátulas de los ficheros locales.
 - `sw.js` — copia de la app para abrirla sin conexión.
 - `muestras.html` — página de muestras de efectos.
@@ -29,6 +30,12 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 ## Instalar en el iPhone
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
+
+## Onda 2.5.0 (12-12-2026)
+
+- **Publicidad en la radio**: el botón «Anuncios» bajo el título pone una alternativa al momento: una canción de Mi música (y vuelve al acabarla), otra emisora o un sonido de fondo (y vuelve pasados 2 a 5 minutos). Mientras tanto, el botón pasa a «Volver a…» para regresar antes. Si la emisora marca su publicidad en la información de lo que suena, salta solo (se puede apagar). Se elige en Ajustes, «Publicidad en la radio». Si la alternativa elegida no está (sin canciones, sin la emisora), suena el sonido.
+- **Programas de la emisora**: el botón «Programas» busca los podcasts que publica la emisora que suena.
+- **Sonidos para dormir o concentrarse** (en Mi Onda): lluvia, mar, viento, chimenea, ruido rosa y marrón. Se generan en el teléfono, sin datos, como un bucle de un minuto sin costuras; suenan con la pantalla bloqueada y respetan el temporizador de apagado.
 
 ## Onda 2.4.3 (12-12-2026)
 
@@ -206,7 +213,7 @@ Las actualizaciones llegan solas: al abrir Onda con conexión se carga lo public
 **Cada actualización publicada lleva una versión y una fecha nuevas.** Antes de subir a `main`, cambia a la vez:
 
 1. `app.js` → `VERSION`, `FECHA` (AAAA-MM-DD) y `NOVEDADES` (una o dos frases para el aviso).
-2. `index.html` → el número `?v=` de `preferences.css`, `tags.js`, `fx.js`, `deck.js`, `clasica.js`, `casete.js`, `letra.js`, `programa.js`, `music.js` y `app.js`.
+2. `index.html` → el número `?v=` de `preferences.css`, `tags.js`, `fx.js`, `deck.js`, `clasica.js`, `casete.js`, `letra.js`, `sonidos.js`, `programa.js`, `music.js` y `app.js`.
 3. `sw.js` → `APP` (`onda-app-vNN`) y los mismos `?v=` en `SHELL`.
 4. Este README → el apartado de la versión con su fecha.
 
