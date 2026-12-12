@@ -1,4 +1,4 @@
-// Onda · programación: «Mi emisora» sobre un motor de bloques (y, más adelante, Onda Viaje).
+// Onda · programación: «Mi emisora» y «Onda Viaje» sobre un mismo motor de bloques.
 // Especificación: docs/programacion.md
 (function(){
 'use strict';
@@ -15,10 +15,16 @@ let app=null,S=null;
    bloque:  {t:'radio',station,min} | {t:'style',tag,min} | {t:'music',n,shuffle} | {t:'podcast',pid}
             con at: null (encadenado) | {m:'once',t:'09:00:00'} | {m:'hourly',t:'00:00'} (minuto:segundo de cada hora) */
 let em=st.get('emisora',null);
-let run=st.get('progrun',null);   // {on,fr,i,paused,skipped,waitFor,endsAt,frozen,songs,songI,cursor,fired}
+let run=st.get('progrun',null);   // {on,kind,fr,i,paused,skipped,waitFor,endsAt,frozen,songs,songI,cursor,fired} (+ en un viaje: arrived,pauseAt,mb,lastT,lastSt)
+/* viaje en marcha: {name,hue,cfg,blocks,start,arrive}; sus bloques: los de siempre más {t:'music',songs:[ids]}, {t:'ep',ep,len}
+   y la hora fija {at:{m:'abs',ts}} */
+let trip=st.get('viaje',null);
 const saveEm=()=>st.set('emisora',em);
 const saveRun=()=>st.set('progrun',run);
-const blocks=()=>em?.franjas?.[run?.fr??0]?.blocks||[];
+const saveTrip=()=>st.set('viaje',trip);
+const isTrip=()=>run?.kind==='viaje'&&!!trip;
+const P=()=>isTrip()?trip:em;       // el programa que suena: tu emisora o el viaje
+const blocks=()=>isTrip()?trip.blocks:em?.franjas?.[run?.fr??0]?.blocks||[];
 
 // horas de franja «HH:MM» y horas exactas «HH:MM:SS» → segundos del día; el minuto de cada hora «MM:SS» → segundos
 const secs=t=>{const p=String(t||'0').split(':').map(Number);return (p[0]||0)*3600+(p[1]||0)*60+(p[2]||0)};
@@ -29,12 +35,13 @@ function label(b){
   if(!b)return '';
   if(b.t==='radio')return b.station?.name||'Radio';
   if(b.t==='style')return 'Radio '+styleName(b.tag).toLowerCase();
-  if(b.t==='music')return `Mi música · ${b.n} canci${b.n===1?'ón':'ones'}`;
+  if(b.t==='music'){const n=b.songs?b.songs.length:b.n;return `Mi música · ${n} canci${n===1?'ón':'ones'}`}
   if(b.t==='podcast')return 'Podcast pendiente';
+  if(b.t==='ep')return b.ep?.pname||b.ep?.name||'Podcast';
   return '';
 }
 const atText=a=>!a?'':a.m==='hourly'?`cada hora, minuto ${a.t}`:`a las ${hhmm(a.t)}`;
-const icon=t=>({radio:'📻',style:'📡',music:'🎵',podcast:'🎙'}[t]||'•');
+const icon=t=>({radio:'📻',style:'📡',music:'🎵',podcast:'🎙',ep:'🎙'}[t]||'•');
 
 /* ---------- franja según el día y la hora ---------- */
 function franjaFor(d=new Date()){
@@ -45,6 +52,7 @@ function franjaFor(d=new Date()){
 }
 /* próximo bloque a hora fija de la franja en marcha */
 function nextEvent(){
+  if(isTrip()){let best=null;trip.blocks.forEach((b,i)=>{if(b.at?.m==='abs'&&b.at.ts>=Date.now()-60000&&(!best||b.at.ts<best.at))best={i,at:b.at.ts}});return best}
   const f=em?.franjas?.[run.fr];if(!f)return null;
   const now=new Date(),base=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
   let best=null;
@@ -64,18 +72,26 @@ function nextEvent(){
 }
 
 /* ---------- reproducir bloques ---------- */
-const tagFor=b=>({name:em.name,label:label(b),logo:em.logo||'',hue:em.hue});
+const tagFor=b=>({name:P().name,label:label(b),logo:P().logo||'',hue:P().hue});
 async function play(i,{at}={}){
   const list=blocks(),b=list[i];if(!b)return;
-  Object.assign(run,{i,endsAt:null,frozen:null,waitFor:null,paused:false});if(run.skipped===i)run.skipped=null;saveRun();
+  Object.assign(run,{i,endsAt:null,frozen:null,waitFor:null,paused:false,bAt:Date.now()});if(run.skipped===i)run.skipped=null;saveRun();
   const tag=tagFor(b),dur=b.min*60e3,from=at||Date.now();
+  if(isTrip()&&b.t==='radio'&&!b._over&&!overData(b)){app.msg('Llegas al límite de datos del viaje: pongo tu música en lugar de la radio.');trip.blocks[i]=b2music(b);saveTrip();return play(i,{at})}
   if(b.t==='radio'||b.t==='style'){
     const station=b.t==='radio'?b.station:await app.stationByTag(b.tag);
     if(!station){app.msg(`No he encontrado una emisora de ${styleName(b.tag).toLowerCase()}. Sigo con lo siguiente.`);return next()}
-    run.endsAt=from+dur;saveRun();
+    run.endsAt=from+dur;if(isTrip())run.lastSt=station;saveRun();
     const c=app.cur();
     if(c&&c.kind!=='pod'&&c.kind!=='file'&&c.id===station.id&&app.isPlaying()){c._prog=tag;app.refresh(c)}   // ya suena: no se corta
     else app.play({...station,kind:'radio',_prog:tag});
+  }else if(b.t==='music'&&b.songs){
+    run.songs=b.songs.slice();run.songI=0;saveRun();playSong();
+  }else if(b.t==='ep'){
+    const done=e=>!app.pendingList().some(x=>x.ep.id===e.id);
+    if(!b.ep?.url||done(b.ep)){app.msg('Ese episodio ya está escuchado. Sigo con lo siguiente.');return next()}
+    if(!app.online()&&app.dlState(b.ep.id)!=='ok'){app.msg('Sin conexión y sin descargar: me salto «'+b.ep.name+'».');return next()}
+    app.play({...b.ep,_prog:tag},app.resumeAt(b.ep));
   }else if(b.t==='music'){
     const files=app.files();
     if(!files.length){app.msg('Mi música: aún no hay canciones en Archivos. Sigo con lo siguiente.');return next()}
@@ -98,10 +114,19 @@ function playSong(){
 // el siguiente bloque encadenado (los de hora fija esperan a su hora)
 function chainFrom(i,d){
   const list=blocks(),n=list.length;
+  if(isTrip()){for(let j=i+d;j>=0&&j<n;j+=d)if(!list[j].at)return j;return -1}   // un viaje no vuelve a empezar
   for(let k=1;k<=n;k++){const j=((i+d*k)%n+n)%n;if(!list[j].at)return j}
   return -1;
 }
-function next(){const j=chainFrom(run.i??-1,1);if(j>=0)play(j);else{run.endsAt=null;saveRun();paint()}}
+function next(){
+  if(isTrip()){
+    if(run.arrived)return endTrip(true);
+    const j=chainFrom(run.i??-1,1);if(j>=0)return play(j);
+    const left=trip.arrive-Date.now();                       // el plan se ha quedado corto: se rellena hasta la llegada
+    if(left>90e3){const add=fillBlocks(trip.cfg,left/1000);if(add.length){trip.blocks.push(...add);saveTrip();return play(trip.blocks.length-add.length)}}
+    return endTrip(true);
+  }
+  const j=chainFrom(run.i??-1,1);if(j>=0)play(j);else{run.endsAt=null;saveRun();paint()}}
 
 /* ---------- aviso de cambio programado ---------- */
 let prompt=null,bctx=null;
@@ -123,7 +148,7 @@ function openPrompt(ev,key){
   prompt.text=`${hora} · ${label(b)}`;
   const box=$('#pAlert');
   box.innerHTML=`<div class="paCard" role="alertdialog" aria-labelledby="paT">
-    <p class="paK">${esc(em.name)}</p><h2 id="paT">Son las ${esc(hora)}<br><span>Toca: ${esc(label(b))}</span></h2>
+    <p class="paK">${esc(P().name)}</p><h2 id="paT">Son las ${esc(hora)}<br><span>Toca: ${esc(label(b))}</span></h2>
     <button class="paGo" data-pa="change"><span>Cambiar</span><b id="paN">10</b></button>
     <button class="paAlt" data-pa="keep">Seguir con lo que suena</button>
     ${app.curFinite()?'<button class="paAlt" data-pa="after">Al terminar lo que suena</button>':''}</div>`;
@@ -132,7 +157,7 @@ function openPrompt(ev,key){
   // reloj, pantalla de bloqueo y coche: ⏭ cambiar · ⏮ seguir
   if('mediaSession' in navigator){
     const ms=navigator.mediaSession;prompt.meta=ms.metadata;
-    try{ms.metadata=new MediaMetadata({title:`${prompt.text} — ⏭ Cambiar · ⏮ Seguir`,artist:em.name,album:'Onda',artwork:prompt.meta?.artwork||[]})}catch{}
+    try{ms.metadata=new MediaMetadata({title:`${prompt.text} — ⏭ Cambiar · ⏮ Seguir`,artist:P().name,album:'Onda',artwork:prompt.meta?.artwork||[]})}catch{}
     try{ms.setActionHandler('nexttrack',()=>choose('change'));ms.setActionHandler('previoustrack',()=>choose('keep'))}catch{}
   }
   paintPrompt();
@@ -160,8 +185,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-pa]');if(b
 
 /* ---------- el reloj del motor: lo llaman el reproductor (varias veces por segundo mientras suena) y un intervalo ---------- */
 function tick(){
-  if(!run?.on||!em)return;
+  if(!run?.on||!P())return;
   const now=Date.now(),playing=app.isPlaying();
+  if(isTrip()&&tripTick(now,playing))return;
   // si el usuario pausa, el tiempo de un bloque de radio no corre
   if(run.endsAt){
     if(!playing){if(run.frozen==null){run.frozen=Math.max(0,run.endsAt-now);saveRun()}}
@@ -190,30 +216,33 @@ function tick(){
 setInterval(()=>{if(document.visibilityState==='visible')tick()},400);
 
 /* ---------- lo que se ve: ficha en Favoritas, etiqueta junto al estado y ficha del modo coche ---------- */
-function logoHtml(size){
-  if(!em)return '';
-  return em.logo?`<i class="plogo" style="width:${size}px;height:${size}px"><img src="${esc(em.logo)}" alt=""></i>`
-    :`<i class="plogo" style="width:${size}px;height:${size}px;background:linear-gradient(140deg,hsl(${em.hue} 70% 58%),hsl(${(em.hue+40)%360} 65% 42%))">${esc((em.name||'?').trim().slice(0,1).toUpperCase())}</i>`;
+function logoHtml(size,p=P()){
+  if(!p)return '';
+  if(p===trip)return tripLogo(size,p.hue);
+  return p.logo?`<i class="plogo" style="width:${size}px;height:${size}px"><img src="${esc(p.logo)}" alt=""></i>`
+    :`<i class="plogo" style="width:${size}px;height:${size}px;background:linear-gradient(140deg,hsl(${p.hue} 70% 58%),hsl(${(p.hue+40)%360} 65% 42%))">${esc((p.name||'?').trim().slice(0,1).toUpperCase())}</i>`;
 }
 function paint(){
   const card=$('#progCard');
   if(card){
-    card.innerHTML=em?`<div class="pcard">${logoHtml(52)}<div><b>${esc(em.name)}</b><span>${run?.on?(run.paused?'En pausa':'Sonando · '+esc(label(blocks()[run.i]))):'Tu emisora: radio, podcasts y tu música'}</span></div>
-      <div class="pbtns"><button class="pill on" data-prog="play">${run?.on&&!run.paused?'▶ Sonando':run?.on?'↩ Volver':'▶ Escuchar'}</button><button class="pill" data-prog="edit">Editar</button></div></div>`
-      :`<div class="pcard nuevo"><i class="plogo" style="width:52px;height:52px;background:linear-gradient(140deg,var(--c1),var(--c2))">📻</i><div><b>Crea tu emisora</b><span>Mezcla radio, podcasts y tu música a tu gusto</span></div><div class="pbtns"><button class="pill on" data-prog="edit">Crear mi emisora</button></div></div>`;
+    const emOn=run?.on&&!isTrip();
+    card.innerHTML=(em?`<div class="pcard">${logoHtml(52,em)}<div><b>${esc(em.name)}</b><span>${emOn?(run.paused?'En pausa':'Sonando · '+esc(label(blocks()[run.i]))):'Tu emisora: radio, podcasts y tu música'}</span></div>
+      <div class="pbtns"><button class="pill on" data-prog="play">${emOn&&!run.paused?'▶ Sonando':emOn?'↩ Volver':'▶ Escuchar'}</button><button class="pill" data-prog="edit">Editar</button></div></div>`
+      :`<div class="pcard nuevo"><i class="plogo" style="width:52px;height:52px;background:linear-gradient(140deg,var(--c1),var(--c2))">📻</i><div><b>Crea tu emisora</b><span>Mezcla radio, podcasts y tu música a tu gusto</span></div><div class="pbtns"><button class="pill on" data-prog="edit">Crear mi emisora</button></div></div>`)+tripCard();
   }
+  paintTripBar();
   const chip=$('#pChip');
   if(chip){
-    if(!em||!run?.on){chip.hidden=true}
+    if(!P()||!run?.on){chip.hidden=true}
     else{
       chip.hidden=false;
       const sk=run.skipped!=null?blocks()[run.skipped]:null;
-      chip.className='pchip'+(run.paused?' back':'');
+      const nm=P().name;
       chip.className='pchip'+(run.paused&&run.waitFor==null?' back':'');
-      chip.innerHTML=logoHtml(22)+`<span>${run.waitFor!=null?`${esc(em.name)} · al terminar: ${esc(label(blocks()[run.waitFor]))}`
-        :run.paused?`Volver a ${esc(em.name)}${sk?' · '+esc(label(sk))+(sk.at?' '+esc(atText(sk.at).replace(/^a las /,'')):''):''}`
-        :`${esc(em.name)} · ${esc(label(blocks()[run.i]))}`}</span>`;
-      chip.setAttribute('aria-label',run.paused?'Volver a la programación':'Ver Mi emisora');
+      chip.innerHTML=logoHtml(22)+`<span>${run.waitFor!=null?`${esc(nm)} · al terminar: ${esc(label(blocks()[run.waitFor]))}`
+        :run.paused?`Volver ${isTrip()?'al viaje':'a '+esc(nm)}${sk?' · '+esc(label(sk))+(sk.at?' '+esc(atText(sk.at).replace(/^a las /,'')):''):''}`
+        :run.arrived?`${esc(nm)} · has llegado`:`${esc(nm)} · ${esc(label(blocks()[run.i]))}`}</span>`;
+      chip.setAttribute('aria-label',run.paused?(isTrip()?'Volver al viaje':'Volver a la programación'):isTrip()?'Ver el plan del viaje':'Ver Mi emisora');
     }
   }
   app?.paintCar();
@@ -226,13 +255,14 @@ function volver(){
 function start(){
   if(!em?.franjas?.length)return;
   unlockBeep();
-  run={on:true,fr:franjaFor(),i:null,paused:false,skipped:null,waitFor:null,endsAt:null,frozen:null,songs:[],songI:0,cursor:run?.cursor||0,fired:{}};
+  trip=null;saveTrip();
+  run={on:true,kind:'em',fr:franjaFor(),i:null,paused:false,skipped:null,waitFor:null,endsAt:null,frozen:null,songs:[],songI:0,cursor:run?.cursor||0,fired:{}};
   saveRun();
   const j=chainFrom(-1,1);
   if(j<0){app.msg('Esta franja sólo tiene bloques a hora fija: sonará cuando llegue su hora.');paint();return}
   play(j);
 }
-function stopProg(){run={on:false,cursor:run?.cursor||0};saveRun();if(prompt){closePrompt();prompt=null}paint();app.msg('Programación dejada. Lo que suena sigue sonando.')}
+function stopProg(quiet){const was=isTrip();run={on:false,cursor:run?.cursor||0};saveRun();if(was){trip=null;saveTrip()}if(prompt){closePrompt();prompt=null}paint();if(!quiet)app.msg(was?'Viaje terminado. Lo que suena sigue sonando.':'Programación dejada. Lo que suena sigue sonando.')}
 
 /* ---------- plantillas ---------- */
 function newsStation(){return app.favStations().find(s=>/news|noticias|informa/i.test((s.tags||'')+' '+s.name))||null}
@@ -274,7 +304,7 @@ function renderEditor(){
   const box=$('#progBody');
   box.innerHTML=`
   <section class="pe"><h3>Identidad</h3>
-    <div class="pid">${logoHtml(64)}<div class="pidf"><input id="peName" value="${esc(em.name)}" maxlength="30" aria-label="Nombre de tu emisora">
+    <div class="pid">${logoHtml(64,em)}<div class="pidf"><input id="peName" value="${esc(em.name)}" maxlength="30" aria-label="Nombre de tu emisora">
       <div class="phues">${HUES.map(h=>`<button data-pe="hue" data-h="${h}" aria-label="Color" class="${em.hue===h?'on':''}" style="background:linear-gradient(140deg,hsl(${h} 70% 58%),hsl(${(h+40)%360} 65% 42%))"></button>`).join('')}</div>
       <div class="plogob"><label class="pill" for="peLogo">${em.logo?'Cambiar logo':'Poner un logo'}</label><input type="file" id="peLogo" accept="image/*" hidden>${em.logo?'<button class="pill" data-pe="nologo">Quitar logo</button>':''}</div></div></div>
   </section>
@@ -291,7 +321,7 @@ function renderEditor(){
     <div class="padd"><button class="pill" data-pe="add" data-t="radio">＋ Emisora</button><button class="pill" data-pe="add" data-t="style">＋ Radio por estilo</button><button class="pill" data-pe="add" data-t="music">＋ Mi música</button><button class="pill" data-pe="add" data-t="podcast">＋ Podcast</button></div>
   </section>
   <div class="pfoot"><button class="btn" data-pe="play">▶ Escuchar ${esc(em.name)}</button>
-    ${run?.on?'<button class="pill" data-pe="stop">Dejar la programación</button>':''}
+    ${run?.on&&!isTrip()?'<button class="pill" data-pe="stop">Dejar la programación</button>':''}
     <button class="lnk" data-pe="delem">${delArm?'¿Seguro? Toca otra vez':'Borrar mi emisora'}</button></div>`;
 }
 function resizeLogo(file){
@@ -322,7 +352,7 @@ function onEditor(e){
     case 'play':saveEm();closeEditor();start();return;
     case 'stop':stopProg();break;
     case 'delem':if(!delArm){delArm=true;renderEditor();setTimeout(()=>{delArm=false},4000);return}
-      delArm=false;if(run?.on)stopProg();em=null;saveEm();closeEditor();return;
+      delArm=false;if(run?.on&&!isTrip())stopProg();em=null;saveEm();closeEditor();return;
   }
   saveEm();renderEditor();paint();
 }
@@ -348,6 +378,418 @@ function onEditorChange(e){
   saveEm();paint();
 }
 
+/* ================= ONDA VIAJE =================
+   Onda prepara un plan para la duración del trayecto con el mismo motor: primero las horas fijas, después los episodios
+   pendientes (enteros), luego la radio en bloques de unos 30 min y la música rellena cada hueco. Ver docs/programacion.md */
+const TRIP_HUE=212,MAXV=5;
+const MBmin=kbps=>kbps*60/8/1000;                         // MB por minuto a esos kbps
+const KBs=s=>s?.bitrate>0?s.bitrate:128;
+const EP_MBMIN=MBmin(128);                                // un episodio sin descargar: unos 128 kbps
+const fmtMin=sec=>{const m=Math.max(0,Math.round(sec/60));return m<60?`${m} min`:`${Math.floor(m/60)} h${m%60?' '+String(m%60).padStart(2,'0'):''}`};
+const clock=ms=>{const d=new Date(ms);return `${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`};
+const clockS=ms=>{const d=new Date(ms);return clock(ms)+(d.getSeconds()?':'+String(d.getSeconds()).padStart(2,'0'):'')};
+const dayAt=(t,t0)=>{const d=new Date(t0);return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()+secs(t)*1000};
+const fileDur=id=>app.files().find(f=>f.id===id)?.dur||0;
+function blen(b){
+  if(!b)return 0;
+  if(b.t==='radio'||b.t==='style')return b.min*60;
+  if(b.t==='music')return b.songs?b.songs.reduce((a,id)=>a+fileDur(id),0):(b.n||0)*210;
+  return b.len||0;
+}
+const bkind=b=>b.at?'fix':b.t==='music'?'mus':b.t==='ep'||b.t==='podcast'?'pod':'rad';
+const bmb=b=>b.t==='radio'?blen(b)/60*MBmin(KBs(b.station)):b.t==='ep'&&app.dlState(b.ep.id)!=='ok'?blen(b)/60*EP_MBMIN:0;
+const tripLogo=(size,hue=TRIP_HUE)=>`<i class="plogo" style="width:${size}px;height:${size}px;background:linear-gradient(140deg,hsl(${hue} 70% 58%),hsl(${(hue+40)%360} 65% 42%));font-size:${Math.round(size*.46)}px">↗</i>`;
+const tripName=c=>c.name?.trim()||`Viaje de ${fmtMin(c.dur*60)}`;
+let viajes=st.get('viajes',[]);      // hasta 5 viajes guardados; el último usado, primero
+let tc=null,tmode='form',tplan=null,tdel=false,askT=0,barT=0,tpoll=0;
+const newCfg=()=>({id:'v'+Date.now().toString(36),name:'',dur:120,mix:{m:40,r:30,p:30},st:app.favStations().slice(0,2),excl:[],fixed:[],conn:'buena',data:0,whole:true});
+const copy=o=>JSON.parse(JSON.stringify(o));
+
+/* ---------- canciones al azar que suman lo más cerca posible de un tiempo, sin repetir hasta agotar la lista ---------- */
+function songPicker(){
+  const all=app.files().filter(f=>f.dur>0);let pool=[];
+  return target=>{
+    if(!all.length||target<45)return [];
+    const out=[];let tot=0,guard=0;
+    while(tot<target-30&&guard++<500){
+      if(!pool.length)pool=[...all].sort(()=>Math.random()-.5);
+      const rem=target-tot;let k=pool.findIndex(f=>f.dur<=rem+20&&!out.includes(f.id));
+      if(k<0){if(out.length)break;k=pool.reduce((m,f,j)=>f.dur<pool[m].dur?j:m,0)}   // ninguna cabe: la más corta
+      const f=pool.splice(k,1)[0];out.push(f.id);tot+=f.dur;
+    }
+    return out;
+  };
+}
+/* radio y música, alternando según la mezcla, para «sec» segundos (alargar, o rellenar si el plan se queda corto) */
+function fillBlocks(c,sec,pick=songPicker(),stI={i:0}){
+  const sts=c.conn==='none'?[]:c.st||[],hasM=app.files().some(f=>f.dur>0);
+  let r=sts.length?c.mix.r:0,m=hasM?c.mix.m:0;
+  if(!r&&!m){if(sts.length)r=1;else if(hasM)m=1;else return []}
+  let R=sec*r/(r+m),M=sec-R;
+  if(R<300&&M>0){M+=R;R=0}if(M<240&&R>0){R+=M;M=0}
+  return merge(interleave([],R,M,sts,pick,stI,null));
+}
+// dos bloques de música seguidos se juntan en uno
+const merge=list=>list.reduce((o,b)=>{const p=o[o.length-1];if(p&&p.t==='music'&&b.t==='music'&&p.songs&&b.songs&&!p.at&&!b.at)p.songs=p.songs.concat(b.songs);else o.push(b);return o},[]);
+// trozos de radio (≤30 min) y de música (≤25 min) intercalados con los episodios; si hay «to», el último ajusta el hueco
+function interleave(eps,R,M,sts,pick,stI,span){
+  const nR=R>0?Math.ceil(R/1800):0,nM=M>0?Math.ceil(M/1500):0;
+  const q={m:Array(nM).fill(M/(nM||1)),r:Array(nR).fill(R/(nR||1)),e:eps.slice()};
+  const items=[];let last=null;
+  while(q.m.length+q.r.length+q.e.length){
+    const ord=['m','e','r'].filter(k=>q[k].length).sort((a,b)=>(a===last)-(b===last)||q[b].length-q[a].length);
+    const k=ord[0];items.push({k,v:q[k].shift()});last=k;
+  }
+  const out=[];let t=span?span.from:0;
+  items.forEach((x,n)=>{
+    const isLast=n===items.length-1,want=span&&isLast?(span.to-t)/1000:x.v;
+    if(x.k==='e'){out.push(x.v);t+=x.v.len*1000;return}
+    if(want<45)return;
+    if(x.k==='r'){if(!sts.length)return;const s=sts[stI.i++%sts.length];out.push({t:'radio',station:s,min:want/60,at:null});t+=want*1000;return}
+    const songs=pick(want);if(!songs.length)return;out.push({t:'music',songs,at:null});t+=songs.reduce((a,id)=>a+fileDur(id),0)*1000;
+  });
+  return out;
+}
+/* el plan: {blocks,notes,nofit,start,arrive} */
+function buildPlan(c,t0=Date.now()){
+  const off=c.conn==='none',end=t0+c.dur*60e3,notes=[],pick=songPicker(),stI={i:0};
+  const sts=off?[]:c.st||[],hasM=app.files().some(f=>f.dur>0);
+  // 1 · las horas fijas: nada las pisa
+  const fx=[];
+  for(const f of c.fixed||[]){
+    let ts=dayAt(f.t,t0);if(ts<t0)ts+=864e5;
+    const nm=`${hhmm(f.t)} · ${f.station?.name||'Radio'}`;
+    if(ts>=end){notes.push(`${nm}: es después de la llegada.`);continue}
+    if(off){notes.push(`${nm}: sin conexión no hay radio.`);continue}
+    fx.push({t:'radio',station:f.station,min:f.min,at:{m:'abs',ts}});
+  }
+  fx.sort((a,b)=>a.at.ts-b.at.ts);
+  fx.forEach((f,k)=>{const nx=fx[k+1]?.at.ts??end;f.min=Math.max(1,Math.min(f.min,(nx-f.at.ts)/60e3))});
+  const segs=[];let t=t0;
+  for(const f of fx){segs.push({from:t,to:Math.max(t,f.at.ts),eps:[]});segs.push(f);t=f.at.ts+f.min*60e3}
+  segs.push({from:t,to:Math.max(t,end),eps:[]});
+  const gs=segs.filter(x=>!x.t);gs.forEach(g=>g.free=(g.to-g.from)/1000);
+  const F=gs.reduce((a,g)=>a+g.free,0);
+  // 2 · los episodios elegidos, enteros (el empezado primero), en el primer hueco donde caben
+  const pend=app.pendingList().filter(x=>!c.excl.includes(x.ep.id)&&x.left>0&&(!off||x.dl));
+  const m=hasM?c.mix.m:0,r=sts.length?c.mix.r:0,p=pend.length?c.mix.p:0,sum=m+r+p;
+  const nofit=[];
+  if(sum){
+    const Tp=F*p/sum;let used=0;
+    for(const x of pend){
+      if(used+x.left>Tp*1.25+300){nofit.push(x);continue}
+      let g=gs.find(g=>g.free>=x.left);
+      if(!g&&!c.whole&&gs.length)g=gs.reduce((a,b)=>b.free>a.free?b:a);
+      if(!g){nofit.push(x);continue}
+      g.eps.push({t:'ep',ep:x.ep,len:x.left,at:null});g.free=Math.max(0,g.free-x.left);used+=x.left;
+    }
+  }
+  // 3 · radio y música en lo que queda, respetando la mezcla y los datos
+  const F2=gs.reduce((a,g)=>a+g.free,0);
+  let R=m+r?F2*r/(m+r):0,M=F2-R;
+  if(!r){M=hasM?F2:0;R=0}if(!m){R=sts.length?F2:0;M=0}
+  if(c.data>0&&R>0){
+    const used=gs.flatMap(g=>g.eps).concat(fx).reduce((a,b)=>a+bmb(b),0);
+    const kb=sts.reduce((a,s)=>a+KBs(s),0)/sts.length,allow=Math.max(0,(c.data-used)/MBmin(kb)*60);
+    if(R>allow){if(hasM){M+=R-allow;R=allow;notes.push('Para no pasar de tus datos, pongo menos radio y más música.')}else notes.push('Con tanta radio te pasarías de tus datos.')}
+  }
+  const blocks=[];
+  segs.forEach(sg=>{
+    if(sg.t){blocks.push(sg);return}
+    const sh=F2?sg.free/F2:0;
+    blocks.push(...interleave(sg.eps,R*sh,M*sh,sts,pick,stI,sg));
+  });
+  if(!blocks.length)notes.push('No hay nada que poner: añade emisoras a Favoritas, canciones a Mi música o sigue algún podcast.');
+  return {blocks:merge(blocks),notes,nofit,start:t0,arrive:end};
+}
+// la hora prevista de cada bloque, desde «from» y la hora «t0»
+function times(list,from,t0){
+  const out=[];let t=t0;
+  for(let i=from;i<list.length;i++){const b=list[i];if(b.at?.m==='abs')t=b.at.ts;out[i]=t;t+=blen(b)*1000}
+  return out;
+}
+
+/* ---------- mientras dura ---------- */
+function tripTick(now,playing){
+  const last=run.lastT||now;run.lastT=now;
+  if(playing&&now-last<5000){       // los datos que se van gastando: radio y episodios sin descargar
+    const c=app.cur(),k=c?.kind,kb=k==='file'?0:k==='pod'?(app.dlState(c.id)==='ok'?0:128):KBs(c);
+    if(kb)run.mb=(run.mb||0)+(now-last)/1000*kb/8/1000;
+  }
+  // una parada (comer, repostar): al volver a sonar tras 10 min o más, Onda pregunta si alarga el viaje
+  if(!playing){if(run.pauseAt==null){run.pauseAt=last;saveRun()}}
+  else{const stop=run.pauseAt!=null?now-run.pauseAt:now-last;if(run.pauseAt!=null){run.pauseAt=null;saveRun()}
+    if(stop>=10*60e3&&!run.arrived&&!prompt)askExtend(stop)}
+  if(!run.arrived&&now>=trip.arrive){run.arrived=true;saveRun();app.msg('Has llegado. Termina lo que suena y sigue la radio.');paint()}
+  if(now-(run.savedAt||0)>10000){run.savedAt=now;saveRun()}
+  if(now-barT>15000){barT=now;paintTripBar();app.paintCar()}
+  return false;
+}
+function askExtend(p){
+  const box=$('#pAlert');if(!box.hidden)return;
+  box.innerHTML=`<div class="paCard" role="alertdialog" aria-labelledby="pxT"><p class="paK">${esc(trip.name)}</p>
+    <h2 id="pxT">¿Alargo el viaje?<span>Has parado ${esc(fmtMin(p/1000))}. Llegada prevista: ${clock(trip.arrive)}</span></h2>
+    <button class="paGo" data-px="15"><span>+15 min</span></button><button class="paAlt" data-px="30">+30 min</button>
+    <button class="paAlt" data-px="60">+1 h</button><button class="paAlt" data-px="0">No, sigo igual</button></div>`;
+  box.hidden=false;box.classList.toggle('car',app.carOn());tinton();
+  clearTimeout(askT);askT=setTimeout(()=>{if($('#pAlert [data-px]'))extend(0)},30000);
+}
+function extend(min){
+  clearTimeout(askT);const box=$('#pAlert');if(box.querySelector('[data-px]')){box.hidden=true;box.innerHTML=''}
+  if(!min||!isTrip())return;
+  trip.arrive+=min*60e3;trip.blocks.push(...fillBlocks(trip.cfg,min*60));saveTrip();
+  if(run.arrived&&Date.now()<trip.arrive){run.arrived=false;saveRun()}
+  app.msg(`Viaje alargado ${fmtMin(min*60)}: llegada hacia las ${clock(trip.arrive)}.`);paint();
+  if(tmode==='live'&&!$('#tripSheet').hidden)renderTrip();
+}
+// al llegar (o al acabarse el plan) termina el viaje sin cortar: sigue la última emisora
+function endTrip(){
+  const s=run.lastSt||trip?.cfg?.st?.[0]||null,name=trip?.name||'Viaje';
+  stopProg(true);
+  const c=app.cur();
+  if(s&&app.online()){if(!(c?.id===s.id&&app.isPlaying()))app.play({...s,kind:'radio'});app.msg(`${name}: viaje terminado. Sigue ${s.name}.`)}
+  else app.msg(`${name}: viaje terminado.`);
+}
+// límite de datos: ¿cabe este bloque de radio en lo que queda?
+function overData(b){const c=trip.cfg;if(!(c.data>0))return true;return (c.data-(run.mb||0))>=blen(b)/60*MBmin(KBs(b.station))}
+function b2music(b){const songs=songPicker()(blen(b));return songs.length?{t:'music',songs,at:b.at}:{...b,_over:1}}
+
+/* ---------- lo que se ve: barra del viaje, ficha en Favoritas y en el modo coche ---------- */
+function curPos(){                  // segundos de plan ya sonados (para el marcador de la barra)
+  const L=trip.blocks.map(blen);let s=0;
+  if(run.i==null)return 0;
+  for(let k=0;k<run.i;k++)s+=L[k];
+  return s+Math.min(L[run.i]||0,run.bAt?(Date.now()-run.bAt)/1000:0);
+}
+function barHtml(cls='tbar'){
+  const L=trip.blocks.map(b=>Math.max(30,blen(b))),tot=L.reduce((a,b)=>a+b,0)||1;
+  const pos=Math.min(100,curPos()/tot*100);
+  return `<div class="${cls}"><div class="tsegs">${trip.blocks.map((b,i)=>`<i class="k-${bkind(b)}${i===run.i?' tcur':''}" style="flex:${L[i]}"></i>`).join('')}</div><span class="tnow" style="left:${pos.toFixed(1)}%"></span></div>`;
+}
+function nextText(){
+  const list=trip.blocks,j=chainFrom(run.i??-1,1),out=[];
+  if(j>=0){const cur=list[run.i],rem=cur?Math.max(0,blen(cur)-(Date.now()-(run.bAt||Date.now()))/1000):0;out.push(`Después: <b>${esc(label(list[j]))}</b>`);if(rem>60)out[0]=`A las ${clock(Date.now()+rem*1000)}: <b>${esc(label(list[j]))}</b>`}
+  const ev=nextEvent();if(ev&&ev.i!==j)out.push(`A las ${clockS(ev.at)}: <b>${esc(label(list[ev.i]))}</b>`);
+  return out.join(' · ');
+}
+function leftText(){return run.arrived?'Has llegado':`Quedan ${fmtMin((trip.arrive-Date.now())/1000)}`}
+function paintTripBar(){
+  const el=$('#tripBar');if(!el)return;
+  if(!isTrip()){el.hidden=true;el.innerHTML='';return}
+  el.hidden=false;
+  el.innerHTML=`<button class="tbtop" data-trip="plan" aria-label="Ver el plan del viaje"><b>${leftText()}</b><span>Llegada ${clock(trip.arrive)}</span></button>${barHtml()}<p class="tnx">${nextText()}</p>`;
+}
+function tripCard(){
+  if(isTrip())return `<div class="pcard tcard">${tripLogo(52)}<div><b>${esc(trip.name)}</b><span>${leftText()} · llegada ${clock(trip.arrive)}</span></div>${barHtml()}
+    <div class="pbtns">${run.paused?'<button class="pill on" data-trip="volver">↩ Volver al viaje</button>':''}<button class="pill${run.paused?'':' on'}" data-trip="plan">Ver el plan</button></div></div>`;
+  return `<div class="pcard tcard">${tripLogo(52)}<div><b>Onda Viaje</b><span>${viajes.length?'Último: '+esc(tripName(viajes[0])):'Música, radio y podcasts para un trayecto'}</span></div>
+    <div class="pbtns"><button class="pill on" data-trip="new">Preparar un viaje</button></div></div>`;
+}
+function carTrip(){
+  return `<div class="carTrip" data-trip="plan" role="button" tabindex="0" aria-label="Ver el plan del viaje"><span><b>${leftText()}</b><small>${esc(trip.name)} · llegada ${clock(trip.arrive)}</small></span>${barHtml('tbar big')}</div>`;
+}
+function onTripCard(a){
+  if(a==='new')openTrip('form');
+  else if(a==='plan')openTrip(isTrip()?'live':'form');
+  else if(a==='volver')volver();
+}
+
+/* ---------- la hoja: preparar, ver el plan y, durante el viaje, el plan en vivo ---------- */
+function openTrip(mode){
+  tmode=mode;tdel=false;
+  if(mode==='form'&&!tc)tc=viajes[0]?copy(viajes[0]):newCfg();
+  if(tc)tc.st=(tc.st||[]).filter(Boolean);
+  $('#tripSheet').hidden=false;renderTrip();
+  clearInterval(tpoll);tpoll=setInterval(()=>{if($('#tripSheet').hidden){clearInterval(tpoll);return}if(tmode==='plan'&&$('#tripBody [data-dlst]'))renderTrip(true);if(tmode==='live')renderTrip(true)},3000);
+}
+function closeTrip(){$('#tripSheet').hidden=true;clearInterval(tpoll);paint()}
+const mixHtml=x=>`<div class="tmix" id="tMix" role="slider" aria-label="Mezcla" aria-valuetext="Música ${x.m} %, radio ${x.r} %, podcasts ${x.p} %"><i class="k-mus" style="flex-basis:${x.m}%">${x.m>=22?'Música<br>':''}${x.m>=8?x.m+' %':''}</i><i class="k-rad" style="flex-basis:${x.r}%">${x.r>=22?'Radio<br>':''}${x.r>=8?x.r+' %':''}</i><i class="k-pod" style="flex-basis:${x.p}%">${x.p>=22?'Podcasts<br>':''}${x.p>=8?x.p+' %':''}</i></div>`;
+const PRESETS=[['Más música',{m:60,r:25,p:15}],['Equilibrada',{m:40,r:30,p:30}],['Más charla',{m:20,r:35,p:45}]];
+const DURS=[30,60,90,120,180,240];
+const DATA=[[0,'Sin límite'],[100,'100 MB'],[300,'300 MB'],[500,'500 MB'],[1000,'1 GB'],[2000,'2 GB']];
+function formHtml(){
+  const c=tc,fav=app.favStations(),pend=app.pendingList();
+  const sel=pend.filter(x=>!c.excl.includes(x.ep.id));
+  const nofit=new Set((tplan?.nofit||[]).map(x=>x.ep.id));
+  const hh=String(Math.floor(c.dur/60)).padStart(2,'0')+':'+String(c.dur%60).padStart(2,'0');
+  return `
+  ${viajes.length?`<section class="pe"><h3>Tus viajes</h3><div class="chips">${viajes.map(v=>`<button data-tv="load" data-id="${esc(v.id)}" class="${v.id===c.id?'on':''}">${esc(tripName(v))}</button>`).join('')}<button data-tv="nuevo">＋ Nuevo</button></div></section>`:''}
+  <section class="pe"><h3>Nombre (si quieres)</h3><input id="tvName" maxlength="40" placeholder="Madrid → Valencia" value="${esc(c.name)}"></section>
+  <section class="pe"><h3>¿Cuánto dura?</h3>
+    <div class="chips wrap">${DURS.map(d=>`<button data-tv="dur" data-d="${d}" class="${c.dur===d?'on':''}">${fmtMin(d*60)}</button>`).join('')}</div>
+    <label class="tlab">Otra duración (horas:minutos)<input type="time" id="tvDur" value="${hh}"></label>
+    <p class="thint">Si sales ahora, llegada hacia las ${clock(Date.now()+c.dur*60e3)}.</p></section>
+  <section class="pe"><h3>Mezcla</h3>${mixHtml(c.mix)}
+    <div class="chips wrap">${PRESETS.map(([n,x])=>`<button data-tv="mix" data-m="${x.m},${x.r},${x.p}" class="${c.mix.m===x.m&&c.mix.r===x.r?'on':''}">${n}</button>`).join('')}</div>
+    <p class="thint">Arrastra la barra para cambiar la mezcla.</p></section>
+  <section class="pe"><h3>Radio</h3>${fav.length?`<div class="chips wrap">${fav.map(s=>`<button data-tv="st" data-id="${esc(s.id)}" class="${c.st.some(x=>x.id===s.id)?'on':''}" aria-pressed="${c.st.some(x=>x.id===s.id)}">${esc(s.name)}</button>`).join('')}</div>`:'<p class="thint">Añade emisoras a Favoritas para tener radio en el viaje.</p>'}</section>
+  <section class="pe"><h3>Podcasts pendientes</h3>${pend.length?`<ul class="teps">${pend.map(x=>{const on=!c.excl.includes(x.ep.id),dl=app.dlState(x.ep.id);
+      return `<li><label><input type="checkbox" data-tv="ep" data-id="${esc(x.ep.id)}" ${on?'checked':''}><span><b>${esc(x.ep.pname||'')}</b>${esc(x.ep.name)}<small>${x.left?(x.started?'Quedan '+fmtMin(x.left):fmtMin(x.left)):'duración desconocida'}${x.started?' · empezado':''}${on&&nofit.has(x.ep.id)?' · no cabe con esta mezcla':''}</small></span>
+      <em class="${dl==='ok'?'ok':''}">${dl==='ok'?'Descargado':dl==='run'?'Descargando…':'≈ '+Math.max(1,Math.round(x.left/60*EP_MBMIN))+' MB'}</em></label></li>`}).join('')}</ul>`
+      :'<p class="thint">No hay episodios pendientes de los podcasts que sigues.</p>'}</section>
+  <section class="pe"><h3>Horas fijas</h3><ul class="tfix">${c.fixed.map((f,i)=>`<li><span><b>${esc(hhmm(f.t))}</b> · ${esc(f.station?.name||'Radio')} · ${Math.round(f.min)} min</span><button class="ib" data-tv="delfix" data-i="${i}" aria-label="Quitar">✕</button></li>`).join('')}</ul>
+    ${fav.length?`<div class="taddfix"><label>Hora<input type="time" step="1" id="tvFixT" value="09:00:00"></label><label>Emisora<select id="tvFixS">${fav.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></label><label>Minutos<input type="number" id="tvFixM" min="1" max="120" value="10" inputmode="numeric"></label><button class="pill" data-tv="addfix">＋ Añadir</button></div>`:'<p class="thint">Las horas fijas son de radio: añade emisoras a Favoritas.</p>'}</section>
+  <section class="pe"><h3>Conexión en el camino</h3>
+    <div class="tseg" role="radiogroup">${[['buena','Buena'],['irregular','Irregular'],['none','Sin conexión']].map(([v,n])=>`<button role="radio" aria-checked="${c.conn===v}" data-tv="conn" data-v="${v}" class="${c.conn===v?'on':''}">${n}</button>`).join('')}</div>
+    <label class="tlab">Datos móviles para el viaje<select id="tvData">${DATA.map(([v,n])=>`<option value="${v}" ${c.data===v?'selected':''}>${n}</option>`).join('')}</select></label>
+    <label class="chk"><input type="checkbox" id="tvWhole" ${c.whole?'checked':''}> Solo episodios que quepan enteros</label></section>
+  <div class="pfoot"><button class="btn" data-tv="plan">Ver el plan</button>
+    ${viajes.some(v=>v.id===c.id)?`<button class="lnk" data-tv="forget">${tdel?'¿Seguro? Toca otra vez':'Olvidar este viaje'}</button>`:''}</div>`;
+}
+function liveOrder(t0){
+  const list=trip.blocks,now=Date.now(),out=[];
+  const fx=list.map((b,i)=>({b,i})).filter(x=>x.b.at&&x.i!==run.i&&x.b.at.ts+blen(x.b)*1000>now).sort((a,b)=>a.b.at.ts-b.b.at.ts);
+  const ch=[];if(run.i!=null)ch.push(run.i);for(let j=chainFrom(run.i??-1,1);j>=0;j=chainFrom(j,1))ch.push(j);
+  let t=t0;
+  for(const i of ch){
+    while(fx.length&&fx[0].b.at.ts<=t){const f=fx.shift();out.push({i:f.i,at:f.b.at.ts});t=Math.max(t,f.b.at.ts+blen(f.b)*1000)}
+    out.push({i,at:t});t+=blen(list[i])*1000;
+    while(fx.length&&fx[0].b.at.ts<t){const f=fx.shift();out.push({i:f.i,at:f.b.at.ts});t=f.b.at.ts+blen(f.b)*1000}
+  }
+  fx.forEach(f=>out.push({i:f.i,at:f.b.at.ts}));
+  return out;
+}
+function planListHtml(list,from,t0,live){
+  const T=times(list,from,t0),ord=live?liveOrder(t0):list.map((b,i)=>({i,at:T[i]}));
+  return `<ol class="tplan">${ord.map(({i,at})=>{const b=list[i];
+    const k=bkind(b),cur=live&&i===run.i,mb=bmb(b);
+    const det=b.t==='radio'?`${fmtMin(blen(b))} · directo${mb?` · ≈ ${Math.round(mb)} MB`:''}`
+      :b.t==='music'?`${fmtMin(blen(b))} · al azar · sin datos`
+      :b.t==='ep'?`${esc(b.ep.name)} · ${fmtMin(blen(b))} · ${app.dlState(b.ep.id)==='ok'?'descargado':`sin descargar · ≈ ${Math.round(mb)} MB`}`:'';
+    return `<li class="k-${k}${cur?' tcur':''}"><time>${cur?'Ahora':b.at?clockS(b.at.ts):clock(at)}</time><div><b>${b.at?'Hora fija · ':''}${esc(label(b))}</b><small>${det}</small></div>
+      ${live?'':`<span class="tbb">${b.at?'':`<button class="ib" data-tv="up" data-i="${i}" aria-label="Subir">↑</button><button class="ib" data-tv="down" data-i="${i}" aria-label="Bajar">↓</button>`}<button class="ib" data-tv="del" data-i="${i}" aria-label="Quitar">✕</button></span>`}</li>`;
+  }).join('')}</ol>`;
+}
+function totals(list){
+  const s={mus:0,rad:0,pod:0,fix:0};list.forEach(b=>s[bkind(b)]+=blen(b));
+  return [['Música',s.mus],['Radio',s.rad],['Podcasts',s.pod],['Hora fija',s.fix]].filter(x=>x[1]>0).map(([n,v])=>`${n} ${fmtMin(v)}`).join(' · ');
+}
+function checkHtml(pl,c){
+  const L=[],ok=t=>L.push(`<p><i class="ok">✓</i><span>${t}</span></p>`),wa=t=>L.push(`<p><i class="wa">!</i><span>${t}</span></p>`);
+  const eps=pl.blocks.filter(b=>b.t==='ep'),dlEps=eps.filter(b=>app.dlState(b.ep.id)==='ok');
+  const offS=pl.blocks.filter(b=>b.t==='music').reduce((a,b)=>a+blen(b),0)+dlEps.reduce((a,b)=>a+blen(b),0);
+  ok(`${fmtMin(offS)} sin conexión (tu música${dlEps.length?` y ${dlEps.length} episodio${dlEps.length>1?'s':''} descargado${dlEps.length>1?'s':''}`:''}).`);
+  const mb=pl.blocks.reduce((a,b)=>a+bmb(b),0);
+  if(c.conn!=='none')(c.data&&mb>c.data?wa:ok)(`Datos previstos: ≈ ${Math.round(mb)} MB${c.data?` de ${c.data>=1000?c.data/1000+' GB':c.data+' MB'}`:''}.`);
+  const undl=c.conn==='none'
+    ?app.pendingList().filter(x=>!c.excl.includes(x.ep.id)&&!x.dl&&x.left>0&&x.left<=c.dur*60).map(x=>({ep:x.ep,len:x.left}))
+    :c.conn==='irregular'?eps.filter(b=>app.dlState(b.ep.id)!=='ok'):[];
+  const running=undl.filter(x=>app.dlState(x.ep.id)==='run');
+  if(undl.length){
+    const tot=undl.reduce((a,x)=>a+x.len/60*EP_MBMIN,0);
+    wa(c.conn==='none'
+      ?`Sin conexión solo entran episodios descargados. Puedes descargar ${undl.length} (≈ ${Math.round(tot)} MB) y tocar «Otra mezcla».`
+      :`Con conexión irregular, mejor descargar antes de salir: ${undl.map(x=>'«'+esc(x.ep.name)+'»').join(', ')} (≈ ${Math.round(tot)} MB).`);
+    L.push(running.length?`<p class="tdl" data-dlst="1">Descargando ${running.length}… Las descargas solo avanzan con Onda abierta.</p>`
+      :`<button class="tmini" data-tv="dl">Descargar ahora</button>`);
+  }
+  if(!app.files().some(f=>f.dur>0))wa('No hay canciones en Mi música (Archivos): el plan usa solo radio y podcasts.');
+  pl.notes.forEach(wa);
+  const nf=pl.nofit;if(nf.length)wa(`No entran con esta duración y esta mezcla: ${nf.map(x=>'«'+esc(x.ep.name)+'» ('+fmtMin(x.left)+')').join(', ')}.`);
+  return `<div class="tcheck">${L.join('')}</div>`;
+}
+function renderTrip(soft){
+  const box=$('#tripBody'),y=box.closest('[role=dialog]')?.scrollTop;
+  if(tmode==='form'){$('#tripH').textContent='Nuevo viaje';box.innerHTML=formHtml()}
+  else if(tmode==='plan'){
+    const pl=tplan,c=tc;
+    $('#tripH').textContent=tripName(c);
+    box.innerHTML=`<p class="thint">${fmtMin(c.dur*60)} · si sales ahora, de ${clock(Date.now())} a ${clock(Date.now()+c.dur*60e3)}</p>
+      <div class="tbar"><div class="tsegs">${pl.blocks.map(b=>`<i class="k-${bkind(b)}" style="flex:${Math.max(30,blen(b))}"></i>`).join('')}</div></div>
+      <p class="thint">${totals(pl.blocks)}</p>
+      ${planListHtml(pl.blocks,0,Date.now(),false)}
+      ${checkHtml(pl,c)}
+      <div class="pfoot"><button class="btn" data-tv="go" ${pl.blocks.length?'':'disabled'}>Empezar el viaje</button><button class="pill" data-tv="remix">Otra mezcla</button><button class="lnk" data-tv="back">← Cambiar opciones</button></div>`;
+  }else{
+    if(!isTrip()){closeTrip();return}
+    $('#tripH').textContent=trip.name;
+    const cur=trip.blocks[run.i],rem=cur?Math.max(0,blen(cur)-(Date.now()-(run.bAt||Date.now()))/1000):0;
+    const from=run.i??0,list=trip.blocks;
+    box.innerHTML=`<p class="thint">${leftText()} · llegada ${clock(trip.arrive)}${trip.cfg.conn!=='none'?` · datos: ≈ ${Math.round(run.mb||0)} MB${trip.cfg.data?` de ${trip.cfg.data>=1000?trip.cfg.data/1000+' GB':trip.cfg.data+' MB'}`:''}`:''}</p>
+      ${barHtml()}
+      ${planListHtml(list,from,Date.now()-(blen(cur)-rem)*1000,true)}
+      <div class="pfoot"><div class="padd"><button class="pill" data-tv="ext" data-m="15">+15 min</button><button class="pill" data-tv="ext" data-m="30">+30 min</button><button class="pill" data-tv="ext" data-m="60">+1 h</button></div>
+      ${run.paused?'<button class="btn" data-tv="volver">↩ Volver al viaje</button>':''}
+      <button class="lnk" data-tv="end">${tdel?'¿Seguro? Toca otra vez':'Terminar el viaje'}</button></div>`;
+  }
+  if(soft&&y!=null)box.closest('[role=dialog]').scrollTop=y;
+}
+function onTrip(e){
+  const t=e.target.closest('[data-tv]');if(!t||t.tagName==='INPUT')return;
+  const a=t.dataset.tv,i=+t.dataset.i,c=tc;
+  switch(a){
+    case 'load':{const v=viajes.find(x=>x.id===t.dataset.id);if(v)tc=copy(v);tplan=null;break}
+    case 'nuevo':tc=newCfg();tplan=null;break;
+    case 'dur':c.dur=+t.dataset.d;break;
+    case 'mix':{const [m,r,p]=t.dataset.m.split(',').map(Number);c.mix={m,r,p};break}
+    case 'st':{const s=app.favStations().find(x=>x.id===t.dataset.id);if(!s)return;c.st=c.st.some(x=>x.id===s.id)?c.st.filter(x=>x.id!==s.id):[...c.st,s];break}
+    case 'addfix':{const tt=$('#tvFixT').value,s=app.favStations().find(x=>x.id===$('#tvFixS').value),mn=Math.max(1,Math.min(120,Math.round(+$('#tvFixM').value)||10));
+      if(!/^\d{1,2}:\d{2}(:\d{2})?$/.test(tt)||!s){app.msg('Pon una hora y una emisora.');return}
+      c.fixed.push({t:tt.length===5?tt+':00':tt,station:s,min:mn});c.fixed.sort((x,y)=>secs(x.t)-secs(y.t));break}
+    case 'delfix':c.fixed.splice(i,1);break;
+    case 'conn':c.conn=t.dataset.v;break;
+    case 'forget':if(!tdel){tdel=true;renderTrip(true);setTimeout(()=>{tdel=false},4000);return}
+      tdel=false;viajes=viajes.filter(v=>v.id!==c.id);st.set('viajes',viajes);tc=newCfg();break;
+    case 'plan':case 'remix':tplan=buildPlan(c);tmode='plan';renderTrip();$('#tripBody').closest('[role=dialog]').scrollTop=0;return;
+    case 'back':tmode='form';break;
+    case 'up':if(i>0&&!tplan.blocks[i-1].at)[tplan.blocks[i-1],tplan.blocks[i]]=[tplan.blocks[i],tplan.blocks[i-1]];break;
+    case 'down':if(i<tplan.blocks.length-1&&!tplan.blocks[i+1].at)[tplan.blocks[i+1],tplan.blocks[i]]=[tplan.blocks[i],tplan.blocks[i+1]];break;
+    case 'del':tplan.blocks.splice(i,1);break;
+    case 'dl':{const pend=app.pendingList().filter(x=>!c.excl.includes(x.ep.id)&&!x.dl);
+      const ids=c.conn==='none'?pend.filter(x=>x.left>0&&x.left<=c.dur*60).map(x=>x.ep.id):tplan.blocks.filter(b=>b.t==='ep').map(b=>b.ep.id);
+      pend.filter(x=>ids.includes(x.ep.id)).forEach(x=>app.download(x.ep));break}
+    case 'go':startTrip();return;
+    case 'ext':extend(+t.dataset.m);return;
+    case 'volver':closeTrip();volver();return;
+    case 'end':if(!tdel){tdel=true;renderTrip(true);setTimeout(()=>{tdel=false},4000);return}tdel=false;closeTrip();stopProg();return;
+  }
+  renderTrip(true);
+}
+function onTripChange(e){
+  const t=e.target,c=tc;if(!c)return;
+  if(t.id==='tvName')c.name=t.value.trim();
+  else if(t.id==='tvDur'){const [h,m]=(t.value||'0:0').split(':').map(Number);const d=(h||0)*60+(m||0);if(d>=10)c.dur=Math.min(d,24*60);renderTrip(true);return}
+  else if(t.id==='tvData')c.data=+t.value;
+  else if(t.id==='tvWhole')c.whole=t.checked;
+  else if(t.dataset.tv==='ep'){const id=t.dataset.id;c.excl=t.checked?c.excl.filter(x=>x!==id):[...c.excl,id]}
+}
+// arrastrar la mezcla: el corte más cercano al dedo (música|radio o radio|podcasts) sigue al dedo
+let mixDrag=null;
+function mixMove(e){
+  const bar=$('#tMix');if(!bar||!mixDrag)return;
+  const q=bar.getBoundingClientRect(),x=Math.round(Math.max(0,Math.min(100,(e.clientX-q.left)/q.width*100))/5)*5;
+  let a=tc.mix.m,b=tc.mix.m+tc.mix.r;
+  if(mixDrag==='a')a=Math.min(x,b);else b=Math.max(x,a);
+  tc.mix={m:a,r:b-a,p:100-b};bar.outerHTML=mixHtml(tc.mix);
+}
+function startTrip(){
+  const c=tc,now=Date.now();
+  if(!tplan?.blocks.length)return;
+  viajes=[copy(c),...viajes.filter(v=>v.id!==c.id)].slice(0,MAXV);st.set('viajes',viajes);
+  trip={name:tripName(c),hue:TRIP_HUE,cfg:copy(c),blocks:tplan.blocks,start:now,arrive:now+c.dur*60e3};saveTrip();
+  unlockBeep();
+  run={on:true,kind:'viaje',i:null,paused:false,skipped:null,waitFor:null,endsAt:null,frozen:null,songs:[],songI:0,cursor:run?.cursor||0,fired:{},mb:0,lastT:now};
+  saveRun();closeTrip();
+  const j=chainFrom(-1,1);
+  if(j<0){app.msg('El viaje empieza con una hora fija: sonará cuando llegue su hora.');paint();return}
+  play(j);
+}
+function initTrip(){
+  $('#tripBody').addEventListener('click',onTrip);
+  $('#tripBody').addEventListener('change',onTripChange);
+  $('#tripBody').addEventListener('pointerdown',e=>{
+    const bar=e.target.closest('#tMix');if(!bar||!tc)return;
+    const q=bar.getBoundingClientRect(),x=(e.clientX-q.left)/q.width*100;
+    mixDrag=Math.abs(x-tc.mix.m)<=Math.abs(x-(tc.mix.m+tc.mix.r))?'a':'b';mixMove(e);e.preventDefault();
+  });
+  window.addEventListener('pointermove',e=>{if(mixDrag)mixMove(e)});
+  window.addEventListener('pointerup',()=>{if(mixDrag){mixDrag=null;renderTrip(true)}});
+  $('#tripClose').addEventListener('click',closeTrip);
+  $('#tripSheet').addEventListener('click',e=>{if(e.target===e.currentTarget)closeTrip()});
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-px]');if(b)extend(+b.dataset.px)});
+  document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest?.('.carTrip')){e.preventDefault();openTrip('live')}});
+}
+
 window.OndaProg={
   init(state,api){
     S=state;app=api;
@@ -357,13 +799,16 @@ window.OndaProg={
     $('#progSheet').addEventListener('click',e=>{if(e.target===e.currentTarget)closeEditor()});
     document.addEventListener('click',e=>{
       const p=e.target.closest('[data-prog]');
-      if(p){if(p.dataset.prog==='edit')openEditor();else if(!(run?.on&&!run.paused))(run?.on?volver():start());return}
-      if(e.target.closest('#pChip')){run?.paused?volver():openEditor();return}
+      if(p){if(p.dataset.prog==='edit')openEditor();else if(!(run?.on&&!isTrip()&&!run.paused))(run?.on&&!isTrip()?volver():start());return}
+      const tp=e.target.closest('[data-trip]');if(tp){onTripCard(tp.dataset.trip);return}
+      if(e.target.closest('#pChip')){run?.paused?volver():isTrip()?openTrip('live'):openEditor();return}
       if(e.target.closest('[data-volver]'))volver();
     });
     document.addEventListener('pointerdown',()=>{if(run?.on)unlockBeep()},{passive:true});
     // al abrir Onda con una programación activa, nada suena todavía: queda en pausa con «Volver»
-    if(run?.on){run.paused=true;saveRun()}
+    if(run?.on&&run.kind==='viaje'&&(!trip||Date.now()>trip.arrive+2*36e5))stopProg(true);   // un viaje de hace horas ya no sigue
+    if(run?.on){run.paused=true;run.pauseAt=null;saveRun()}
+    initTrip();
     paint();
   },
   active:()=>!!(run?.on&&!run.paused),
@@ -389,8 +834,10 @@ window.OndaProg={
     const j=chainFrom(run.i??-1,d);if(j>=0)play(j);return true;
   },
   carChip(){
-    if(!em||!run?.on||!run.paused)return '';
-    return `<button class="carVolver" data-volver="1" style="--ph:${em.hue}"><span>↩ Volver a la programación</span><small>${esc(em.name)}${run.skipped!=null?' · '+esc(label(blocks()[run.skipped])):''}</small></button>`;
+    if(!P()||!run?.on)return '';
+    const t=isTrip()?carTrip():'';
+    if(!run.paused)return t;
+    return t+`<button class="carVolver" data-volver="1" style="--ph:${P().hue}"><span>↩ Volver ${isTrip()?'al viaje':'a la programación'}</span><small>${esc(P().name)}${run.skipped!=null?' · '+esc(label(blocks()[run.skipped])):''}</small></button>`;
   },
   paint,
 };

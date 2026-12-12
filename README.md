@@ -17,7 +17,7 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 - `index.html` — diseño y estilos.
 - `app.js` — reproductor, radio, podcasts y archivos.
 - `fx.js` — efectos a pantalla completa (el agua es una simulación de ondas).
-- `programa.js` — motor de programación y Mi emisora.
+- `programa.js` — motor de programación, Mi emisora y Onda Viaje.
 - `deck.js` — modo tocadiscos y etiqueta de los vinilos.
 - `tags.js` — lectura de etiquetas y carátulas de los ficheros locales.
 - `sw.js` — copia de la app para abrirla sin conexión.
@@ -26,6 +26,14 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 ## Instalar en el iPhone
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
+
+## Onda 2.1 (12-12-2026)
+
+- **Onda Viaje** (en Favoritas): dices cuánto dura el trayecto y Onda prepara un plan con tu música, la radio y tus podcasts pendientes. Se elige la mezcla (arrastrando una barra o con «Más música», «Equilibrada» y «Más charla»), las emisoras, los episodios pendientes de los podcasts que sigues, **horas fijas** al segundo, la conexión en el camino (buena, irregular o sin conexión) y los datos móviles del viaje.
+- Cómo reparte el tiempo: primero las horas fijas; después los episodios, **enteros** (el empezado primero); luego la radio en bloques de unos 30 min, y **tus canciones, al azar**, rellenan cada hueco. Sin conexión, solo tu música y lo descargado.
+- **El plan**: un horario orientativo con lo que gasta cada bloque, que se puede ordenar o recortar, y **la comprobación antes de salir**: cuánto suena sin conexión, los datos previstos y qué conviene descargar.
+- Durante el viaje: una barra del viaje bajo el título y en el modo coche, con lo que queda y lo que viene; ⏮ ⏭ pasan de bloque y los avisos de las horas fijas son los de Mi emisora. Tras una parada de 10 min o más, al volver a sonar Onda **pregunta si alarga el viaje**. Si te acercas al límite de datos, la radio que falta se cambia por música. Al llegar, termina lo que suena y **sigue la última emisora**.
+- Se guardan **hasta 5 viajes** (el último usado, primero).
 
 ## Onda 2.0 (12-12-2026)
 

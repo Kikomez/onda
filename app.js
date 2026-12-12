@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.0',FECHA='2026-12-12';
-const NOVEDADES='Nuevo: Mi emisora. Crea tu propia emisora con radio, podcasts y tu música, con su nombre, su logo, franjas por horario y bloques a hora exacta. Está en Favoritas.';
+const VERSION='2.1',FECHA='2026-12-12';
+const NOVEDADES='Nuevo: Onda Viaje. Dile cuánto dura tu trayecto y Onda prepara música, radio y tus podcasts pendientes, con horas fijas, sin conexión y con tus datos contados. Está en Favoritas.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -1402,6 +1402,17 @@ window.OndaProg?.init(S,{
     const fresh=subs.filter(s=>pid==null||s.pid==pid).flatMap(s=>pcache[s.pid]?.eps||[]).filter(ok).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
     return fresh?(epMap.get(fresh.id)||fresh):null;
   },
+  // Onda Viaje: los pendientes de los podcasts que sigues (los empezados y, de cada uno, los dos más nuevos sin escuchar)
+  pendingList:()=>{
+    const ok=e=>e&&e.url&&isSub(e.pid)&&!prog[e.id]?.done,seen=new Set(),out=[];
+    const add=(e,started)=>{if(seen.has(e.id))return;seen.add(e.id);const at=started?resumeAt(e):0;out.push({ep:light(e),started,left:Math.max(0,Math.round((e.dur||0)-at)),dl:isDl(e.id)})};
+    Object.values(prog).filter(p=>!p.done&&p.t>15&&ok(p.ep)).sort((a,b)=>b.at-a.at).forEach(p=>add(epMap.get(p.ep.id)||p.ep,true));
+    subs.flatMap(s=>(pcache[s.pid]?.eps||[]).filter(ok).slice(0,2)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).forEach(e=>add(epMap.get(e.id)||e,false));
+    return out.slice(0,16);
+  },
+  download:ep=>download(ep),
+  dlState:id=>isDl(id)?'ok':dlRun.has(id)?'run':null,
+  online:()=>online(),
   resumeAt:ep=>resumeAt(ep),
   markDone:ep=>{const d=ep.dur||(audio&&isFinite(audio.duration)?audio.duration:0);setProg(ep,d,d,true);badge();if(dlOpts.autoDel&&isDl(ep.id))delDl(ep.id,true)},
   stationByTag:async tag=>{

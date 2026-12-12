@@ -1,6 +1,6 @@
 # Programación: Mi emisora y Onda Viaje
 
-Especificación acordada antes de programar. **Fase 1 (Mi emisora) construida en Onda 2.0** (`programa.js`); la fase 2 (Onda Viaje) está pendiente.
+Especificación acordada antes de programar. **Fase 1 (Mi emisora) construida en Onda 2.0** y **fase 2 (Onda Viaje) en Onda 2.1**, las dos en `programa.js`.
 
 ## Objetivo
 
@@ -49,6 +49,23 @@ El usuario elige:
 **Comprobación antes de salir**: cuánto tiempo cubre lo descargado y qué falta («Te faltan 40 min sin conexión: descargar 2 episodios (110 MB)»). Las descargas sólo avanzan con Onda abierta.
 
 La tabla de horas es orientativa: pausas y llamadas desplazan los bloques encadenados; los de hora fija se respetan con el aviso de cambio.
+
+### Decisiones (12-12-2026)
+
+- Pantallas validadas en la maqueta: preparar, el plan con la comprobación, la barra del viaje bajo el título y el modo coche.
+- **Viajes guardados**: hasta 5, el último usado primero.
+- **Paradas**: si lo que suena se para 10 min o más, al volver a sonar Onda pregunta sola si alarga el viaje (+15 min, +30 min, +1 h o no). Sin respuesta en 30 s, no se alarga.
+- **Al llegar**: termina lo que suena y sigue la última emisora del viaje.
+- **Episodios**: solo los pendientes de los podcasts que sigues (los empezados y, de cada podcast, los dos más nuevos sin escuchar).
+- **Canciones**: al azar, sin repetir hasta agotar la lista.
+
+### Cómo reparte el tiempo
+
+1. Las horas fijas (si son después de la llegada, o sin conexión, no entran y se avisa).
+2. Los episodios elegidos, enteros y en el primer hueco donde caben, hasta la parte de podcasts de la mezcla (con un margen).
+3. Lo que queda, entre radio (bloques de unos 30 min, alternando emisoras) y música (bloques de unos 25 min), intercalados; el último bloque de cada hueco lo ajusta hasta la hora fija o la llegada. Dos bloques de música seguidos se juntan.
+4. Con límite de datos, la radio que no cabe pasa a música. Durante el viaje se cuentan los datos (radio por sus kbps, episodios sin descargar a unos 128 kbps) y, si un bloque de radio no cabe en lo que queda, suena música.
+5. Si el plan se queda corto antes de la llegada, se rellena con radio y música.
 
 ## Aviso de cambio programado
 

@@ -289,7 +289,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 @media(min-width:900px),(orientation:landscape){#mini{display:none}}
 @media(prefers-reduced-motion:no-preference){.art img{animation:appear .32s ease-out}@keyframes appear{from{opacity:0;transform:scale(.94)}}}
 </style>
-<link rel="stylesheet" href="preferences.css?v=2000">
+<link rel="stylesheet" href="preferences.css?v=2100">
 </head>
 <body>
 <div class="amb" aria-hidden="true"></div>
@@ -312,6 +312,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
     <div class="stRow"><p class="live" id="live"><b></b><span id="liveTx">Listo</span></p><button class="pchip" id="pChip" hidden></button></div>
     <h1 id="title">Elige una emisora</h1>
     <p class="sub" id="sub">Radio, podcasts y tu música</p>
+    <div class="tripBar" id="tripBar" hidden></div>
     <div class="prog" id="prog" hidden>
       <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Posición">
       <div class="times"><span id="tCur">0:00</span><span id="tLeft">0:00</span></div>
@@ -402,6 +403,12 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
   <div role="dialog" aria-modal="true" aria-labelledby="progH">
     <div class="sh"><h2 id="progH">Mi emisora</h2><button class="tb" id="progClose" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg></button></div>
     <div id="progBody"></div>
+  </div>
+</div>
+<div class="sheet" id="tripSheet" hidden>
+  <div role="dialog" aria-modal="true" aria-labelledby="tripH">
+    <div class="sh"><h2 id="tripH">Nuevo viaje</h2><button class="tb" id="tripClose" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg></button></div>
+    <div id="tripBody"></div>
   </div>
 </div>
 <div class="palert" id="pAlert" hidden></div>
@@ -498,11 +505,11 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <details><summary>Qué está sonando</summary><label><input type="checkbox" data-key="metadata"> Consultar los títulos en emisoras Icecast compatibles</label><ol id="tracks"></ol></details><p id="usage"></p><small id="verTx">Onda</small> <small>Datos de radio estimados solo para señales con tasa conocida. Incluye wifi.</small>
 <output id="feedback" aria-live="polite"></output>
 </dialog>
-<script src="tags.js?v=2000"></script>
-<script src="fx.js?v=2000"></script>
-<script src="deck.js?v=2000"></script>
-<script src="programa.js?v=2000"></script>
-<script src="app.js?v=2000"></script>
+<script src="tags.js?v=2100"></script>
+<script src="fx.js?v=2100"></script>
+<script src="deck.js?v=2100"></script>
+<script src="programa.js?v=2100"></script>
+<script src="app.js?v=2100"></script>
 </body>
 </html>
 
