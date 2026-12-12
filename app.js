@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.4.1',FECHA='2026-12-12';
-const NOVEDADES='Onda Viaje mejora: las horas fijas pueden ser una emisora, un episodio o tu música, y se sugiere la siguiente hora libre; cada episodio puede ir al empezar, al final o a una hora; la mezcla sólo cuenta lo que tienes; y basta marcar «Viajaré sin cobertura».';
+const VERSION='2.4.2',FECHA='2026-12-12';
+const NOVEDADES='Nuevo en Efectos: «Casete portátil», con la cinta y su etiqueta a bolígrafo y teclas que se hunden y hacen clac. En ella y en «Clásica», un interruptor arriba cambia el color.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -1202,7 +1202,7 @@ for(const t in tabs)$('#'+t).addEventListener('click',()=>showTab(t));
 
 addEventListener('keydown',e=>{
   if($('#options').open||!$('#welcome').hidden||e.target.matches('input,select,textarea'))return;
-  if(e.key==='Escape'){libOpen(false);closeFx();carOpen(false);window.OndaDeck?.close();window.OndaClasica?.close();window.OndaLetra?.close();return}
+  if(e.key==='Escape'){libOpen(false);closeFx();carOpen(false);window.OndaDeck?.close();window.OndaClasica?.close();window.OndaCasete?.close();window.OndaLetra?.close();return}
   const pod=kindOf(cur)==='pod';
   if(e.code==='Space'){e.preventDefault();toggle()}
   else if(e.key==='ArrowRight')pod?skip(30):step(1);
@@ -1232,7 +1232,7 @@ showWake();holdWake();
 // color de la barra del sistema: el del fondo que se ve, para que no quede una franja oscura (o clara) encima
 function paintTheme(){
   requestAnimationFrame(()=>{
-    const el=!$('#welcome').hidden?$('#welcome'):carOn?$('#car'):window.OndaLetra?.open?$('#letra'):window.OndaDeck?.open?$('#deck'):window.OndaClasica?.open?$('#clasica'):document.body,c=getComputedStyle(el).backgroundColor;
+    const el=!$('#welcome').hidden?$('#welcome'):carOn?$('#car'):window.OndaLetra?.open?$('#letra'):window.OndaDeck?.open?$('#deck'):window.OndaClasica?.open?$('#clasica'):window.OndaCasete?.open?$('#casete'):document.body,c=getComputedStyle(el).backgroundColor;
     document.querySelector('meta[name=theme-color]').content=c&&c!=='rgba(0, 0, 0, 0)'?c:'#0d0f14';
   });
 }
@@ -1304,8 +1304,8 @@ function paintFxList(){
   const used=new Set(FX_GROUPS.flatMap(g=>g[1]));
   const groups=[...FX_GROUPS,['Otros',FXS.map(f=>f.id).filter(id=>!used.has(id))]];
   $('#fxList').innerHTML=(window.OndaDeck?`<button class="fxo deckRow" data-deck="1"><i style="background:radial-gradient(circle at 50% 68%,#e8875a 0 9%,#0b0b0e 10% 34%,transparent 35%),linear-gradient(#c96b3c 0 46%,#050507 47%)"></i><span><b>Tocadiscos · pantalla completa</b><span>La carátula grande reflejada en el agua, con el vinilo girando y tus discos a los lados.</span></span></button>`:'')+
-    (window.OndaClasica?`<button class="fxo deckRow" data-clasica="g"><i style="background:linear-gradient(#2c3039 0 22%,#04140b 23% 60%,#58ff86 61% 63%,#3d424f 64%)"></i><span><b>Clásica · pantalla completa</b><span>Un reproductor de escritorio de los 2000: metal grafito, pantallas verdes, analizador, ecualizador y lista.</span></span></button>
-    <button class="fxo deckRow" data-clasica="m"><i style="background:linear-gradient(#a3abb8 0 22%,#0a2038 23% 60%,#76dcff 61% 63%,#5b6371 64%)"></i><span><b>Clásica metal · pantalla completa</b><span>La versión de mediados de los 2000: metal brillante, formas redondeadas y luz azul.</span></span></button>`:'')+groups.map(([t,ids])=>{const l=ids.map(id=>FXS.find(f=>f.id===id)).filter(Boolean);return l.length?`<h3 class="fxg">${t}</h3>${l.map(btn).join('')}`:''}).join('');
+    (window.OndaClasica?`<button class="fxo deckRow" data-clasica="1"><i style="background:linear-gradient(135deg,#2c3039 0 50%,#a3abb8 50%)"></i><span><b>Clásica · pantalla completa</b><span>Un reproductor de escritorio de los 2000, con analizador, ecualizador y lista. Arriba, un interruptor cambia entre grafito y metal.</span></span></button>`:'')+
+    (window.OndaCasete?`<button class="fxo deckRow" data-casete="1"><i style="background:linear-gradient(135deg,#1c1d20 0 50%,#c9ccd2 50%)"></i><span><b>Casete portátil · pantalla completa</b><span>Un reproductor de casete de bolsillo: la cinta con su etiqueta a bolígrafo y teclas que se hunden. Arriba, negro o aluminio.</span></span></button>`:'')+groups.map(([t,ids])=>{const l=ids.map(id=>FXS.find(f=>f.id===id)).filter(Boolean);return l.length?`<h3 class="fxg">${t}</h3>${l.map(btn).join('')}`:''}).join('');
 }
 const fxSwatch=id=>({horizonte:'linear-gradient(#2a4f8f 0 45%,#ffb27a 46% 52%,#3b3f5c 53% 70%,#1a1d2e 71%)',oceano:'radial-gradient(circle at 50% 38%,#ffd9a0 0 12%,transparent 13%),linear-gradient(#7aa6c9 0 45%,#0c3550 46%,#06192a)',espacio:'radial-gradient(circle at 45% 45%,#ffd6f0 0 6%,#b04fb8 18%,#3a1a5c 45%,#05040c 75%)',dial:'radial-gradient(circle,#e8875a 0 30%,#ffd08a 31% 52%,#c7cbd2 53% 58%,#4a2a14 59%)',ondas:'linear-gradient(135deg,var(--c1),var(--c2))',vinilo:'radial-gradient(circle,#e8e8ee 0 14%,#0b0b0e 15% 58%,#1d3b55 60%)',
   estanque:'radial-gradient(circle,var(--c1) 0 22%,#0e2233 24% 40%,#29506e 42% 46%,#0e2233 48%)',aurora:'linear-gradient(#0a0f2a 0 20%,#8a4bd8 30%,#2ee88f 50%,#06120f 62%,#0b1d26)',
@@ -1317,7 +1317,8 @@ $('#fxClose').addEventListener('click',closeFx);
 $('#fxSheet').addEventListener('click',e=>{
   if(e.target===e.currentTarget){closeFx();return}
   if(e.target.closest('[data-deck]')){closeFx();window.OndaDeck?.show();return}
-  const cl=e.target.closest('[data-clasica]');if(cl){closeFx();window.OndaClasica?.show(cl.dataset.clasica);return}
+  if(e.target.closest('[data-clasica]')){closeFx();window.OndaClasica?.show();return}
+  if(e.target.closest('[data-casete]')){closeFx();window.OndaCasete?.show();return}
   const b=e.target.closest('[data-fx]');if(!b)return;
   settings.pool=[];store.set('options',settings);$('#fxPool').querySelectorAll('input').forEach(x=>x.checked=false);
   fx=b.dataset.fx;store.set('fx',fx);applyFx();paintFxList();
@@ -1446,6 +1447,7 @@ function frame(now){
   if(carOn||document.hidden){setTimeout(()=>requestAnimationFrame(frame),250);return}
   if(window.OndaDeck?.open){tick(dt);OndaDeck.draw(dt);requestAnimationFrame(frame);return}
   if(window.OndaClasica?.open){tick(dt);OndaClasica.draw(dt);requestAnimationFrame(frame);return}
+  if(window.OndaCasete?.open){tick(dt);OndaCasete.draw(dt);requestAnimationFrame(frame);return}
   if(settings.style==='minimal'){setTimeout(()=>requestAnimationFrame(frame),200);return}
   tick(dt);
   if(fx==='ondas'||!window.OndaFX)drawOndas(now);
@@ -1594,6 +1596,25 @@ window.OndaClasica?.init(S,{
   },
   library:tab=>{libOpen(true);$({fav:'#tFav',pod:'#tPod',mus:'#tFiles'}[tab]).click()},
   msg:t=>msg(t),
+  theme:()=>paintTheme(),
+});
+
+/* ================= «CASETE PORTÁTIL» ================= */
+window.OndaCasete?.init(S,{
+  cur:()=>cur,kind:()=>kindOf(cur),playing:()=>playing,
+  toggle:()=>toggle(),
+  prev:()=>step(-1),next:()=>step(1),
+  pos:()=>({t:audio&&isFinite(audio.currentTime)?audio.currentTime:0,d:audio&&isFinite(audio.duration)?audio.duration:0}),
+  seek:t=>{if(audio&&isFinite(audio.duration)){audio.currentTime=Math.max(0,Math.min(audio.duration-1,t));onTime(audio,true)}},
+  text:()=>({title:$('#title').textContent,sub:$('#sub').textContent}),
+  // la etiqueta, a bolígrafo: arriba el álbum (o la emisora) y el artista; abajo, la canción
+  label:()=>{
+    const k=kindOf(cur);if(!cur)return {l1:'Onda',l2:''};
+    if(k==='radio'){const t=radioTrack;return t?{l1:[t.album||cur.name,t.artist].filter(Boolean).join(' — '),l2:t.title}:{l1:cur.name,l2:'En directo'}}
+    if(k==='pod')return {l1:cur.pname||'Podcast',l2:cur.name};
+    return {l1:[cur.album||'Mi música',cur.artist].filter(Boolean).join(' — '),l2:cur.name};
+  },
+  opt:k=>settings[k],setOpt:(k,v)=>{settings[k]=v;saveOptions()},
   theme:()=>paintTheme(),
 });
 
@@ -2100,6 +2121,7 @@ if(route==='coche')carOpen(true);
 if(route==='conoce'||firstRun)openWelcome();
 if(route==='tocadiscos')window.OndaDeck?.show();
 if(route==='clasica'||route==='clasica-metal')window.OndaClasica?.show(route==='clasica'?'g':'m');
+if(route==='casete'||route==='casete-aluminio')window.OndaCasete?.show(route==='casete'?'negro':'aluminio');
 if(route==='podcasts')showTab('tPod');
 if(route==='mi-onda')showTab('tMine');
 if(route==='favoritas')showTab('tFav');

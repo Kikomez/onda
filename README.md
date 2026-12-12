@@ -21,6 +21,7 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 - `deck.js` — modo tocadiscos y etiqueta de los vinilos.
 - `clasica.js` — carátulas «Clásica» y «Clásica metal».
 - `letra.js` — la letra de las canciones (LRCLIB).
+- `casete.js` — carátula «Casete portátil».
 - `tags.js` — lectura de etiquetas y carátulas de los ficheros locales.
 - `sw.js` — copia de la app para abrirla sin conexión.
 - `muestras.html` — página de muestras de efectos.
@@ -28,6 +29,14 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 ## Instalar en el iPhone
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
+
+## Onda 2.4.2 (12-12-2026)
+
+- **«Casete portátil»** (en Efectos, a pantalla completa): un reproductor de casete de bolsillo de diseño propio, sin marcas reales. Por la ventana se ve una cinta de 90 minutos con la **etiqueta escrita a bolígrafo azul** (álbum o emisora, artista y canción) y la cinta pasando **poco a poco** de un carrete al otro según lo escuchado, cada carrete a su velocidad. En la radio, una **cara de 45 minutos que se da la vuelta**.
+- **Teclas que se hunden** en el canto, con un «clac» mecánico: ▶ se queda abajo mientras suena; ■ pausa y la hace saltar; ◀◀ y ▶▶, un toque, anterior y siguiente; mantenidas, en tu música y los podcasts, rebobinan y avanzan.
+- **Interruptor de color** arriba: negro o aluminio. «Clásica» y «Clásica metal» pasan a ser una sola entrada, con su interruptor de grafito o metal. Se recuerda el último elegido.
+- El aparato y la etiqueta se dibujan una sola vez; cada imagen sólo redibuja lo que se mueve. En el modo coche no se dibuja nada.
+- La letra manuscrita es la del sistema en el iPhone; en los demás, Caveat (de uso libre), cargada con Manrope.
 
 ## Onda 2.4.1 (12-12-2026)
 
@@ -193,7 +202,7 @@ Las actualizaciones llegan solas: al abrir Onda con conexión se carga lo public
 **Cada actualización publicada lleva una versión y una fecha nuevas.** Antes de subir a `main`, cambia a la vez:
 
 1. `app.js` → `VERSION`, `FECHA` (AAAA-MM-DD) y `NOVEDADES` (una o dos frases para el aviso).
-2. `index.html` → el número `?v=` de `preferences.css`, `tags.js`, `fx.js`, `deck.js`, `clasica.js`, `letra.js`, `programa.js`, `music.js` y `app.js`.
+2. `index.html` → el número `?v=` de `preferences.css`, `tags.js`, `fx.js`, `deck.js`, `clasica.js`, `casete.js`, `letra.js`, `programa.js`, `music.js` y `app.js`.
 3. `sw.js` → `APP` (`onda-app-vNN`) y los mismos `?v=` en `SHELL`.
 4. Este README → el apartado de la versión con su fecha.
 

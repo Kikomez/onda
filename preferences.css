@@ -414,3 +414,28 @@ html.driving #letra{visibility:hidden}
 .teps .twhen{display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:.75rem;color:var(--mute);padding:0 4px 4px;background:none;width:auto;align-self:flex-end}
 #tripBody .twhen select{width:auto;min-height:34px;padding:4px 8px;font-size:.8125rem}
 .tmix.solo{cursor:default}
+/* 2.4.2 · carátula «Casete portátil» e interruptor de color (también en «Clásica») */
+#casete{position:fixed;inset:0;z-index:45;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;color:#f3f5f9;background:#110f0d;
+  padding:max(10px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+#casete canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#casete .csX{position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:max(12px,env(safe-area-inset-left));z-index:2;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 16px 0 10px;border-radius:22px;background:rgb(255 255 255/.12);color:#eef1f6;font-weight:700;font-size:.9375rem;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#casete .csX svg{width:22px;height:22px;fill:currentColor}
+#casete .csLy{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:max(12px,env(safe-area-inset-right));z-index:2;min-height:44px;padding:0 16px;border-radius:22px;background:rgb(255 255 255/.12);color:#eef1f6;font-weight:700;font-size:.9375rem;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#casete .csCap{position:absolute;left:24px;right:24px;top:var(--csBottom,60%);z-index:1;pointer-events:none}
+#casete .csCap span{display:inline-block;padding:4px 12px;border-radius:999px;background:rgb(255 255 255/.12);font-size:.78rem;font-weight:700}
+#casete .csCap b{display:block;font-size:1.45rem;margin-top:8px;line-height:1.2}
+#casete .csCap i{display:block;font-style:normal;color:#c9cfdb}
+#casete.land .csCap{top:auto;bottom:max(70px,calc(env(safe-area-inset-bottom) + 60px));left:max(24px,env(safe-area-inset-left));right:auto;width:30%}
+#casete.land .csLy{top:auto;bottom:max(12px,env(safe-area-inset-bottom));right:auto;left:max(12px,env(safe-area-inset-left))}
+/* interruptor deslizable de color */
+.finSw{position:absolute;z-index:2;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:22px;background:rgb(255 255 255/.12);color:#c9ced8;font-weight:700;font-size:.8125rem;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.finSw i{position:relative;width:42px;height:24px;border-radius:12px;background:rgb(0 0 0/.45);box-shadow:inset 0 1px 3px rgb(0 0 0/.5);flex:none}
+.finSw i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:linear-gradient(#f4f5f7,#b8bcc4);box-shadow:0 1px 3px rgb(0 0 0/.5);transition:transform .22s}
+.finSw.on i::after{transform:translateX(18px)}
+.finSw span:first-child{color:#fff}.finSw.on span:first-child{color:#9aa2b2}.finSw.on span:last-child{color:#fff}
+#casete .finSw,#clasica .finSw{top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%)}
+#casete.land .finSw{top:calc(env(safe-area-inset-top) + 8px);left:auto;right:auto;transform:none;left:max(12px,env(safe-area-inset-left));margin-top:52px}
+#clasica.land .finSw{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:auto;right:max(12px,env(safe-area-inset-right));transform:none}
+#clasica.land .clLy{bottom:max(8px,env(safe-area-inset-bottom));left:max(12px,env(safe-area-inset-left));right:auto}
+html.driving #casete{visibility:hidden}
+#clasica.land{align-items:flex-start;padding-top:max(8px,env(safe-area-inset-top))}

@@ -244,7 +244,7 @@ function layout(){
   const eq=app.opt('clEq')??true,list=app.opt('clList')??true,gap=4,land=W>H*1.15;
   root.classList.toggle('land',land);
   if(land){
-    const k=Math.min((H-gap)/(eq?232:116),(W-gap)/(list?550:275),2.4),w=275*k;
+    const k=Math.min((H-gap-56)/(eq?232:116),(W-gap)/(list?550:275),2.4),w=275*k;   // abajo queda sitio para «Letra» y el interruptor de color
     mk(A,'main',w,116);if(eq)mk(A,'eq',w,116);
     if(list)mk(B,'list',w,(eq?232:116)+gap/k);
   }else{
@@ -262,19 +262,21 @@ function draw(now){
 }
 function build(){
   root=document.createElement('div');root.id='clasica';root.hidden=true;root.setAttribute('role','dialog');root.setAttribute('aria-label','Carátula Clásica');
-  root.innerHTML=`<button class="clX" aria-label="Volver al reproductor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg><span>Volver</span></button><button class="clLy" data-letra hidden>Letra</button><div class="clA"></div><div class="clB"></div>
+  root.innerHTML=`<button class="clX" aria-label="Volver al reproductor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg><span>Volver</span></button><button class="clLy" data-letra hidden>Letra</button><button class="finSw" role="switch" aria-label="Color de la carátula"><span>Grafito</span><i aria-hidden="true"></i><span>Metal</span></button><div class="clA"></div><div class="clB"></div>
     <div class="clsr"><button data-cl="close">Volver al reproductor</button><button data-cl="prev">Anterior</button><button data-cl="toggle">Reproducir o pausar</button><button data-cl="next">Siguiente</button></div>`;
   document.body.append(root);
   root.querySelector('.clX').addEventListener('click',close);
+  root.querySelector('.finSw').addEventListener('click',()=>{theme=theme==='m'?'g':'m';app.setOpt('clFin',theme);paintFin();draw(true)});
   root.querySelector('.clsr').addEventListener('click',e=>{const b=e.target.closest('[data-cl]');if(!b)return;const a=b.dataset.cl;if(a==='close')close();else app[a]()});
   new ResizeObserver(()=>layout()).observe(root);
 }
 function close(){window.OndaClasica.close()}
+function paintFin(){root.classList.toggle('metal',theme==='m');const b=root.querySelector('.finSw');b.setAttribute('aria-checked',String(theme==='m'));b.classList.toggle('on',theme==='m')}
 window.OndaClasica={
   open:false,
   init(state,api){S=state;app=api;build()},
-  show(th){theme=th==='m'?'m':'g';tab=app.opt('clTab')||'fav';osc=!!app.opt('clOsc');
-    root.className=theme==='m'?'metal':'';this.open=true;root.hidden=false;layout();app.theme()},
+  show(th){theme=th==='m'||th==='g'?th:(app.opt('clFin')==='m'?'m':'g');tab=app.opt('clTab')||'fav';osc=!!app.opt('clOsc');
+    this.open=true;paintFin();root.hidden=false;layout();app.theme()},
   close(){if(!this.open)return;this.open=false;root.hidden=true;views=[];root.querySelector('.clA').innerHTML='';root.querySelector('.clB').innerHTML='';app.theme()},
   // a 30 imágenes por segundo: suficiente para el analizador y ahorra batería
   draw(dt){if(!this.open)return;acc+=dt;if(acc<1/30)return;acc=0;draw()},
