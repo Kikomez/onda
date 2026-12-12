@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="ink" x1=".42" y1=".1" x2=".58" y2=".9"><stop offset="0" stop-color="#bdeeff"/><stop offset="0.5" stop-color="#69c0fa"/><stop offset="1" stop-color="#be92ff"/></linearGradient>
+<linearGradient id="ribbon" gradientUnits="userSpaceOnUse" x1="370" y1="290" x2="670" y2="780"><stop offset="0" stop-color="#bdeeff"/><stop offset="0.5" stop-color="#69c0fa"/><stop offset="1" stop-color="#be92ff"/></linearGradient>
+<linearGradient id="edge" x2=".8" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="0.25" stop-color="#fff3"/><stop offset="0.5" stop-color="#fff"/><stop offset="0.75" stop-color="#fff2"/><stop offset="1" stop-color="#fff"/></linearGradient>
+<filter id="blur" x="-60%" y="-100%" width="220%" height="300%"><feGaussianBlur stdDeviation="30"/></filter>
+<filter id="soft" x="-60%" y="-100%" width="220%" height="300%"><feGaussianBlur stdDeviation="9"/></filter>
+<g id="ring"><circle cx="512" cy="512" r="345" stroke-width="112"/></g><g id="wave"><path d="M167 512 C252 548 295 420 398 420 S566 604 666 604 S788 488 857 512" stroke-width="82" stroke-linecap="round"/></g>
+</defs>
+<g fill="none" transform="translate(0 0)">
+<g opacity=".63" filter="url(#blur)"><use href="#ring" stroke="url(#ink)" /><use href="#wave" stroke="url(#ribbon)" /></g>
+<use href="#ring" stroke="url(#ink)" />
+<g stroke="url(#edge)" stroke-width="5"><circle cx="512" cy="512" r="399"/><circle cx="512" cy="512" r="291"/></g>
+
+<use href="#wave" stroke="url(#ribbon)" />
+<path transform="translate(0 -20)" opacity=".55" stroke="url(#edge)" filter="url(#soft)" d="M167 512 C252 548 295 420 398 420 S566 604 666 604 S788 488 857 512" stroke-width="7" stroke-linecap="round"/>
+
+</g></svg>

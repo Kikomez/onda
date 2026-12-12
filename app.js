@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='1.10.1',FECHA='2026-12-12';
-const NOVEDADES='Se corrige la fecha del pie de la biblioteca. Puedes elegir uno de los seis iconos en Ajustes o seguir la apariencia del teléfono.';
+const VERSION='1.10.2',FECHA='2026-12-12';
+const NOVEDADES='Los seis logotipos se integran sin fondo en Onda. Los dispositivos compatibles también pueden usar un icono monocromático.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -1520,12 +1520,13 @@ const iconNames={original:'Original',claro:'Claro',oscuro:'Oscuro',oled:'OLED',g
 const phoneDark=matchMedia('(prefers-color-scheme: dark)');
 let activeIcon='';
 const iconPath=size=>'icons/'+activeIcon+'/'+size+'.png';
+const logoPath=size=>'icons/'+activeIcon+'/logo-'+size+'.png';
 function defaultArtwork(){
   return [{src:new URL(iconPath(512),document.baseURI).href,sizes:'512x512',type:'image/png'}];
 }
 function showDefaultArt(){
   const box=$('#art'),im=new Image();
-  im.alt='';im.src=iconPath(192);
+  im.alt='';im.src=logoPath(192);im.className='ondaMark';
   box.className='art cover';box.replaceChildren(im);
 }
 function applyIcon(){
@@ -1537,9 +1538,10 @@ function applyIcon(){
   activeIcon=id;
   const brand=new Image();
   brand.onload=()=>{if(id===activeIcon)S.brand=brand};
-  brand.src=iconPath(192);
-  document.querySelectorAll('.brand img,#iconPreview').forEach(im=>im.src=brand.src);
-  $('link[rel="icon"]').href=iconPath(32);
+  brand.src=logoPath(192);
+  $('#iconPreview').src=iconPath(180);
+  document.querySelectorAll('.brand img').forEach(im=>im.src=brand.src);
+  $('link[rel="icon"]').href=logoPath(32);
   $('link[rel="apple-touch-icon"]').href=iconPath(180);
   $('link[rel="manifest"]').href='manifest'+(id==='original'?'':'-'+id)+'.webmanifest';
   if(!S.art.ok)showDefaultArt();

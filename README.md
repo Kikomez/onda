@@ -26,6 +26,12 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 1.10.2 (12-12-2026)
+
+- Los seis logotipos transparentes se usan en la cabecera, la bienvenida, el favicon, el reproductor sin carátula y las etiquetas sin logo. Cada variante incluye logo.svg y PNG de 32, 192 y 512 px.
+- Los iconos de instalación, las miniaturas de Ajustes y la imagen de reserva de la pantalla de bloqueo mantienen su fondo.
+- Los seis manifiestos ofrecen una silueta monocromática para que el sistema le aplique su propio color cuando el navegador y el lanzador lo admitan.
+
 ## Onda 1.10.1 (12-12-2026)
 
 - El pie de la biblioteca muestra la misma versión y fecha que Ajustes. Se corrigen las fechas de la documentación según el historial de Git.

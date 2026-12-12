@@ -13,7 +13,7 @@
 <meta name="theme-color" content="#0d0f14">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/original/180.png">
-<link rel="icon" href="icons/original/32.png" sizes="32x32">
+<link rel="icon" href="icons/original/logo-32.png" sizes="32x32">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -59,7 +59,9 @@ button{cursor:pointer;border:0;background:none}
 .player{padding:clamp(18px,3vw,30px);display:flex;flex-direction:column;align-items:center;text-align:center}
 .top{width:100%;display:flex;flex-wrap:wrap;row-gap:6px;column-gap:10px;justify-content:space-between;align-items:center;color:var(--mute);font-size:0.875rem;font-weight:600}
 .brand{font-weight:800;color:var(--ink);font-size:1.125rem;letter-spacing:-.01em;display:flex;gap:8px;align-items:center}
-.brand img{border-radius:24%}
+.brand img,.art.cover img.ondaMark{filter:drop-shadow(0 1px 2px rgb(0 12 42/.46))}
+.art.cover img.ondaMark{border-radius:0;background:transparent}
+.brand img{width:32px;height:32px}
 .live{display:inline-flex;align-items:center;gap:6px}
 .live b{width:7px;height:7px;border-radius:50%;background:var(--mute)}
 .live.on b{background:#ff3b5c;box-shadow:0 0 0 4px rgb(255 59 92/.2)}
@@ -287,7 +289,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 @media(min-width:900px),(orientation:landscape){#mini{display:none}}
 @media(prefers-reduced-motion:no-preference){.art img{animation:appear .32s ease-out}@keyframes appear{from{opacity:0;transform:scale(.94)}}}
 </style>
-<link rel="stylesheet" href="preferences.css?v=1101">
+<link rel="stylesheet" href="preferences.css?v=1102">
 </head>
 <body>
 <div class="amb" aria-hidden="true"></div>
@@ -295,7 +297,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <main class="app">
   <section class="card player paused" id="player" aria-label="Reproductor">
     <div class="top">
-      <span class="brand"><img src="icons/original/192.png" alt="" width="29" height="29">Onda</span>
+      <span class="brand"><img src="icons/original/logo-192.png" alt="" width="29" height="29">Onda</span>
       <span>
       
       <button class="tb" id="carBtn" aria-label="Modo coche" title="Modo coche"><svg viewBox="0 0 24 24"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zm2.2 0h9.6l-1-3H8.2zM7.5 12.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm9 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg></button>
@@ -408,7 +410,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 </div>
 
 <div class="welcome" id="welcome" role="dialog" aria-modal="true" aria-label="Qué es Onda" hidden>
-  <div class="wTop"><span class="brand"><img src="icons/original/192.png" alt="" width="29" height="29">Onda</span><button class="wSkip" id="wSkip">Saltar</button></div>
+  <div class="wTop"><span class="brand"><img src="icons/original/logo-192.png" alt="" width="29" height="29">Onda</span><button class="wSkip" id="wSkip">Saltar</button></div>
   <div class="wTrack" id="wTrack"><section class="wSlide" aria-roledescription="diapositiva" aria-label="1 de 6"><div class="wArt"><svg viewBox="0 0 240 170" aria-hidden="true"><defs><linearGradient id="wg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient></defs>
 <circle cx="120" cy="85" r="78" fill="none" stroke="url(#wg1)" stroke-width="2" opacity=".35"/><circle cx="120" cy="85" r="66" fill="none" stroke="url(#wg1)" stroke-width="3" opacity=".6"/>
 <circle cx="120" cy="85" r="54" fill="#111317"/><g fill="none" stroke="#fff" stroke-opacity=".08"><circle cx="120" cy="85" r="47"/><circle cx="120" cy="85" r="41"/><circle cx="120" cy="85" r="35"/><circle cx="120" cy="85" r="29"/></g>
@@ -487,10 +489,10 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <details><summary>Qué está sonando</summary><label><input type="checkbox" data-key="metadata"> Consultar los títulos en emisoras Icecast compatibles</label><ol id="tracks"></ol></details><p id="usage"></p><small id="verTx">Onda</small> <small>Datos de radio estimados solo para señales con tasa conocida. Incluye wifi.</small>
 <output id="feedback" aria-live="polite"></output>
 </dialog>
-<script src="tags.js?v=1101"></script>
-<script src="fx.js?v=1101"></script>
-<script src="deck.js?v=1101"></script>
-<script src="app.js?v=1101"></script>
+<script src="tags.js?v=1102"></script>
+<script src="fx.js?v=1102"></script>
+<script src="deck.js?v=1102"></script>
+<script src="app.js?v=1102"></script>
 </body>
 </html>
 
