@@ -1,6 +1,6 @@
 # Programación: Mi emisora y Onda Viaje
 
-Especificación acordada antes de programar (12-12-2026). Nada de esto está construido todavía.
+Especificación acordada antes de programar. **Fase 1 (Mi emisora) construida en Onda 2.0** (`programa.js`); la fase 2 (Onda Viaje) está pendiente.
 
 ## Objetivo
 

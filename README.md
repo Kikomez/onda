@@ -17,6 +17,7 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 - `index.html` — diseño y estilos.
 - `app.js` — reproductor, radio, podcasts y archivos.
 - `fx.js` — efectos a pantalla completa (el agua es una simulación de ondas).
+- `programa.js` — motor de programación y Mi emisora.
 - `deck.js` — modo tocadiscos y etiqueta de los vinilos.
 - `tags.js` — lectura de etiquetas y carátulas de los ficheros locales.
 - `sw.js` — copia de la app para abrirla sin conexión.
@@ -25,6 +26,14 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 ## Instalar en el iPhone
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
+
+## Onda 2.0 (12-12-2026)
+
+- **Mi emisora** (en Favoritas): tu propia emisora con radio, podcasts y tu música, con nombre, logo y color propios. Se organiza en **franjas** por días y horas (de fábrica: mañanas, tardes y fin de semana) y cada franja en **bloques**: una emisora durante unos minutos, radio de un estilo, unas canciones tuyas o el siguiente episodio pendiente. Un bloque puede ir después del anterior o **a una hora exacta** (hora, minuto y segundo, o cada hora en un minuto).
+- **Aviso de cambio**: 10 s antes de un bloque a hora exacta suena un «tin-ton» y aparece la tarjeta: «Cambiar» (por defecto, con cuenta atrás), «Seguir con lo que suena» o «Al terminar lo que suena». En el reloj, la pantalla de bloqueo y el coche, ⏭ cambia y ⏮ sigue. Con la pantalla bloqueada se cambia a la hora prevista.
+- **Volver**: si eliges seguir con lo que suena, o pones algo a mano, la programación queda en pausa y «Volver» aparece junto al estado y, en el modo coche, encima de las memorias.
+- Las canciones guardan su duración (para Onda Viaje).
+- Especificación completa: `docs/programacion.md`.
 
 ## Onda 1.10.2 (12-12-2026)
 
@@ -100,7 +109,7 @@ Las actualizaciones llegan solas: al abrir Onda con conexión se carga lo public
 **Cada actualización publicada lleva una versión y una fecha nuevas.** Antes de subir a `main`, cambia a la vez:
 
 1. `app.js` → `VERSION`, `FECHA` (AAAA-MM-DD) y `NOVEDADES` (una o dos frases para el aviso).
-2. `index.html` → el número `?v=` de `preferences.css`, `tags.js`, `fx.js`, `deck.js` y `app.js`.
+2. `index.html` → el número `?v=` de `preferences.css`, `tags.js`, `fx.js`, `deck.js`, `programa.js` y `app.js`.
 3. `sw.js` → `APP` (`onda-app-vNN`) y los mismos `?v=` en `SHELL`.
 4. Este README → el apartado de la versión con su fecha.
 

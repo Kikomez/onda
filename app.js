@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='1.10.2',FECHA='2026-12-12';
-const NOVEDADES='Los seis logotipos se integran sin fondo en Onda. Los dispositivos compatibles también pueden usar un icono monocromático.';
+const VERSION='2.0',FECHA='2026-12-12';
+const NOVEDADES='Nuevo: Mi emisora. Crea tu propia emisora con radio, podcasts y tu música, con su nombre, su logo, franjas por horario y bloques a hora exacta. Está en Favoritas.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -80,13 +80,14 @@ function imageHue(img){
 const initials=n=>String(n||'?').replace(/[^\p{L}\p{N} ]/gu,'').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'♪';
 const safeImg=u=>/^(https?:|blob:)/i.test(u||'')?u:'';
 const kindOf=it=>it?.kind||(it?.local?'file':'radio');
+const unprog=it=>{if(!it?._prog)return it;const {_prog,...r}=it;return r};
 const isCover=it=>kindOf(it)==='pod'||(kindOf(it)==='file'&&!!it.art);
 
 let artTok=0;
 function loadArt(it){
   $('.amb').style.removeProperty('--cover');
-  const tok=++artTok,url=safeImg(it.art||it.favicon),cover=isCover(it),ini=kindOf(it)==='file'&&!it.art?'♪':initials(it.pname||it.name);
-  const k0=kindOf(it),title=k0==='pod'?it.pname||it.name:k0==='file'?(it.album||it.name):it.name,sub=k0==='pod'?'Podcast':k0==='file'?(it.artist||'Mi música'):'Radio en directo';
+  const tok=++artTok,url=it._prog?.logo||safeImg(it.art||it.favicon),cover=it._prog?.logo?false:isCover(it),ini=kindOf(it)==='file'&&!it.art?'♪':initials(it.pname||it.name);
+  const k0=kindOf(it),P=it._prog,title=P?P.name:k0==='pod'?it.pname||it.name:k0==='file'?(it.album||it.name):it.name,sub=P?P.label:k0==='pod'?'Podcast':k0==='file'?(it.artist||'Mi música'):'Radio en directo';
   S.art={img:null,ok:false,cover,initials:ini,title,sub};
   const box=$('#art');showDefaultArt();
   if(!url)return;
@@ -137,7 +138,7 @@ function row(it,i,kind){
 }
 function addRecent(it){
   const k=kindOf(it);
-  const r=k==='pod'?light(it):k==='file'?{kind:'file',id:it.id,name:it.name,sub:it.sub,local:true}:{...it,km:undefined};
+  const r=k==='pod'?light(it):k==='file'?{kind:'file',id:it.id,name:it.name,sub:it.sub,local:true}:{...unprog(it),km:undefined};
   recents=[r,...recents.filter(x=>x.id!==it.id)].slice(0,20);lists.rec=recents;store.set('recent',recents);
 }
 function render(){
@@ -283,7 +284,8 @@ function msHandlers(k){
   const ms=navigator.mediaSession,set=(a,f)=>{try{ms.setActionHandler(a,f)}catch{}};
   const seekto=e=>{if(audio&&isFinite(audio.duration)){audio.currentTime=e.seekTime;posState(true)}};
   set('play',()=>{if(!playing)toggle()});set('pause',()=>reconT!=null?cancelReconnect():audio?.pause());
-  if(k==='pod'){set('previoustrack',null);set('nexttrack',null);set('seekbackward',()=>skip(-15));set('seekforward',()=>skip(30));set('seekto',seekto)}
+  const pr=window.OndaProg?.active();
+  if(k==='pod'){set('previoustrack',pr?()=>step(-1):null);set('nexttrack',pr?()=>step(1):null);set('seekbackward',()=>skip(-15));set('seekforward',()=>skip(30));set('seekto',seekto)}
   else if(k==='file'){set('previoustrack',()=>step(-1));set('nexttrack',()=>step(1));set('seekbackward',null);set('seekforward',null);set('seekto',seekto)}
   else{set('previoustrack',()=>step(-1));set('nexttrack',()=>step(1));set('seekbackward',null);set('seekforward',null);set('seekto',null)}
 }
@@ -291,12 +293,12 @@ function showNow(it){
   const k=kindOf(it);
   setHue(hueOf(it.pname||it.name));
   $('#title').textContent=it.name;$('#miniTitle').textContent=it.name;
-  $('#sub').textContent=k==='pod'?[it.pname,fmtDate(it.date)].filter(Boolean).join(' · '):k==='file'?it.sub:[it.tags,it.country].filter(Boolean).join(' · ')||'Radio en directo';
+  $('#sub').textContent=it._prog?`${it._prog.name} · ${k==='pod'?it.pname:k==='file'?it.sub:'en directo'}`:k==='pod'?[it.pname,fmtDate(it.date)].filter(Boolean).join(' · '):k==='file'?it.sub:[it.tags,it.country].filter(Boolean).join(' · ')||'Radio en directo';
   loadArt(it);
   document.title=it.name+' · Onda';
   const img=safeImg(it.art||it.favicon);
   if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:it.name,
-    artist:k==='pod'?it.pname:k==='file'?(it.artist||'Mis archivos'):'Radio en directo',album:k==='file'?(it.album||''):'Onda',
+    artist:it._prog?it._prog.name:k==='pod'?it.pname:k==='file'?(it.artist||'Mis archivos'):'Radio en directo',album:k==='file'?(it.album||''):'Onda',
     artwork:img&&!img.startsWith('blob:')?[{src:img,sizes:'512x512'}]:defaultArtwork()});
   S.hasItem=true;
 }
@@ -324,8 +326,9 @@ function start(it,mode,src){
   a.addEventListener('playing',()=>{a._played=true;retries=0;clearTimeout(metadataTimer);if(k==='radio')nowOnAir(a);lastProg=Date.now();a.playbackRate=rate();setState(true,k==='radio'?'En directo':local&&k==='pod'?'Descargado':'Reproduciendo');msg('')},o);
   a.addEventListener('waiting',()=>{$('#liveTx').textContent='Cargando…';setBusy(true)},o);
   a.addEventListener('pause',()=>{if(a.ended||a._finished||a._outro)return;wantPlay=false;setState(false,'En pausa');if(k==='pod')saveCur()},o); // al terminar también llega «pause»: no es que el usuario haya parado
-  a.addEventListener('timeupdate',()=>{if(a.currentTime!==lastT){lastT=a.currentTime;lastProg=Date.now()}onTime(a)},o);
+  a.addEventListener('timeupdate',()=>{if(a.currentTime!==lastT){lastT=a.currentTime;lastProg=Date.now()}onTime(a);window.OndaProg?.tick()},o);
   a.addEventListener('ended',()=>{
+    if(window.OndaProg?.onEnded(it)){a._finished=true;return}
     if(k==='pod')epEnded();
     else if(k==='file'){if(sleepEnd)sleepFire();else step(1)}
     else if(wantPlay)reconnectSoon();   // una emisora no termina: se ha cortado
@@ -376,7 +379,9 @@ setInterval(()=>{
   if(Date.now()-lastProg>12000)reconnectSoon();
 },2000);
 
+let progFlag=false;
 function begin(it,at){
+  const viaProg=progFlag;progFlag=false;if(!viaProg&&it!==cur)window.OndaProg?.onManual(it);
   saveCur();stop();
   if(it!==cur&&settings.pool?.length){
     const choices=FXS.filter(f=>settings.pool.includes(f.id)&&f.id!==fx);
@@ -387,7 +392,7 @@ function begin(it,at){
   clearTimeout(reconT);reconT=null;retries=0;
   cur=it;it._at=at||0;S.listen=0;
   const k=kindOf(it);setMode(k);
-  store.set('last',k==='file'?null:k==='pod'?lightCh(it):it);
+  store.set('last',k==='file'?null:k==='pod'?lightCh(it):unprog(it));
   addRecent(it);paintSpeed();loadEnv(it);
   showNow(it);render();msg('');
   wantPlay=true;
@@ -420,6 +425,7 @@ function toggle(){
   }else audio.pause();
 }
 function step(d){
+  if(window.OndaProg?.step(d))return;
   if(carOn&&kindOf(cur)==='radio'){
     const stations=presets().filter(Boolean),i=stations.findIndex(x=>x.id===cur?.id);
     if(stations.length)return playAt(stations,i<0?0:(i+d+stations.length)%stations.length);
@@ -532,12 +538,17 @@ $('#pFav').addEventListener('click',e=>{
    Las canciones se copian al almacén del propio dispositivo para que sigan aquí la próxima vez. Nunca salen de él. */
 let clearArm=false,clearT=null;
 function fileItem(rec){
-  return {kind:'file',local:true,id:rec.id,name:rec.name,artist:rec.artist,album:rec.album,size:rec.size,
+  return {kind:'file',local:true,id:rec.id,name:rec.name,artist:rec.artist,album:rec.album,size:rec.size,dur:rec.dur||0,
     sub:[rec.artist,rec.album].filter(Boolean).join(' — ')||fmtMB(rec.size),url:URL.createObjectURL(rec.blob),art:rec.cover?URL.createObjectURL(rec.cover):''};
 }
 async function loadFiles(){
-  try{const all=(await DB.all('files')).sort((a,b)=>a.addedAt-b.addedAt);lists.files=all.map(fileItem);render()}catch{}
+  try{const all=(await DB.all('files')).sort((a,b)=>a.addedAt-b.addedAt);lists.files=all.map(fileItem);render();
+    // las canciones guardadas antes de conocer su duración la calculan ahora, de una en una
+    for(const rec of all)if(!rec.dur){const it=lists.files.find(f=>f.id===rec.id);const d=await measureDur(it.url);if(d){rec.dur=d;it.dur=d;DB.put('files',rec).catch(()=>{})}}
+  }catch{}
 }
+function measureDur(url){return new Promise(ok=>{const a=new Audio();a.preload='metadata';const done=v=>{a.removeAttribute('src');a.load();ok(v)};
+  a.onloadedmetadata=()=>done(isFinite(a.duration)?Math.round(a.duration):0);a.onerror=()=>done(0);setTimeout(()=>done(0),15000);a.src=url})}
 function addFiles(fl){
   const files=[...fl].filter(f=>f.type.startsWith('audio/')||/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(f.name));
   if(!files.length){msg('No he encontrado audio en lo que has elegido.');return}
@@ -550,7 +561,7 @@ function addFiles(fl){
       if(t.artist||t.album)it.sub=[t.artist,t.album].filter(Boolean).join(' — ');
       if(t.cover){rec.cover=t.cover;it.art=URL.createObjectURL(t.cover)}
       render();if(cur===it)showNow(it);
-    }).finally(()=>DB.put('files',rec).then(()=>{if(cur===it&&!curEnv)loadEnv(it)}).catch(e=>msg(e?.name==='QuotaExceededError'?'No queda espacio para guardar más canciones en este dispositivo.':'No se pudo guardar «'+rec.name+'» para la próxima vez.')));
+    }).finally(()=>DB.put('files',rec).then(async()=>{if(cur===it&&!curEnv)loadEnv(it);const d=await measureDur(it.url);if(d){rec.dur=it.dur=d;DB.put('files',rec).catch(()=>{})}}).catch(e=>msg(e?.name==='QuotaExceededError'?'No queda espacio para guardar más canciones en este dispositivo.':'No se pudo guardar «'+rec.name+'» para la próxima vez.')));
     return it;
   });
   const was=lists.files.length;lists.files=[...lists.files,...add];render();
@@ -704,7 +715,7 @@ async function pumpDl(){
   try{
     await fetchToStore(ep,st);
     dls[ep.id]={ep:light(ep),size:st.got,at:Date.now(),auto:!!st.auto};store.set('dl',dls);
-    envBusy=envBusy.then(async()=>{const b=await getAudio(ep.id).catch(()=>null);if(!b)return;const e=await computeEnv(b,/mpeg|mp3/.test(b.type),ep.dur).catch(()=>null);if(e)DB.put('audio',e,'env:'+ep.id).catch(()=>{});if(cur?.id===ep.id)curEnv=e}).catch(()=>{});
+    envBusy=envBusy.then(async()=>{const b=await getAudio(ep.id).catch(()=>null);if(!b)return;const e=await computeEnv(b,/mpeg|mp3/.test(b.type),ep.dur).catch(()=>null);if(e&&dls[ep.id])DB.put('audio',e,'env:'+ep.id).catch(()=>{});if(cur?.id===ep.id)curEnv=e}).catch(()=>{});
     if(noDl[ep.pid]){delete noDl[ep.pid];store.set('nodl',noDl)}
     if(!st.auto)msg(`Descargado: «${ep.name}».`);
   }catch(e){
@@ -1152,7 +1163,7 @@ function paintCar(){
   $('#carPrev').innerHTML=pod?svgOf('b15')+'<small>15 s</small>':svgOf('prev');$('#carPrev').setAttribute('aria-label',pod?'Retroceder 15 segundos':'Anterior');
   $('#carNext').innerHTML=pod?svgOf('f30')+'<small>30 s</small>':svgOf('next');$('#carNext').setAttribute('aria-label',pod?'Avanzar 30 segundos':'Siguiente');
   const list=presets();
-  $('#carFav').innerHTML=list.length?list.map((it,i)=>it?`<button data-i="${i}" class="${cur?.id===it.id?'cur':''}"><span>${esc(settings.names?.[i]||it.name)}</span></button>`:'<span></span>').join(''):'<p>Marca emisoras como favoritas para tenerlas aquí.</p>';
+  $('#carFav').innerHTML=(window.OndaProg?.carChip()||'')+(list.length?list.map((it,i)=>it?`<button data-i="${i}" class="${cur?.id===it.id?'cur':''}"><span>${esc(settings.names?.[i]||it.name)}</span></button>`:'<span></span>').join(''):'<p>Marca emisoras como favoritas para tenerlas aquí.</p>');
 }
 async function carHold(){try{if(carOn&&!carWl&&navigator.wakeLock){carWl=await navigator.wakeLock.request('screen');carWl.addEventListener('release',()=>carWl=null)}}catch{}}
 function carOpen(o){
@@ -1166,7 +1177,7 @@ $('#carX').addEventListener('click',()=>carOpen(false));
 $('#carPlay').addEventListener('click',()=>{toggle();setTimeout(paintCar,50)});
 $('#carPrev').addEventListener('click',()=>kindOf(cur)==='pod'?skip(-15):step(-1));
 $('#carNext').addEventListener('click',()=>kindOf(cur)==='pod'?skip(30):step(1));
-$('#carFav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+$('#carFav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.volver)return;
   const list=presets();playAt(list.filter(Boolean),list.filter(Boolean).indexOf(list[+b.dataset.i]))});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')carHold()});
 new MutationObserver(paintCar).observe($('#liveTx'),{childList:true,characterData:true,subtree:true});
@@ -1372,6 +1383,38 @@ $('#welcome').addEventListener('keydown',e=>{
   else if(e.key==='ArrowLeft')tr.scrollTo({left:Math.max(0,i-1)*tr.clientWidth});
 });
 $('#aboutBtn').addEventListener('click',()=>{$('#options').close();openWelcome()});
+
+/* ================= PROGRAMACIÓN (Mi emisora) ================= */
+window.OndaProg?.init(S,{
+  play:(it,at)=>{progFlag=true;begin(it,at||0)},
+  refresh:it=>{showNow(it);render()},
+  isPlaying:()=>playing,
+  cur:()=>cur,
+  curFinite:()=>!!cur&&kindOf(cur)!=='radio'&&playing,
+  files:()=>lists.files,
+  favStations:()=>{const seen=new Set(),out=[];for(const it of [...favs,...recents])if(it&&kindOf(it)==='radio'&&!seen.has(it.id)){seen.add(it.id);out.push(unprog(it))}return out},
+  subs:()=>subs,
+  // el episodio pendiente: el empezado más reciente; si no, el más nuevo sin escuchar de los que sigues (sin conexión, sólo lo descargado)
+  pending:pid=>{
+    const ok=e=>e&&e.url&&(pid==null||e.pid==pid)&&!prog[e.id]?.done&&(online()||isDl(e.id));
+    const started=Object.values(prog).filter(p=>!p.done&&p.t>15&&ok(p.ep)).sort((a,b)=>b.at-a.at)[0]?.ep;
+    if(started)return epMap.get(started.id)||started;
+    const fresh=subs.filter(s=>pid==null||s.pid==pid).flatMap(s=>pcache[s.pid]?.eps||[]).filter(ok).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
+    return fresh?(epMap.get(fresh.id)||fresh):null;
+  },
+  resumeAt:ep=>resumeAt(ep),
+  markDone:ep=>{const d=ep.dur||(audio&&isFinite(audio.duration)?audio.duration:0);setProg(ep,d,d,true);badge();if(dlOpts.autoDel&&isDl(ep.id))delDl(ep.id,true)},
+  stationByTag:async tag=>{
+    try{const p={tag,hidebroken:'true',order:'clickcount',reverse:'true',limit:'8'};const cc=$('#country').value;if(cc)p.countrycode=cc;if(location.protocol==='https:')p.is_https='true';
+      const r=await api('/json/stations/search?'+new URLSearchParams(p));const s=r.map(norm).find(x=>x.url);return s||null}catch{return null}
+  },
+  msg:t=>msg(t),
+  carOn:()=>carOn,
+  paintCar:()=>paintCar(),
+  msRestore:()=>{msHandlers(kindOf(cur))},
+  // durante el aviso, lo que suena baja un poco (en iPhone una web no puede cambiar el volumen)
+  duck:on=>{if(audio&&!isIOS)audio.volume=$('#vol').value/100*(on?.45:1)},
+});
 
 /* ================= TOCADISCOS ================= */
 window.OndaDeck?.init(S,{
