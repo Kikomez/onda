@@ -362,3 +362,9 @@ html.fx .tripBar{background:rgb(0 0 0/.38);color:#eef0f5}
 /* modo coche: lo que queda detrás no se dibuja ni se anima */
 html.driving #deck,html.driving #clasica{visibility:hidden}
 html.driving .pull svg,html.driving .busy .play::after,html.driving .busy #miniPlay::after{animation:none}
+/* 2.3.6 · cabecera: iconos de coche y ajustes algo mayores y separados entre sí */
+.top>span:last-child{gap:18px}
+.top .tb{width:56px;height:56px;margin:-11px 0}
+.top .tb svg{width:33px;height:33px}
+.top #libBtn{margin:-8px 0 -8px 2px}
+#evLog{white-space:pre-wrap;font-size:.75rem;max-height:40vh;overflow:auto;background:var(--hi);padding:10px;border-radius:12px}

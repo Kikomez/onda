@@ -28,6 +28,11 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.3.6 (12-12-2026)
+
+- Los iconos de **modo coche** y **Ajustes** de la cabecera son algo mayores y están más separados, para no pulsar uno por otro.
+- **Registro de reproducción apagado por defecto**: sólo guarda algo si se activa a mano en Ajustes; como mucho los últimos 150 sucesos, de 120 caracteres; se apaga y se borra solo a las 24 horas, y al apagarlo se borra. Lo que guardaron la 2.3.4 y la 2.3.5 se borra al actualizar. Nunca sale del dispositivo.
+
 ## Onda 2.3.5 (12-12-2026)
 
 - **Pantalla bloqueada**: el registro de reproducción mostró que, con la pantalla bloqueada y nada sonando, el iPhone no deja abrir una conexión nueva hasta que se vuelve a mirar el teléfono. Ahora, al reanudar una emisora desde el sistema, se sigue con lo que el reproductor ya tenía recibido (sin conexión nueva, unos segundos por detrás del directo). Sólo si no le queda nada se vuelve a pedir el directo.

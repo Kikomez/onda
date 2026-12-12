@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.3.5',FECHA='2026-12-12';
-const NOVEDADES='Con la pantalla bloqueada, el botón de reproducir reanuda la emisora con lo que ya había recibido, porque el iPhone no deja abrir una conexión nueva hasta que vuelves a mirar el teléfono.';
+const VERSION='2.3.6',FECHA='2026-12-12';
+const NOVEDADES='Los botones de modo coche y Ajustes son algo mayores y están más separados. El registro de reproducción queda apagado: sólo guarda algo si lo activas en Ajustes, y se apaga solo a las 24 horas.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -33,13 +33,19 @@ const fmtMB=b=>b>=1e9?(b/1e9).toFixed(1).replace('.',',')+' GB':Math.max(1,Math.
 const SILENT='data:audio/wav;base64,UklGRjQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YRAAAAAAAAAAAAAAAAAAAAAAAAAA';
 
 /* ---------- registro de reproducción: los últimos sucesos del reproductor, para entender fallos que sólo pasan en el teléfono
-   (por ejemplo, con la pantalla bloqueada). Se guarda en el dispositivo; se ve, se copia y se borra en Ajustes. ---------- */
+   (por ejemplo, con la pantalla bloqueada). APAGADO por defecto: sólo guarda algo si se activa a mano en Ajustes, como mucho
+   los últimos 150 sucesos, y se apaga y se borra solo a las 24 horas. Nunca sale del dispositivo. ---------- */
+const EV_MAX=150,EV_HOURS=24;
 let evlog=null;
+const evOn=()=>{const t=+localStorage.getItem('onda.evlogOn')||0;if(t&&Date.now()-t<EV_HOURS*36e5)return true;if(t)evSet(false);return false};
+function evSet(on){try{if(on)localStorage.setItem('onda.evlogOn',String(Date.now()));else{localStorage.removeItem('onda.evlogOn');localStorage.removeItem('onda.evlog');evlog=[]}}catch{}}
 function logEv(m,d){
+  if(!evOn())return;
   try{evlog=evlog||JSON.parse(localStorage.getItem('onda.evlog')||'[]');
-    evlog.push([Date.now(),String(m)+(d!=null&&d!==''?' · '+d:''),document.visibilityState[0]]);if(evlog.length>150)evlog.splice(0,evlog.length-150);
+    evlog.push([Date.now(),(String(m)+(d!=null&&d!==''?' · '+d:'')).slice(0,120),document.visibilityState[0]]);if(evlog.length>EV_MAX)evlog.splice(0,evlog.length-EV_MAX);
     localStorage.setItem('onda.evlog',JSON.stringify(evlog))}catch{}
 }
+evOn();if(!localStorage.getItem('onda.evlogOn'))try{localStorage.removeItem('onda.evlog')}catch{}   // lo que guardaron las versiones 2.3.4 y 2.3.5 se borra
 document.addEventListener('visibilitychange',()=>logEv('pantalla',document.visibilityState==='visible'?'visible':'oculta'));
 
 /* ---------- estado que comparten el reproductor y los efectos ---------- */
@@ -2005,11 +2011,14 @@ function initOptions(){
   // barra rellena hasta el valor (de -9 a +9) en los deslizadores del ecualizador
   const fillEq=()=>document.querySelectorAll('#eq input[type=range]').forEach(r=>r.style.setProperty('--v',(+r.value+9)/18*100+'%'));
   $('#eq').addEventListener('input',fillEq);$('#prefs').addEventListener('click',()=>setTimeout(fillEq));
-  const paintLog=()=>{const l=JSON.parse(localStorage.getItem('onda.evlog')||'[]');const f=t=>{const d=new Date(t);return d.toLocaleDateString('es',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('es',{hour12:false})};
+  const paintLog=()=>{const on=evOn(),t=+localStorage.getItem('onda.evlogOn')||0,l=JSON.parse(localStorage.getItem('onda.evlog')||'[]');
+    $('#evOn').checked=on;$('#evState').textContent=on?`Activo hasta las ${new Date(t+EV_HOURS*36e5).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})}. Guarda como mucho los últimos ${EV_MAX} sucesos.`:'Apagado: no se guarda nada.';
+    $('#evLogBox').hidden=!on&&!l.length;const f=t=>{const d=new Date(t);return d.toLocaleDateString('es',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('es',{hour12:false})};
     $('#evLog').textContent=l.length?l.slice().reverse().map(([t,m,v])=>`${f(t)} ${v==='h'?'🔒':'  '} ${m}`).join('\n'):'Vacío.'};
   $('#evPanel').addEventListener('toggle',()=>{if($('#evPanel').open)paintLog()});
   $('#evCopy').addEventListener('click',()=>{navigator.clipboard?.writeText($('#evLog').textContent).then(()=>msg('Registro copiado.'),()=>msg('No se ha podido copiar.'))});
-  $('#evClear').addEventListener('click',()=>{localStorage.removeItem('onda.evlog');evlog=[];paintLog()});fillEq();
+  $('#evClear').addEventListener('click',()=>{localStorage.removeItem('onda.evlog');evlog=[];paintLog()});
+  $('#evOn').addEventListener('change',e=>{evSet(e.target.checked);if(e.target.checked)logEv('registro activado');paintLog()});fillEq();
   saveOptions();
   let stats=store.get('usage',{}),ticks=0;
   const saveUsage=()=>{if(ticks){store.set('usage',stats);ticks=0}};
