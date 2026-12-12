@@ -1,0 +1,45 @@
+{
+  "name": "Onda",
+  "short_name": "Onda",
+  "description": "Radio en directo, podcasts y música local. Escucha tus descargas sin conexión.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d0f14",
+  "theme_color": "#0d0f14",
+  "icons": [
+    {
+      "src": "icons/oscuro/192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/oscuro/512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/oscuro/maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Modo coche",
+      "url": "./?modo=coche"
+    },
+    {
+      "name": "Favoritas",
+      "url": "./?modo=favoritas"
+    },
+    {
+      "name": "Podcasts",
+      "url": "./?modo=podcasts"
+    }
+  ],
+  "id": "./"
+}

@@ -26,6 +26,13 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 1.10.0 (12-12-2026)
+
+- En Ajustes → Icono de Onda se puede elegir Original (por defecto), Claro, Oscuro, OLED, Liquid Glass o Retro Hi-Fi. «Seguir la apariencia del teléfono» alterna entre Claro y Oscuro sin cambiar el estilo del reproductor.
+- La selección se guarda en el dispositivo y se aplica a la cabecera, la bienvenida, las imágenes de reserva, las etiquetas sin logo y el favicon. Las portadas existentes tienen prioridad.
+- Los seis manifiestos mantienen el mismo identificador, inicio y ámbito. Se ofrece al navegador el icono elegido para la instalación. El sistema puede seguir mostrando el icono anterior en la pantalla de inicio.
+- Cada carpeta de icons/ contiene el original SVG, PNG de 32, 180, 192, 512 y 1024 px y una variante de 512 px con margen para máscaras. Los tamaños usados en la app se guardan para uso sin conexión.
+
 ## Onda 1.9.1 (13-12-2026)
 
 - Seguridad: política de seguridad de contenidos (CSP) en `index.html`; sin código en línea.

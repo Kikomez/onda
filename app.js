@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='1.9.1',FECHA='2026-12-13';
-const NOVEDADES='Mejoras de seguridad y de almacenamiento: menos espacio ocupado por los logos guardados, descargas que se cancelan sin dejar restos y menos escrituras mientras suena la radio.';
+const VERSION='1.10.0',FECHA='2026-12-12';
+const NOVEDADES='Onda estrena icono. En Ajustes puedes elegir entre seis diseños o seguir la apariencia clara u oscura del teléfono.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -88,12 +88,12 @@ function loadArt(it){
   const tok=++artTok,url=safeImg(it.art||it.favicon),cover=isCover(it),ini=kindOf(it)==='file'&&!it.art?'♪':initials(it.pname||it.name);
   const k0=kindOf(it),title=k0==='pod'?it.pname||it.name:k0==='file'?(it.album||it.name):it.name,sub=k0==='pod'?'Podcast':k0==='file'?(it.artist||'Mi música'):'Radio en directo';
   S.art={img:null,ok:false,cover,initials:ini,title,sub};
-  const box=$('#art');box.className='art'+(cover?' cover':'');box.textContent=ini;
+  const box=$('#art');showDefaultArt();
   if(!url)return;
-  const use=im=>{if(tok!==artTok)return;S.art={img:im,ok:true,cover,initials:ini,title,sub};if(!cover){box.classList.add('logo');im.style.maxWidth=im.style.maxHeight=Math.max(48,Math.min(im.naturalWidth,im.naturalHeight)*4)+'px'}$('.amb').style.setProperty('--cover','url('+JSON.stringify(im.src)+')');im.alt='';box.textContent='';box.append(im);const h=imageHue(im);if(h!=null)setHue(h)};
+  const use=im=>{if(tok!==artTok)return;box.className='art'+(cover?' cover':'');S.art={img:im,ok:true,cover,initials:ini,title,sub};if(!cover){box.classList.add('logo');im.style.maxWidth=im.style.maxHeight=Math.max(48,Math.min(im.naturalWidth,im.naturalHeight)*4)+'px'}$('.amb').style.setProperty('--cover','url('+JSON.stringify(im.src)+')');im.alt='';box.textContent='';box.append(im);const h=imageHue(im);if(h!=null)setHue(h)};
   const im=new Image();im.crossOrigin='anonymous';im.referrerPolicy='no-referrer';
   im.onload=()=>use(im);
-  im.onerror=()=>{if(tok!==artTok)return;const i2=new Image();i2.referrerPolicy='no-referrer';i2.onload=()=>use(i2);i2.src=url};
+  im.onerror=()=>{if(tok!==artTok)return;const i2=new Image();i2.referrerPolicy='no-referrer';i2.onload=()=>use(i2);i2.onerror=()=>{if(tok===artTok&&navigator.mediaSession?.metadata)navigator.mediaSession.metadata.artwork=defaultArtwork()};i2.src=url};
   im.src=url;
 }
 
@@ -297,7 +297,7 @@ function showNow(it){
   const img=safeImg(it.art||it.favicon);
   if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:it.name,
     artist:k==='pod'?it.pname:k==='file'?(it.artist||'Mis archivos'):'Radio en directo',album:k==='file'?(it.album||''):'Onda',
-    artwork:img&&!img.startsWith('blob:')?[{src:img,sizes:'512x512'}]:[]});
+    artwork:img&&!img.startsWith('blob:')?[{src:img,sizes:'512x512'}]:defaultArtwork()});
   S.hasItem=true;
 }
 // En iPhone se reutiliza siempre el mismo reproductor: una vez desbloqueado con un toque, puede volver a sonar solo (reconexiones, siguiente episodio, audio descargado).
@@ -1515,6 +1515,49 @@ async function nowOnAir(a){
     clearTimeout(metadataTimer);metadataTimer=setTimeout(()=>nowOnAir(a),60000);
   }catch{/* La radio sigue funcionando aunque no publique metadatos. */}
 }
+// Cada variante comparte la identidad y el ámbito de la PWA.
+const iconNames={original:'Original',claro:'Claro',oscuro:'Oscuro',oled:'OLED',glass:'Liquid Glass',retro:'Retro Hi-Fi'};
+const phoneDark=matchMedia('(prefers-color-scheme: dark)');
+let activeIcon='';
+const iconPath=size=>'icons/'+activeIcon+'/'+size+'.png';
+function defaultArtwork(){
+  return [{src:new URL(iconPath(512),document.baseURI).href,sizes:'512x512',type:'image/png'}];
+}
+function showDefaultArt(){
+  const box=$('#art'),im=new Image();
+  im.alt='';im.src=iconPath(192);
+  box.className='art cover';box.replaceChildren(im);
+}
+function applyIcon(){
+  const mode=settings.icon==='auto'||Object.hasOwn(iconNames,settings.icon)?settings.icon:'original';
+  const id=mode==='auto'?(phoneDark.matches?'oscuro':'claro'):mode;
+  $('#iconMode').textContent=(mode==='auto'?'Auto · ':'')+iconNames[id];
+  $('#iconChoices input[value="'+mode+'"]').checked=true;
+  if(id===activeIcon)return;
+  activeIcon=id;
+  const brand=new Image();
+  brand.onload=()=>{if(id===activeIcon)S.brand=brand};
+  brand.src=iconPath(192);
+  document.querySelectorAll('.brand img,#iconPreview').forEach(im=>im.src=brand.src);
+  $('link[rel="icon"]').href=iconPath(32);
+  $('link[rel="apple-touch-icon"]').href=iconPath(180);
+  $('link[rel="manifest"]').href='manifest'+(id==='original'?'':'-'+id)+'.webmanifest';
+  if(!S.art.ok)showDefaultArt();
+  const meta=navigator.mediaSession?.metadata;
+  if(meta&&(!S.art.ok||S.art.img?.src.startsWith('blob:')))meta.artwork=defaultArtwork();
+}
+function initIcons(){
+  const choices=$('#iconChoices');
+  choices.innerHTML=Object.entries(iconNames).map(([id,name])=>
+    `<label><input type="radio" name="ondaIcon" value="${id}"><img width="58" height="58" alt="" src="icons/${id}/180.png"><span>${name}</span></label>`
+  ).join('')+'<label class="byPhone"><input type="radio" name="ondaIcon" value="auto"><span>Seguir la apariencia del teléfono</span></label>';
+  choices.addEventListener('change',e=>{
+    settings.icon=e.target.value;store.set('options',settings);applyIcon();
+  });
+  phoneDark.addEventListener('change',applyIcon);
+  applyIcon();
+}
+
 function initOptions(){
   const dialog=$('#options'),status=$('#feedback');
   $('#miniTitle').onclick=()=>$('#player').scrollIntoView();
@@ -1621,6 +1664,7 @@ function initOptions(){
   addEventListener('pagehide',saveUsage);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveUsage()});
 }
 
+initIcons();
 initOptions();
 const lastIt=store.get('last',null);
 if(lastIt){loadEnv(lastIt);

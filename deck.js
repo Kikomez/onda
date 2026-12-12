@@ -26,7 +26,7 @@ function arcText(g,txt,rad,top){
 const goodPic=A=>{const im=A&&A.ok&&A.img;return !!im&&(A.cover||Math.min(im.naturalWidth,im.naturalHeight)>=300)};
 // o.disc: es la etiqueta de un vinilo (agujero central y «33⅓»); si no, es la carátula de la emisora
 window.OndaLabel=function(g,x,y,r,rot,S,o={}){
-  const A=S.art||{},im=A.ok&&A.img;
+  const A=S.art||{},im=(A.ok&&A.img)||S.brand;
   g.save();g.translate(x,y);g.rotate(rot||0);g.beginPath();g.arc(0,0,r,0,TAU);g.clip();
   if(goodPic(A)){
     const s=Math.max(2*r/im.naturalWidth,2*r/im.naturalHeight);g.drawImage(im,-im.naturalWidth*s/2,-im.naturalHeight*s/2,im.naturalWidth*s,im.naturalHeight*s);
@@ -180,7 +180,7 @@ function size(){
 }
 /* la escena de arriba: fondo, lomos y carátula. Se pinta una vez y se reutiliza (también para el reflejo) */
 function drawScene(c,withImage){
-  const {P,px,py,y0}=L,A=S.art||{},im=A.ok&&A.img,h=S.hue;
+  const {P,px,py,y0}=L,A=S.art||{},im=(A.ok&&A.img)||S.brand,h=S.hue;
   const bg=c.createLinearGradient(0,0,0,y0);bg.addColorStop(0,'#050507');bg.addColorStop(1,hsl(h,30,9));c.fillStyle=bg;c.fillRect(0,0,W,y0);
   const glow=c.createRadialGradient(W/2,py+P/2,P*.2,W/2,py+P/2,P*1.1);glow.addColorStop(0,hsl(h,60,45,.35));glow.addColorStop(1,hsl(h,60,45,0));c.fillStyle=glow;c.fillRect(0,0,W,y0);
   // lomos de discos a los dos lados de la carátula
@@ -217,7 +217,7 @@ function drawScene(c,withImage){
   const gl2=c.createLinearGradient(px,py,px+P,py+P*.6);gl2.addColorStop(0,'rgba(255,255,255,.12)');gl2.addColorStop(.45,'rgba(255,255,255,0)');c.fillStyle=gl2;c.fillRect(px,py,P,P);
 }
 function ensureScene(){
-  shelfIdx();const A=S.art||{},key=[W,H,A.title,A.sub,A.ok,A.img&&A.img.src,S.hue,shelf.map(x=>x.id).join(),app.cur()?.id].join('|');
+  shelfIdx();const A=S.art||{},key=[W,H,A.title,A.sub,A.ok,A.img&&A.img.src,S.brand?.src,S.hue,shelf.map(x=>x.id).join(),app.cur()?.id].join('|');
   if(key===sceneKey)return;sceneKey=key;
   scene=scene||document.createElement('canvas');scene.width=Math.round(W*DPR);scene.height=Math.max(1,Math.round(L.y0*DPR));
   const c=scene.getContext('2d');c.setTransform(DPR,0,0,DPR,0,0);drawScene(c,true);
