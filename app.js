@@ -2,9 +2,11 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='1.9',FECHA='2026-12-13';
-const NOVEDADES='Nueva bienvenida para quien abre Onda por primera vez, con cómo ponerla en la pantalla de inicio. Puedes verla cuando quieras en Ajustes, «Qué es Onda».';
+const VERSION='1.9.1',FECHA='2026-12-13';
+const NOVEDADES='Mejoras de seguridad y de almacenamiento: menos espacio ocupado por los logos guardados, descargas que se cancelan sin dejar restos y menos escrituras mientras suena la radio.';
 const $=s=>document.querySelector(s);
+// un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
+document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null?d:JSON.parse(v)}catch{return d}},
   set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
@@ -111,7 +113,7 @@ const ICO={
 };
 function thumb(it,big){
   const [a,b]=grad(it.pname||it.name),img=safeImg(it.art||it.favicon),cv=isCover(it);
-  return `<div class="th${cv?' cv':''}" style="background:linear-gradient(140deg,${a},${b})">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<span>${esc(kindOf(it)==='file'&&!it.art?'♪':initials(it.pname||it.name))}</span></div>`;
+  return `<div class="th${cv?' cv':''}" style="background:linear-gradient(140deg,${a},${b})">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}<span>${esc(kindOf(it)==='file'&&!it.art?'♪':initials(it.pname||it.name))}</span></div>`;
 }
 
 /* ================= RADIO ================= */
@@ -687,7 +689,7 @@ async function getAudio(id){
   const parts=[];for(let i=0;i<r.chunks;i++){const c=await DB.get('audio',`c:${id}:${i}`);if(!c)return null;parts.push(c)}
   return new Blob(parts,{type:r.type||'audio/mpeg'});
 }
-function cancelDl(id){const st=dlRun.get(id);if(st){dlRun.delete(id);st.ctrl?.abort()}setTimeout(()=>dropPart(id),300);paintDl(id)}
+function cancelDl(id){const st=dlRun.get(id);if(st){st.cancelled=true;dlRun.delete(id);st.ctrl?.abort();if(st.wait)dropPart(id)}else dropPart(id);paintDl(id)}
 async function delDl(id,quiet){
   const d=dls[id];delete dls[id];store.set('dl',dls);
   try{const r=await DB.get('audio',id);if(r?.chunks)await dropChunks(id,r.chunks);await DB.del('audio',id);await DB.del('audio','env:'+id)}catch{}
@@ -706,6 +708,7 @@ async function pumpDl(){
     if(noDl[ep.pid]){delete noDl[ep.pid];store.set('nodl',noDl)}
     if(!st.auto)msg(`Descargado: «${ep.name}».`);
   }catch(e){
+    if(st.cancelled)await dropPart(ep.id); // ya no escribe nada: se borra lo que llegó a guardar
     if(e.name!=='AbortError'){
       if(e.cors){noDl[ep.pid]=1;store.set('nodl',noDl)}
       msg(e.cors?'Este podcast no permite descargar sus episodios desde una web. Se puede escuchar, pero no descargar.':
@@ -1023,7 +1026,7 @@ $('#podBox').addEventListener('click',e=>{
     case 'autodel':dlOpts.autoDel=!dlOpts.autoDel;store.set('dlopts',dlOpts);renderPod();break;
     case 'deldone':Object.keys(dls).filter(k=>prog[k]?.done).forEach(k=>delDl(k,true));msg('Borrados los episodios ya escuchados.');break;
     case 'delall':if(!delAllArm){delAllArm=true;renderPod();setTimeout(()=>{delAllArm=false;if(pv.view==='dl')renderPod()},4000);break}
-      delAllArm=false;dls={};store.set('dl',dls);DB.clear('audio').catch(()=>{});msg('Todas las descargas borradas.');renderPod();break;
+      delAllArm=false;dlQueue.length=0;[...dlRun.keys()].forEach(cancelDl);dls={};store.set('dl',dls);DB.clear('audio').catch(()=>{});msg('Todas las descargas borradas.');renderPod();break;
     case 'auto':{const sb=subs.find(x=>x.pid==t.dataset.pid);if(sb){sb.auto=!sb.auto;
       if(sb.auto){const eps=shows[sb.pid]?.eps||pcache[sb.pid]?.eps||[];sb.autoFrom=eps[0]?.date||new Date().toISOString();sb.autoGot=[];store.set('subs',subs);autoDownload();msg('Se descargarán solos los episodios nuevos (y el último) mientras Onda esté abierta.')}
       else{store.set('subs',subs);msg('Descarga automática desactivada para este podcast.')}}renderPod();break}
@@ -1604,16 +1607,18 @@ function initOptions(){
   const fillEq=()=>document.querySelectorAll('#eq input[type=range]').forEach(r=>r.style.setProperty('--v',(+r.value+9)/18*100+'%'));
   $('#eq').addEventListener('input',fillEq);$('#prefs').addEventListener('click',()=>setTimeout(fillEq));fillEq();
   saveOptions();
+  let stats=store.get('usage',{}),ticks=0;
+  const saveUsage=()=>{if(ticks){store.set('usage',stats);ticks=0}};
   setInterval(()=>{
     if(!playing||!audio||audio.paused)return;
     const date=new Date(),month=date.getFullYear()+'-'+pad(date.getMonth()+1);
-    const stats=store.get('usage',{});
-    if(stats.month!==month){stats.month=month;stats.bytes=stats.seconds=0}
+    if(stats.month!==month){stats={month,bytes:0,seconds:0}}
     stats.seconds+=5;
     const rate=streamsFor.find(x=>x.url===(streamUrl||cur.url))?.bitrate||cur.bitrate;
     if(kindOf(cur)==='radio'&&rate)stats.bytes+=625*rate;
-    store.set('usage',stats);
+    if(++ticks>=12)saveUsage();
   },5000);
+  addEventListener('pagehide',saveUsage);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveUsage()});
 }
 
 initOptions();

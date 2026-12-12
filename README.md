@@ -26,6 +26,13 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 1.9.1 (13-12-2026)
+
+- Seguridad: política de seguridad de contenidos (CSP) en `index.html`; sin código en línea.
+- La copia de logos para usar sin conexión guarda sólo los que se pueden leer, y como mucho 150 (los «opacos» cuentan como varios MB y podían llenar el espacio de las descargas).
+- Cancelar una descarga, o «Borrar todo» con descargas en marcha, ya no deja restos en el almacén.
+- El consumo de datos de la radio se guarda una vez por minuto, no cada 5 segundos.
+
 ## Onda 1.9 (13-12-2026)
 
 - **Bienvenida**: la primera vez que alguien abre Onda (por ejemplo, desde un enlace en WhatsApp) ve seis pantallas que se deslizan: qué es, que es gratis y sin anuncios, radio, podcasts, coche, su música y efectos, y cómo ponerla en la pantalla de inicio de su teléfono (iPhone o Android). Se puede volver a ver en Ajustes, «Qué es Onda», o con [?modo=conoce](https://kikomez.github.io/onda/?modo=conoce).
