@@ -144,6 +144,47 @@ function drawArm(R,ang,lift){
 
 /* ---------- los efectos ---------- */
 const FX={
+horizonte:{name:'Horizonte',desc:'Montañas y un cielo que cambia según la hora local.',init(){},draw(){
+  const hour=new Date().getHours(),day=hour>=7&&hour<20;
+  const sky=g.createLinearGradient(0,0,0,H*.68);
+  sky.addColorStop(0,day?'#233966':'#090e25');sky.addColorStop(.71,day?'#aa6784':'#313061');sky.addColorStop(1,day?'#ffbf81':'#976083');
+  g.fillStyle=sky;g.fillRect(0,0,W,H);
+  g.fillStyle=day?'#ffe5af':'#e6eaff';g.beginPath();g.arc(W*.77,H*(.36-.16*Math.sin((hour-7)*Math.PI/13)),Math.min(W,H)*.07,0,TAU);g.fill();
+  for(let i=0;i<5;i++){
+    g.fillStyle=['#594668','#41365c','#29294a','#191c37','#101529'][i];
+    g.beginPath();g.moveTo(0,H);
+    for(let x=0;x<=W+10;x+=10){
+      const u=x/W*7+i*2+S.t*.012;
+      g.lineTo(x,H*(.35+i*.085+.065*Math.sin(u)+.025*Math.cos(3*u)+.007*Math.sin(13*u)));
+    }
+    g.lineTo(W,H);g.fill();
+  }
+  art(L.cx,L.cy,L.r);
+}},
+oceano:{name:'Océano',desc:'Crestas turquesa que acompañan el ritmo.',init(){},draw(){
+  g.fillStyle='#06162b';g.fillRect(0,0,W,H);
+  for(let i=0;i<32;i++){
+    g.beginPath();g.moveTo(0,H);
+    for(let x=0;x<=W+10;x+=10){
+      const u=x*.012+i*.36+S.t*.48;
+      g.lineTo(x,H*(.19+i*.03)+Math.sin(u)*(16+9*S.lv)+5*Math.sin(2.4*u-S.t));
+    }
+    g.lineTo(W,H);g.fillStyle=hsl(185+i,65,21-i*.4);g.fill();g.strokeStyle=hsl(182,80,68,.22+.18*Math.sin(i+S.t));g.stroke();
+  }
+  art(L.cx,L.cy,L.r);
+}},
+espacio:{name:'Espacio profundo',desc:'Tres planos de estrellas en movimiento lento.',init(){this.stars=Array.from({length:220},()=>[rnd()*W,rnd()*H,1+Math.floor(rnd()*3)])},draw(){
+  g.fillStyle='#080919';g.fillRect(0,0,W,H);glow(L.cx,L.cy,L.r*2,.24);
+  for(const [x,y,d] of this.stars){g.fillStyle=hsl(215+d*12,60,90,.25*d);g.fillRect((x+S.t*d*2)%W,y,d*.6,d*.6)}
+  art(L.cx,L.cy,L.r);
+}},
+dial:{name:'Radio analógica',desc:'Escala de sintonía ámbar e indicador de nivel.',init(){},draw(){
+  g.fillStyle='#17120f';g.fillRect(0,0,W,H);
+  const y=L.cy+L.r*1.35;
+  for(let i=-30;i<=30;i++){g.fillStyle='#dfad69';g.fillRect(L.cx+i*L.r/11,y,1,i%5?7:16)}
+  g.fillStyle='#ff6235';g.fillRect(L.cx+L.r*(S.lv*2-1),y-6,3,28);
+  art(L.cx,L.cy,L.r);
+}},
 vinilo:{name:'Vinilo sobre el agua',desc:'Un disco que gira posado en un lago. La música lo hace vibrar y las ondas recorren el agua; la aguja avanza del borde al centro como en un disco de verdad.',
   init(){this.wt=new Water();this.ang=null;this.lift=1},
   draw(dt){
@@ -162,13 +203,20 @@ vinilo:{name:'Vinilo sobre el agua',desc:'Un disco que gira posado en un lago. L
     // disco
     floatShadow(L.cx,L.cy,R);meniscus(L.cx,L.cy,R);
     g.beginPath();g.arc(L.cx,L.cy,R,0,TAU);g.fillStyle='#0b0b0e';g.fill();
-    for(let rr=R*.44;rr<R*.975;rr+=2.4){g.beginPath();g.arc(L.cx,L.cy,rr,0,TAU);g.strokeStyle=(rr|0)%2?'rgba(255,255,255,.045)':'rgba(0,0,0,.55)';g.lineWidth=1;g.stroke()}
+    for(let rr=R*.44;rr<R*.975;rr+=1.85){g.beginPath();g.arc(L.cx,L.cy,rr,0,TAU);g.strokeStyle=(rr|0)%2?'rgba(255,255,255,.085)':'rgba(0,0,0,.55)';g.lineWidth=1;g.stroke()}
     g.beginPath();g.arc(L.cx,L.cy,R*.985,0,TAU);g.strokeStyle='rgba(255,255,255,.1)';g.lineWidth=1.5;g.stroke();
     g.globalCompositeOperation='lighter';
-    for(const a0 of [-.95,2.2]){const sg=g.createRadialGradient(L.cx,L.cy,R*.4,L.cx,L.cy,R);sg.addColorStop(0,'rgba(255,255,255,0)');sg.addColorStop(.72,hsl(S.hue,50,82,.15));sg.addColorStop(1,'rgba(255,255,255,0)');
+    const tilt=.08*Math.sin(S.spin);
+    for(const a0 of [-.95+tilt,2.2+tilt]){const sg=g.createRadialGradient(L.cx,L.cy,R*.4,L.cx,L.cy,R);sg.addColorStop(0,'rgba(255,255,255,0)');sg.addColorStop(.72,hsl(S.hue,50,82,.15));sg.addColorStop(1,'rgba(255,255,255,0)');
       g.fillStyle=sg;g.beginPath();g.moveTo(L.cx,L.cy);g.arc(L.cx,L.cy,R,a0,a0+.55);g.closePath();g.fill()}
     g.globalCompositeOperation='source-over';
-    art(L.cx,L.cy,R*.38,S.spin);
+    g.save();g.translate(L.cx,L.cy);g.rotate(S.spin);
+    g.strokeStyle='rgba(255,255,255,.42)';g.lineWidth=1.5;
+    for(let i=0;i<5;i++){
+      g.beginPath();g.arc(0,0,R*(.5+.09*i),i*1.14,i*1.14+.14);g.stroke();
+    }
+    g.restore();
+    art(L.cx,L.cy,R*.41,S.spin);
     g.beginPath();g.arc(L.cx,L.cy,R*.028,0,TAU);g.fillStyle='#0b0b0e';g.fill();
     // brazo: en reposo fuera del disco; sonando, sobre el surco que toca
     const rest=Math.PI/2-.08,target=S.hasItem?needleAngle(R,Math.min(1,Math.max(0,S.prog??0))):rest;
@@ -292,3 +340,4 @@ window.OndaFX={
   }
 };
 })();
+

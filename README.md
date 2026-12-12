@@ -24,3 +24,15 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 ## Instalar en el iPhone
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
+
+## Onda 1.6
+
+En Android, abre la web en Chrome y elige «Instalar aplicación» o «Añadir a pantalla de inicio». Espera a que termine la primera carga con red antes de usarla sin conexión. Tras actualizar desde una versión anterior, cierra las ventanas de Onda y vuelve a abrirla.
+
+- **Ajustes** junto a los efectos. Elige Onda, Cristal, OLED o Minimal. Para ver el fondo de la carátula selecciona Cristal y Ondas. Los efectos a pantalla completa incluyen Horizonte, Océano, Espacio profundo y Radio analógica.
+- **Coche**. Antes de salir, elige seis favoritas, sus nombres cortos, el tema y un episodio de reserva descargado. Si se corta la radio, «Reserva» cambia a ese episodio. «Volver a radio» recupera la emisora. También puedes abrir [el modo coche directamente](https://kikomez.github.io/onda/?modo=coche). Los mandos externos dependen del sistema y del vehículo.
+- **Radio**. Añade enlaces HTTPS directos o listas M3U y PLS de señales alternativas. La calidad se elige entre señales conocidas de la misma emisora. El consumo es una estimación mensual a partir de los kbps publicados, también en wifi. La consulta opcional de títulos usa el estado público de servidores Icecast compatibles y conserva los últimos 20 títulos.
+- **Podcasts**. Admite RSS con audio HTTPS, capítulos integrados en el XML, marcadores y suscripciones OPML. Las lecturas externas requieren que el servidor permita el acceso desde el navegador. Si una descarga se interrumpe, vuelve a pulsar descargar para aprovechar los bloques guardados cuando el servidor admita rangos.
+- **Música**. Selección de canciones locales, reproducción aleatoria y repetición. El ecualizador y la compresión de picos solo se aplican si se puede procesar la señal mediante Web Audio. En iPhone se conserva el reproductor del sistema.
+- **Copias**. El JSON contiene datos personales y puede incluir direcciones privadas. Guarda el fichero en un lugar seguro y restaura solo copias propias. No contiene archivos de sonido. Importar OPML añade canales, mientras que restaurar JSON sustituye los ajustes y listas indicados.
+- **Actualizaciones**. Al cambiar los recursos, incrementa la versión de la caché en sw.js y usa los mismos identificadores de versión para los recursos en index.html y en SHELL. El nuevo servicio espera a que se cierren las ventanas o se pulse «Actualizar Onda» en Ajustes.

@@ -1,27 +1,28 @@
 // Onda sin conexión: guarda una copia de la propia app para que abra en modo avión.
-// La app se pide primero a internet (así las actualizaciones llegan enseguida) y, si no hay red, sale de la copia.
+// Los recursos se actualizan en conjunto al activar la versión.
 // El audio no pasa por aquí: lo descargado vive en el almacén del dispositivo (IndexedDB).
-const APP='onda-app-v4',IMG='onda-img-v1';
-const SHELL=['./','index.html','app.js','fx.js','tags.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const APP='onda-app-v16',IMG='onda-img-v1';
+const SHELL=['./','index.html','app.js?v=16','fx.js?v=16','tags.js?v=16','preferences.css?v=16','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 
 self.addEventListener('install',e=>{
-  e.waitUntil(caches.open(APP).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()));
+  e.waitUntil(caches.open(APP).then(c=>c.addAll(SHELL.map(url=>new Request(url,{cache:'reload'})))));
 });
 self.addEventListener('activate',e=>{
   e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('onda-')&&k!==APP&&k!==IMG).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
 });
 
-function timeout(ms){return new Promise((_,ko)=>setTimeout(()=>ko(new Error('lento')),ms))}
+self.addEventListener('message',e=>{if(e.data==='activar')e.waitUntil(self.skipWaiting())});
+// Todos los archivos de una versión se instalan juntos.
 async function appFirst(req){
   const c=await caches.open(APP);
+  const hit=await c.match(req,{ignoreSearch:req.mode==='navigate'});
+  if(hit)return hit;
   try{
-    const r=await Promise.race([fetch(req),timeout(4000)]);
-    if(r.ok)c.put(req,r.clone());
-    return r;
+    const r=await fetch(req);
+    if(r.ok||req.mode!=='navigate')return r;
+    return await c.match('index.html')||r;
   }catch{
-    const hit=await c.match(req,{ignoreSearch:true})||(req.mode==='navigate'?await c.match('index.html')||await c.match('./'):null);
-    if(hit)return hit;
-    throw new Error('sin conexión');
+    return (req.mode==='navigate'&&await c.match('index.html'))||Response.error();
   }
 }
 async function cacheFirst(req,name,max){
@@ -46,3 +47,4 @@ self.addEventListener('fetch',e=>{
     e.respondWith(cacheFirst(req,IMG,400).catch(()=>Response.error()));
   }
 });
+

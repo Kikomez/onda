@@ -276,7 +276,17 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
   .carCtl button{min-height:min(110px,30vh)}
 }
 @media(prefers-reduced-motion:reduce){.amb{animation:none}*{transition:none!important}}
+#title.expanded{white-space:normal;display:block;overflow-wrap:anywhere;max-height:none}
+#mini{position:fixed;z-index:7;bottom:max(10px,env(safe-area-inset-bottom));left:4%;width:92%;display:flex;align-items:center;padding:6px 12px;border:1px solid var(--line);border-radius:24px;background:var(--bg);box-shadow:0 6px 28px #0003}
+#mini button{min-height:44px;font-weight:800}
+#miniTitle{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#miniPlay{background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:22px}
+#fxPool label{display:block;padding:9px}
+@media(max-width:899px) and (orientation:portrait){.lib{padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
+@media(min-width:900px),(orientation:landscape){#mini{display:none}}
+@media(prefers-reduced-motion:no-preference){.art img{animation:appear .32s ease-out}@keyframes appear{from{opacity:0;transform:scale(.94)}}}
 </style>
+<link rel="stylesheet" href="preferences.css?v=16">
 </head>
 <body>
 <div class="amb" aria-hidden="true"></div>
@@ -286,6 +296,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
     <div class="top">
       <span class="brand"><i></i>Onda</span>
       <span><span class="live" id="live"><b></b><span id="liveTx">Listo</span></span>
+      <button class="tb" id="prefs" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h4a3 3 0 0 1 6 0h8v2h-8a3 3 0 0 1-6 0H3zm0 12h9a3 3 0 0 1 6 0h3v2h-3a3 3 0 0 1-6 0H3z"/></svg></button>
       <button class="tb" id="fxBtn" aria-label="Efecto visual" title="Efecto visual"><svg viewBox="0 0 24 24"><path d="M11 2l1.9 5.6L18.5 9.5l-5.6 1.9L11 17l-1.9-5.6L3.5 9.5l5.6-1.9zM18.5 14l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg></button>
       <button class="tb" id="carBtn" aria-label="Modo coche" title="Modo coche"><svg viewBox="0 0 24 24"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zm2.2 0h9.6l-1-3H8.2zM7.5 12.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm9 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg></button>
       <button class="tb" id="libBtn" aria-label="Biblioteca" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 6h14v2H3zm0 5h14v2H3zm0 5h10v2H3zm16-3v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/></svg></button></span>
@@ -296,7 +307,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
     </div>
     <div class="meta">
     <h1 id="title">Elige una emisora</h1>
-    <p class="sub" id="sub">Radio, podcasts y tu música, sin cuentas ni suscripciones</p>
+    <p class="sub" id="sub">Radio, podcasts y tu música</p>
     <div class="prog" id="prog" hidden>
       <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Posición">
       <div class="times"><span id="tCur">0:00</span><span id="tLeft">0:00</span></div>
@@ -371,7 +382,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 </main>
 
 <div class="car" id="car" hidden role="dialog" aria-label="Modo coche">
-  <div class="carTop"><span id="carSt">Listo</span><button class="carX" id="carX">Salir</button></div>
+  <div class="carTop"><span id="carSt">Listo</span><button id="tunnel" hidden>Reserva</button><button class="carX" id="carX">Salir</button></div>
   <div class="carNow"><b id="carTitle">Elige una emisora</b><span id="carSub"></span></div>
   <div class="carCtl">
     <button id="carPrev" aria-label="Anterior"></button>
@@ -385,12 +396,61 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
   <div role="dialog" aria-modal="true" aria-labelledby="fxH">
     <div class="sh"><h2 id="fxH">Efecto visual</h2><button class="tb" id="fxClose" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg></button></div>
     <div id="fxList"></div>
+    <details><summary>Alternar efectos al cambiar de contenido</summary>
+      <p class="note">Marca los que quieras alternar al azar. Deja la lista vacía para mantener un efecto fijo.</p>
+      <div id="fxPool"></div>
+    </details>
     <p class="note">Los efectos a pantalla completa gastan algo más de batería. La elección se recuerda.</p>
   </div>
 </div>
 
-<script src="tags.js?v=20261213c"></script>
-<script src="fx.js?v=20261213c"></script>
-<script src="app.js?v=20261213c"></script>
+<aside id="mini" hidden aria-label="Reproducción">
+<button id="miniTitle" aria-label="Volver al reproductor"></button><button id="miniPlay">Pausa</button>
+</aside>
+<dialog id="options" aria-label="Ajustes">
+<header><strong>Ajustes de Onda</strong><form method="dialog"><button>Cerrar</button></form></header>
+<details><summary>Aspecto y sonido</summary>
+<label>Estilo<select data-key="style"><option value="onda">Onda</option><option value="cristal">Cristal · carátula ambiental</option><option value="oled">OLED</option><option value="minimal">Minimal · sin efectos</option></select></label>
+<small>Para ver el fondo de Cristal u OLED, elige Ondas en el menú de efectos.</small>
+<label>Calidad entre señales disponibles<select data-key="quality"><option value="auto">Original</option><option value="low">Ahorrar datos</option><option value="high">Máxima calidad</option></select></label>
+<p>Ecualizador para audio compatible con Web Audio. No disponible en iPhone.</p>
+<label>Graves<input type="range" min="-9" max="9" value="0" data-key="band0"></label>
+<label>Medios<input type="range" min="-9" max="9" value="0" data-key="band1"></label>
+<label>Agudos<input type="range" min="-9" max="9" value="0" data-key="band2"></label>
+<label><input type="checkbox" data-key="level"> Suavizar picos de volumen</label>
+</details>
+<details><summary>Modo coche</summary>
+<label>Iluminación<select data-key="carTheme"><option value="auto">Según el sistema</option><option value="day">Día</option><option value="night">Noche</option></select></label>
+<p>Configura las memorias antes de conducir. Si están vacías, aparecerán tus favoritas o recientes.</p>
+<div id="slots"></div>
+<label>Si pierdes cobertura, ofrecer este episodio<select id="reserve" data-key="reserve"></select></label>
+</details>
+<details><summary>Añadir emisora o podcast</summary>
+<input id="address" type="url" aria-label="Enlace HTTPS" placeholder="https://…">
+<input id="stationName" aria-label="Nombre de la emisora" placeholder="Nombre de la emisora">
+<button id="station">Guardar radio</button> <button id="feed">Seguir RSS</button>
+<p>Admite enlaces directos y listas M3U o PLS de señales alternativas si el servidor permite leerlas.</p>
+</details>
+<details><summary>Mi lista de música</summary>
+<label><input type="checkbox" data-key="shuffle"> Aleatorio</label>
+<label><input type="checkbox" data-key="repeat"> Repetir canción</label>
+<button id="playList">Reproducir selección</button><div id="songs"></div>
+</details>
+<details><summary>Marcadores y capítulos</summary>
+<button id="mark">Guardar posición del podcast</button><div id="marks"></div><div id="chapters"></div>
+</details>
+<details><summary>Copias y suscripciones</summary>
+<p>La copia incluye ajustes, favoritas, suscripciones, cola y progreso. Los audios permanecen en el dispositivo. Guarda la copia en privado.</p>
+<button id="backup">Exportar JSON</button> <button id="opml">Exportar OPML</button>
+<input type="file" id="portable" aria-label="Copia o suscripciones" accept=".json,.opml,.xml">
+<button id="importData">Importar JSON u OPML</button>
+</details>
+<button id="update" hidden>Actualizar Onda</button><details><summary>Qué está sonando</summary><label><input type="checkbox" data-key="metadata"> Consultar los títulos en emisoras Icecast compatibles</label><ol id="tracks"></ol></details><p id="usage"></p><small>Onda 1.6 · Datos de radio estimados solo para señales con tasa conocida. Incluye wifi.</small>
+<output id="feedback" aria-live="polite"></output>
+</dialog>
+<script src="tags.js?v=16"></script>
+<script src="fx.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
+
