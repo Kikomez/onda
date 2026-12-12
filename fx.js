@@ -53,7 +53,17 @@ Water.prototype={
       }
   },
   // pulso alrededor de un borde circular: la onda sale en anillo
-  ring(x,y,r,str){const n=Math.max(16,Math.round(r*TAU/(this.c*2.2)));for(let k=0;k<n;k++){const a=k/n*TAU;this.drop(x+Math.cos(a)*(r+this.c*1.6),y+Math.sin(a)*(r+this.c*1.6),str,this.c*1.8)}},
+  // pulso alrededor del borde; con «forma», cada punto empuja según la banda de frecuencias que le toca
+  ring(x,y,r,str,forma){const n=Math.max(16,Math.round(r*TAU/(this.c*2.2)));for(let k=0;k<n;k++){const a=k/n*TAU,f=forma?forma(a):1;if(f>.05)this.drop(x+Math.cos(a)*(r+this.c*1.6),y+Math.sin(a)*(r+this.c*1.6),str*f,this.c*1.8)}},
+  // el sonido «toca» el agua por el borde: graves por un lado, agudos por otro, y el reparto gira despacio
+  play(x,y,r,amt){
+    const n=12,rot=S.t*.22;
+    for(let k=0;k<n;k++){
+      const v=S.bins[(k*5+3)%64];
+      if(v>.32&&Math.random()<.22+v*.25){const a=k/n*TAU+rot+(Math.random()-.5)*.4;
+        this.drop(x+Math.cos(a)*(r+this.c*1.5),y+Math.sin(a)*(r+this.c*1.5),(v-.32)*amt,this.c*(1.4+v))}
+    }
+  },
   masks(list){this.m=list.map(([x,y,r])=>[this.sx(x),this.sy(y),r/this.c])},
   step(){
     const {w,h}=this;let a=this.a,b=this.b;const d=.987;
@@ -92,6 +102,7 @@ Water.prototype={
   }
 };
 // sombra y menisco de un objeto que flota
+const forma=a=>{const k=((a+S.t*.22)/TAU*64%64+64)%64|0;return .25+S.bins[k]*1.3};
 function floatShadow(x,y,r){
   const sg=g.createRadialGradient(x+r*.05,y+r*.09,r*.85,x+r*.05,y+r*.09,r*1.22);sg.addColorStop(0,'rgba(0,0,0,.55)');sg.addColorStop(1,'rgba(0,0,0,0)');
   g.fillStyle=sg;g.beginPath();g.arc(x+r*.05,y+r*.09,r*1.22,0,TAU);g.fill();
@@ -139,8 +150,9 @@ vinilo:{name:'Vinilo sobre el agua',desc:'Un disco que gira posado en un lago. L
     const R=L.r*1.5,wt=this.wt,ag=armGeo(R);
     wt.masks([[L.cx,L.cy,R+1],[ag.px,ag.py,ag.rb]]);
     if(S.on){
-      if(S.beat)wt.ring(L.cx,L.cy,R,5+S.lv*9);
-      const a=-S.spin*.9;wt.drop(L.cx+Math.cos(a)*(R+wt.c*1.4),L.cy+Math.sin(a)*(R+wt.c*1.4),.5+S.lv*.8,wt.c*1.6);
+      if(S.beat)wt.ring(L.cx,L.cy,R,(4+S.lv*8)*(.6+S.kick*.6),forma);
+      wt.play(L.cx,L.cy,R,9);
+      const a=-S.spin*.9;wt.drop(L.cx+Math.cos(a)*(R+wt.c*1.4),L.cy+Math.sin(a)*(R+wt.c*1.4),.4+S.lv*.7,wt.c*1.6);
     }
     wt.update(dt);wt.render();
     // pie del brazo, también en el agua
@@ -173,7 +185,8 @@ estanque:{name:'Estanque',desc:'La carátula flota en el agua. Cada golpe de la 
     const wt=this.wt,r=L.r;
     wt.masks([[L.cx,L.cy,r+1]]);
     if(S.on){
-      if(S.beat)wt.ring(L.cx,L.cy,r,6+S.lv*10);
+      if(S.beat)wt.ring(L.cx,L.cy,r,(5+S.lv*9)*(.6+S.kick*.6),forma);
+      wt.play(L.cx,L.cy,r,10);
       if(S.t>this.next){this.next=S.t+.9+rnd()*1.6;wt.drop(rnd()*W,rnd()*H,22+rnd()*18,wt.c*2)}
     }
     wt.update(dt);wt.render();

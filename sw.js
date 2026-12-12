@@ -1,7 +1,7 @@
 // Onda sin conexión: guarda una copia de la propia app para que abra en modo avión.
 // La app se pide primero a internet (así las actualizaciones llegan enseguida) y, si no hay red, sale de la copia.
 // El audio no pasa por aquí: lo descargado vive en el almacén del dispositivo (IndexedDB).
-const APP='onda-app-v3',IMG='onda-img-v1';
+const APP='onda-app-v4',IMG='onda-img-v1';
 const SHELL=['./','index.html','app.js','fx.js','tags.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 
 self.addEventListener('install',e=>{
