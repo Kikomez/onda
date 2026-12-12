@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='1.7.2',FECHA='2026-12-13';
-const NOVEDADES='El estado de la reproducción aparece centrado sobre el título, los botones de coche y ajustes son más grandes y el logo de cada emisora se ve mayor sobre un disco claro.';
+const VERSION='1.8',FECHA='2026-12-13';
+const NOVEDADES='Nuevo modo tocadiscos: la carátula reflejada en el agua con el vinilo girando (en Efecto visual). Etiqueta de disco impresa con el nombre, y Lámpara de lava, Neón y Polvo de estrellas rehechos con la tarjeta gráfica.';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null?d:JSON.parse(v)}catch{return d}},
@@ -84,10 +84,11 @@ let artTok=0;
 function loadArt(it){
   $('.amb').style.removeProperty('--cover');
   const tok=++artTok,url=safeImg(it.art||it.favicon),cover=isCover(it),ini=kindOf(it)==='file'&&!it.art?'♪':initials(it.pname||it.name);
-  S.art={img:null,ok:false,cover,initials:ini};
+  const k0=kindOf(it),title=k0==='pod'?it.pname||it.name:k0==='file'?(it.album||it.name):it.name,sub=k0==='pod'?'Podcast':k0==='file'?(it.artist||'Mi música'):'Radio en directo';
+  S.art={img:null,ok:false,cover,initials:ini,title,sub};
   const box=$('#art');box.className='art'+(cover?' cover':'');box.textContent=ini;
   if(!url)return;
-  const use=im=>{if(tok!==artTok)return;S.art={img:im,ok:true,cover,initials:ini};if(!cover){box.classList.add('logo');im.style.maxWidth=im.style.maxHeight=Math.max(48,Math.min(im.naturalWidth,im.naturalHeight)*4)+'px'}$('.amb').style.setProperty('--cover','url('+JSON.stringify(im.src)+')');im.alt='';box.textContent='';box.append(im);const h=imageHue(im);if(h!=null)setHue(h)};
+  const use=im=>{if(tok!==artTok)return;S.art={img:im,ok:true,cover,initials:ini,title,sub};if(!cover){box.classList.add('logo');im.style.maxWidth=im.style.maxHeight=Math.max(48,Math.min(im.naturalWidth,im.naturalHeight)*4)+'px'}$('.amb').style.setProperty('--cover','url('+JSON.stringify(im.src)+')');im.alt='';box.textContent='';box.append(im);const h=imageHue(im);if(h!=null)setHue(h)};
   const im=new Image();im.crossOrigin='anonymous';im.referrerPolicy='no-referrer';
   im.onload=()=>use(im);
   im.onerror=()=>{if(tok!==artTok)return;const i2=new Image();i2.referrerPolicy='no-referrer';i2.onload=()=>use(i2);i2.src=url};
@@ -1096,7 +1097,7 @@ for(const t in tabs)$('#'+t).addEventListener('click',()=>showTab(t));
 
 addEventListener('keydown',e=>{
   if($('#options').open||e.target.matches('input,select,textarea'))return;
-  if(e.key==='Escape'){libOpen(false);closeFx();carOpen(false);return}
+  if(e.key==='Escape'){libOpen(false);closeFx();carOpen(false);window.OndaDeck?.close();return}
   const pod=kindOf(cur)==='pod';
   if(e.code==='Space'){e.preventDefault();toggle()}
   else if(e.key==='ArrowRight')pod?skip(30):step(1);
@@ -1126,7 +1127,7 @@ showWake();holdWake();
 // color de la barra del sistema: el del fondo que se ve, para que no quede una franja oscura (o clara) encima
 function paintTheme(){
   requestAnimationFrame(()=>{
-    const el=carOn?$('#car'):document.body,c=getComputedStyle(el).backgroundColor;
+    const el=carOn?$('#car'):window.OndaDeck?.open?$('#deck'):document.body,c=getComputedStyle(el).backgroundColor;
     document.querySelector('meta[name=theme-color]').content=c&&c!=='rgba(0, 0, 0, 0)'?c:'#0d0f14';
   });
 }
@@ -1186,7 +1187,7 @@ function paintFxList(){
   const btn=f=>`<button class="fxo" data-fx="${f.id}" aria-pressed="${f.id===fx}"><i style="background:${fxSwatch(f.id)}"></i><span><b>${esc(f.name)}</b><span>${esc(f.desc)}</span></span></button>`;
   const used=new Set(FX_GROUPS.flatMap(g=>g[1]));
   const groups=[...FX_GROUPS,['Otros',FXS.map(f=>f.id).filter(id=>!used.has(id))]];
-  $('#fxList').innerHTML=groups.map(([t,ids])=>{const l=ids.map(id=>FXS.find(f=>f.id===id)).filter(Boolean);return l.length?`<h3 class="fxg">${t}</h3>${l.map(btn).join('')}`:''}).join('');
+  $('#fxList').innerHTML=(window.OndaDeck?`<button class="fxo deckRow" data-deck="1"><i style="background:radial-gradient(circle at 50% 68%,#e8875a 0 9%,#0b0b0e 10% 34%,transparent 35%),linear-gradient(#c96b3c 0 46%,#050507 47%)"></i><span><b>Tocadiscos · pantalla completa</b><span>La carátula grande reflejada en el agua, con el vinilo girando y tus discos a los lados.</span></span></button>`:'')+groups.map(([t,ids])=>{const l=ids.map(id=>FXS.find(f=>f.id===id)).filter(Boolean);return l.length?`<h3 class="fxg">${t}</h3>${l.map(btn).join('')}`:''}).join('');
 }
 const fxSwatch=id=>({horizonte:'linear-gradient(#2a4f8f 0 45%,#ffb27a 46% 52%,#3b3f5c 53% 70%,#1a1d2e 71%)',oceano:'radial-gradient(circle at 50% 38%,#ffd9a0 0 12%,transparent 13%),linear-gradient(#7aa6c9 0 45%,#0c3550 46%,#06192a)',espacio:'radial-gradient(circle at 45% 45%,#ffd6f0 0 6%,#b04fb8 18%,#3a1a5c 45%,#05040c 75%)',dial:'radial-gradient(circle,#e8875a 0 30%,#ffd08a 31% 52%,#c7cbd2 53% 58%,#4a2a14 59%)',ondas:'linear-gradient(135deg,var(--c1),var(--c2))',vinilo:'radial-gradient(circle,#e8e8ee 0 14%,#0b0b0e 15% 58%,#1d3b55 60%)',
   estanque:'radial-gradient(circle,var(--c1) 0 22%,#0e2233 24% 40%,#29506e 42% 46%,#0e2233 48%)',aurora:'linear-gradient(#0a0f2a 0 20%,#8a4bd8 30%,#2ee88f 50%,#06120f 62%,#0b1d26)',
@@ -1197,6 +1198,7 @@ $('#fxBtn').addEventListener('click',e=>{e.stopPropagation();openFx()});
 $('#fxClose').addEventListener('click',closeFx);
 $('#fxSheet').addEventListener('click',e=>{
   if(e.target===e.currentTarget){closeFx();return}
+  if(e.target.closest('[data-deck]')){closeFx();window.OndaDeck?.show();return}
   const b=e.target.closest('[data-fx]');if(!b)return;
   settings.pool=[];store.set('options',settings);$('#fxPool').querySelectorAll('input').forEach(x=>x.checked=false);
   fx=b.dataset.fx;store.set('fx',fx);applyFx();paintFxList();
@@ -1321,6 +1323,7 @@ const stage=$('.stage');
 let last=performance.now();
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(window.OndaDeck?.open){tick(dt);OndaDeck.draw(dt);requestAnimationFrame(frame);return}
   if(carOn||document.hidden||settings.style==='minimal'){setTimeout(()=>requestAnimationFrame(frame),200);return}
   tick(dt);
   if(fx==='ondas'||!window.OndaFX)drawOndas(now);
@@ -1328,6 +1331,17 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+/* ================= TOCADISCOS ================= */
+window.OndaDeck?.init(S,{
+  items:()=>{const seen=new Set([cur?.id]),out=[];for(const it of [...recents,...favs])if(it&&!seen.has(it.id)){seen.add(it.id);out.push(it)}return out.slice(0,16)},
+  play:it=>{const i=favs.findIndex(f=>f.id===it.id);if(i>=0)playAt(favs,i);else playRecent(it)},
+  toggle:()=>toggle(),
+  prev:()=>kindOf(cur)==='pod'?skip(-15):step(-1),
+  next:()=>kindOf(cur)==='pod'?skip(30):step(1),
+  kind:()=>kindOf(cur),
+  theme:()=>paintTheme(),
+});
 
 /* ================= ARRANQUE ================= */
 // recorte de emergencia si el almacenamiento se llena: menos episodios por podcast y menos progreso antiguo
@@ -1592,6 +1606,7 @@ setTimeout(()=>refreshSubs(),1500);
 openLink();
 const route=new URLSearchParams(location.search).get('modo');
 if(route==='coche')carOpen(true);
+if(route==='tocadiscos')window.OndaDeck?.show();
 if(route==='podcasts')showTab('tPod');
 if(route==='favoritas')showTab('tFav');
 })();

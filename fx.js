@@ -13,6 +13,7 @@ const hueOf=t=>{let h=0;for(const c of String(t))h=(h*31+c.charCodeAt(0))>>>0;re
 /* ---------- la carátula: logo de la emisora, portada del podcast o del disco ---------- */
 function art(x,y,r,rot=0){
   const A=S.art;
+  if(window.OndaLabel&&!(A.ok&&A.img&&(A.cover||Math.min(A.img.naturalWidth,A.img.naturalHeight)>=300))){OndaLabel(g,x,y,r,rot,S);return}
   g.save();g.translate(x,y);g.rotate(rot);g.beginPath();g.arc(0,0,r,0,TAU);g.clip();
   const im=A.ok&&A.img;
   let lg=g.createLinearGradient(-r,-r,r,r);lg.addColorStop(0,hsl(S.hue,48,68));lg.addColorStop(1,hsl(S.hue+48,38,40));
@@ -163,7 +164,7 @@ function glSetup(){
 }
 const VS='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 const HEAD=`precision highp float;
-uniform vec2 R;uniform float T,LV,K,DAY,SUN;uniform vec3 B,C1,C2,D;
+uniform vec2 R;uniform float T,LV,K,DAY,SUN;uniform vec3 B,C1,C2,D;uniform float BN[16];
 float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+vec2(1.,1.)),f.x),f.y);}
 float fbm(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<5;i++){v+=a*n2(p);p=m*p;a*=.5;}return v;}
@@ -176,7 +177,7 @@ function glProg(id,fs){
   const mk=(t,src)=>{const sh=gl.createShader(t);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh};
   const pr=gl.createProgram();gl.attachShader(pr,mk(gl.VERTEX_SHADER,VS));gl.attachShader(pr,mk(gl.FRAGMENT_SHADER,HEAD+fs));
   gl.bindAttribLocation(pr,0,'p');gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));
-  const u={};for(const n of ['R','T','LV','K','DAY','SUN','B','C1','C2','D'])u[n]=gl.getUniformLocation(pr,n);
+  const u={};for(const n of ['R','T','LV','K','DAY','SUN','B','C1','C2','D','BN'])u[n]=gl.getUniformLocation(pr,n);
   return glProgs[id]={pr,u};
 }
 // altura del sol según la hora local: 1 a mediodía, 0 al amanecer y al anochecer, negativa de noche
@@ -193,7 +194,41 @@ function glDraw(id,fs){
   gl.uniform3f(u.C1,c1[0]/255,c1[1]/255,c1[2]/255);gl.uniform3f(u.C2,c2[0]/255,c2[1]/255,c2[2]/255);
   gl.uniform3f(u.D,L.cx*k,(H-L.cy)*k,L.r*k);
   gl.uniform1f(u.SUN,sun);gl.uniform1f(u.DAY,Math.min(1,Math.max(0,sun*2.2+.25)));
+  if(u.BN){const bn=new Float32Array(16);for(let i=0;i<16;i++){let t=0;for(let j=0;j<4;j++)t+=S.bins[i*4+j];bn[i]=t/4}gl.uniform1fv(u.BN,bn)}
   gl.drawArrays(gl.TRIANGLES,0,3);
+  if(FX[id]?.pts)glPoints(k,c1,c2);
+}
+/* ---- partículas en la tarjeta gráfica: cada estrella calcula su órbita (rotación diferencial: las de dentro giran más deprisa) ---- */
+let ptsP=null,ptsBuf=null,ptsN=0;
+const VS_PTS=`precision highp float;attribute vec4 a;uniform vec2 R;uniform float T,LV,K;uniform vec3 D,C1,C2,B;varying vec3 vc;varying float va;
+void main(){
+  float r=a.x,ang=a.y+r*4.6+T*.11/(.18+r);
+  float rr=r*(1.+K*.07*(1.-r)+B.x*.05);
+  vec2 p=vec2(cos(ang),sin(ang)*.5)*rr*D.z*3.4;p.y+=a.z*D.z*.22*(1.-r*.7);
+  vec2 pos=D.xy+p;gl_Position=vec4(pos/R*2.-1.,0.,1.);
+  gl_PointSize=(1.+a.w*2.6)*(R.y/620.)*(1.+B.z*.5)+(r<.12?2.:0.);
+  vec3 core=vec3(1.,.9,.74);vc=mix(mix(core,C1*1.15+.1,smoothstep(.05,.4,r)),C2*1.1+.1,smoothstep(.45,1.,r)+a.w*.2);
+  va=(.25+.75*(1.-r))*(.55+LV*.7)*(.6+.4*sin(T*(1.+a.w*3.)+a.y*7.));
+}`;
+const FS_PTS=`precision highp float;varying vec3 vc;varying float va;void main(){vec2 q=gl_PointCoord-.5;float d=dot(q,q);gl_FragColor=vec4(vc*va*exp(-d*16.),1.);}`;
+function glPoints(k,c1,c2){
+  if(!ptsP){
+    const mk=(t,src)=>{const sh=gl.createShader(t);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh};
+    const pr=gl.createProgram();gl.attachShader(pr,mk(gl.VERTEX_SHADER,VS_PTS));gl.attachShader(pr,mk(gl.FRAGMENT_SHADER,FS_PTS));gl.bindAttribLocation(pr,0,'a');gl.linkProgram(pr);
+    if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));
+    const u={};for(const n of ['R','T','LV','K','D','C1','C2','B'])u[n]=gl.getUniformLocation(pr,n);ptsP={pr,u};
+    // tres brazos espirales con dispersión; el núcleo, más denso
+    ptsN=14000;const a=new Float32Array(ptsN*4),gauss=()=>(rnd()+rnd()+rnd()-1.5)/1.5;
+    for(let i=0;i<ptsN;i++){const r=Math.pow(rnd(),.62),arm=Math.floor(rnd()*3);
+      a[i*4]=r;a[i*4+1]=arm*TAU/3+gauss()*(.5*(1-r)+.18);a[i*4+2]=gauss();a[i*4+3]=rnd()}
+    ptsBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,ptsBuf);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);
+  }
+  const u=ptsP.u,avg=(x,y)=>{let t=0;for(let i=x;i<y;i++)t+=S.bins[i];return t/(y-x)};
+  gl.useProgram(ptsP.pr);gl.bindBuffer(gl.ARRAY_BUFFER,ptsBuf);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0);
+  gl.uniform2f(u.R,glc.width,glc.height);gl.uniform1f(u.T,S.t);gl.uniform1f(u.LV,S.lv);gl.uniform1f(u.K,S.kick);
+  gl.uniform3f(u.D,L.cx*k,(H-L.cy)*k,L.r*k);gl.uniform3f(u.C1,c1[0]/255,c1[1]/255,c1[2]/255);gl.uniform3f(u.C2,c2[0]/255,c2[1]/255,c2[2]/255);
+  gl.uniform3f(u.B,avg(0,8),avg(8,28),avg(28,64));
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.drawArrays(gl.POINTS,0,ptsN);gl.disable(gl.BLEND);
 }
 
 // Océano: el sol (o la luna) está detrás de la carátula; su reflejo cruza el mar
@@ -328,6 +363,78 @@ void main(){
   gl_FragColor=vec4(tone(col)*vig(uv),1.);
 }`;
 
+
+// Lámpara de lava: burbujas de cera unidas con la «unión suave» de Inigo Quilez, iluminadas como cera brillante
+const FS_LAVA=`
+float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+float field(vec2 p,float asp){
+  float d=p.y-.035;d=smin(d,.97-p.y,.12);
+  for(int i=0;i<9;i++){
+    float fi=float(i),hh=fract(sin(fi*12.9)*43758.5);
+    vec2 c=vec2(asp*(.5+.34*sin(T*.035*(1.+hh)+fi*2.1)),.5+.47*sin(T*.045*(.7+hh*.6)+fi*1.7));
+    float r=.055+.04*hh+LV*.022+B.x*.018;
+    d=smin(d,length(p-c)-r,.17);
+  }
+  return d;
+}
+void main(){
+  vec2 fc=gl_FragCoord.xy,p=fc/R.y;float asp=R.x/R.y;
+  float d=field(p,asp),e=2./R.y;
+  #define HT(x) (1.-pow(1.-clamp(-(x)/.09,0.,1.),2.))
+  float h0=HT(d),hx=HT(field(p+vec2(e,0.),asp)),hy=HT(field(p+vec2(0.,e),asp));
+  vec2 gr=vec2(hx-h0,hy-h0)/e*.045;
+  vec3 liq=mix(vec3(.02,.015,.03),C2*.12,p.y);
+  vec3 col=liq+C1*.28*exp(-max(d,0.)*14.);           // resplandor de la cera en el líquido
+  if(d<0.){
+    float th=h0;
+    vec3 n=normalize(vec3(-gr,1.));
+    vec3 l=normalize(vec3(-.45,.6,.65)),h=normalize(l+vec3(0.,0.,1.));
+    float df=max(dot(n,l),0.),sp=pow(max(dot(n,h),0.),48.),rim=pow(1.-n.z,2.);
+    vec3 wax=mix(C1,C2,smoothstep(.1,.9,p.y));
+    col=wax*(.18+.75*df)+wax*th*.35+vec3(1.,.95,.9)*sp*.9+C1*rim*.5;
+  }
+  float gx=abs(p.x/asp-.5);col+=vec3(.6,.7,.9)*smoothstep(.47,.5,gx)*.08;   // reflejo del cristal en los bordes
+  gl_FragColor=vec4(tone(col)*vig(fc/R),1.);
+}`;
+
+// Neón: un tubo de neón que dibuja el espectro alrededor de la carátula, con brillo gaussiano, colores separados y un suelo que lo refleja
+const FS_NEON=`
+float band(float x){float v=0.;for(int i=0;i<16;i++){v+=BN[i]*max(0.,1.-abs(float(i)-x));}return v;}
+float tube(vec2 q,float sh){
+  float a=atan(q.x,q.y),m=abs(a)/3.14159*15.;            // simétrico respecto al eje vertical
+  float rr=D.z*(1.14+.9*band(m+sh));
+  float dist=abs(length(q)-rr);
+  return smoothstep(2.2,0.,dist)*1.6+exp(-dist*dist/(D.z*D.z*.012))*.9+exp(-dist/(D.z*.35))*.25;
+}
+void main(){
+  vec2 fc=gl_FragCoord.xy;float fy=D.y-D.z*2.35;
+  vec3 col=mix(vec3(.01,.0,.03),vec3(.05,.01,.09),fc.y/R.y);
+  vec2 o=vec2(cos(T*.7),sin(T*.7))*(1.+K*D.z*.06);
+  vec2 q=fc;bool fl=fc.y<fy;
+  if(fl)q.y=2.*fy-fc.y;
+  vec3 neon=vec3(tube(q-D.xy+o,0.)*C1.r,tube(q-D.xy,.15)*C1.g,tube(q-D.xy-o,.3)*C1.b)*1.2+vec3(tube(q-D.xy,0.))*C2*.35;
+  float ring=exp(-abs(length(q-D.xy)-D.z*1.04)/1.5)*(.5+K*.8);neon+=vec3(1.)*ring*.5;
+  if(fl){
+    float zz=1./max((fy-fc.y)/R.y,.002),xw=(fc.x-D.x)/R.y*zz;
+    float gxl=abs(fract(xw*1.2)-.5),gzl=abs(fract(zz*.6+T*.35)-.5);
+    float grid=exp(-gxl*R.y/zz*.9)+exp(-gzl*20.);
+    col=vec3(.01,0.,.02)+C2*grid*.5*exp(-zz*.06)+neon*.35*exp(-(fy-fc.y)/R.y*4.);
+    col+=C1*exp(-abs(fc.y-fy)*.15)*.6;
+  }else col+=neon+C1*exp(-abs(fc.y-fy)*.08)*.15;
+  gl_FragColor=vec4(tone(col)*vig(fc/R),1.);
+}`;
+
+// Polvo de estrellas: fondo con nebulosa tenue y núcleo; las estrellas son partículas (ver glPoints)
+const FS_POLVO=`
+void main(){
+  vec2 fc=gl_FragCoord.xy,uv=(fc-D.xy)/R.y;
+  float n=fbm(uv*2.2+vec2(T*.01,0.));
+  vec3 col=vec3(.006,.006,.018)+C2*.06*n*n+C1*.05*smoothstep(.4,.9,fbm(uv*1.4-T*.008));
+  float d=length(vec2(uv.x,uv.y*2.))*R.y/D.z;
+  col+=vec3(1.,.88,.7)*exp(-d*1.1)*(.35+K*.25)+C1*exp(-d*.45)*.18;
+  gl_FragColor=vec4(tone(col),1.);
+}`;
+
 /* ---------- Radio analógica: dial de una radio antigua alrededor de la carátula ---------- */
 function woodCloth(){
   const o=document.createElement('canvas');o.width=Math.round(W*DPR);o.height=Math.round(H*DPR);const c=o.getContext('2d');c.scale(DPR,DPR);
@@ -457,7 +564,7 @@ vinilo:{name:'Vinilo sobre el agua',desc:'Un disco que gira posado en un lago. L
       g.beginPath();g.arc(0,0,R*(.5+.09*i),i*1.14,i*1.14+.14);g.stroke();
     }
     g.restore();
-    art(L.cx,L.cy,R*.41,S.spin);
+    (window.OndaLabel?(x,y,r,a)=>OndaLabel(g,x,y,r,a,S):art)(L.cx,L.cy,R*.41,S.spin);
     g.beginPath();g.arc(L.cx,L.cy,R*.028,0,TAU);g.fillStyle='#0b0b0e';g.fill();
     // brazo: en reposo fuera del disco; sonando, sobre el surco que toca
     const rest=Math.PI/2-.08,target=S.hasItem?needleAngle(R,Math.min(1,Math.max(0,S.prog??0))):rest;
@@ -507,11 +614,11 @@ aurora:{name:'Aurora boreal',desc:'Cortinas de luz con rayos que se mueven con l
     art(L.cx,L.cy,L.r);
   }},
 
-polvo:{name:'Polvo de estrellas',desc:'Una galaxia de partículas orbita la carátula; los graves la empujan hacia fuera y cada estrella deja estela.',
+polvo:{name:'Polvo de estrellas',desc:'Una galaxia de catorce mil estrellas con tres brazos espirales gira alrededor de la carátula; los graves la expanden.',fs:FS_POLVO,pts:true,over(){art(L.cx,L.cy,L.r)},
   init(){const n=W*H>500000?900:650;this.p=[[],[],[]];
     for(let i=0;i<n;i++)this.p[i%3].push({a:rnd()*TAU,d:L.r*1.25+rnd()**1.6*Math.max(W,H)*.55,s:rnd()});
     g.fillStyle='#04050a';g.fillRect(0,0,W,H)},
-  draw(dt){
+  fallback(dt){
     const {hue,kick,lv}=S;
     g.globalCompositeOperation='source-over';g.fillStyle='rgba(4,5,10,.2)';g.fillRect(0,0,W,H);
     g.globalCompositeOperation='lighter';
@@ -525,9 +632,9 @@ polvo:{name:'Polvo de estrellas',desc:'Una galaxia de partículas orbita la car�
     g.globalCompositeOperation='source-over';art(L.cx,L.cy,L.r);
   }},
 
-neon:{name:'Neón cromático',desc:'Un ecualizador circular de neón en tres colores que se separan con cada golpe y vuelven a juntarse en blanco.',
+neon:{name:'Neón',desc:'Un tubo de neón dibuja la música alrededor de la carátula, con sus colores separándose en cada golpe y reflejado en un suelo de cuadrícula.',fs:FS_NEON,over(){art(L.cx,L.cy,L.r*.92)},
   init(){},
-  draw(){
+  fallback(){
     const {hue,kick,t,bins}=S,N=96;
     g.globalCompositeOperation='source-over';g.fillStyle='#030305';g.fillRect(0,0,W,H);
     g.globalCompositeOperation='lighter';g.lineCap='round';
@@ -542,10 +649,10 @@ neon:{name:'Neón cromático',desc:'Un ecualizador circular de neón en tres col
     g.globalCompositeOperation='source-over';art(L.cx,L.cy,L.r*.92);
   }},
 
-lava:{name:'Lámpara de lava',desc:'Burbujas de cera de los colores de la emisora que suben, se funden y se separan; los graves las hinchan.',
+lava:{name:'Lámpara de lava',desc:'Cera brillante que sube, se funde y se separa con luz y reflejos; los graves la hinchan.',fs:FS_LAVA,over(){art(L.cx,L.cy,L.r)},
   init(){this.o=document.createElement('canvas');const w=this.w=96,h=this.h=Math.max(48,Math.round(96*H/W));this.o.width=w;this.o.height=h;
     this.c=this.o.getContext('2d');this.img=this.c.createImageData(w,h);this.hue=-1},
-  draw(){
+  fallback(){
     const {hue,t,lv}=S,w=this.w,h=this.h,d=this.img.data;
     if(this.hue!==hue){this.hue=hue;this.A=hslRgb(hue,85,58);this.B=hslRgb(hue+55,85,52);this.G=hslRgb(hue+200,45,7);this.G2=hslRgb(hue,50,14)}
     const bl=[];for(let i=0;i<8;i++){const rr=(.1+.035*Math.sin(i*1.9)+lv*.035)*w;

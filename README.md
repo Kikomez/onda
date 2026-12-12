@@ -17,6 +17,7 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 - `index.html` — diseño y estilos.
 - `app.js` — reproductor, radio, podcasts y archivos.
 - `fx.js` — efectos a pantalla completa (el agua es una simulación de ondas).
+- `deck.js` — modo tocadiscos y etiqueta de los vinilos.
 - `tags.js` — lectura de etiquetas y carátulas de los ficheros locales.
 - `sw.js` — copia de la app para abrirla sin conexión.
 - `muestras.html` — página de muestras de efectos.
@@ -24,6 +25,12 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 ## Instalar en el iPhone
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
+
+## Onda 1.8 (13-12-2026)
+
+- **Tocadiscos** (primera opción de «Efecto visual», o `?modo=tocadiscos`): la carátula grande con su reflejo en un agua oscura que se ondula con la música, el vinilo girando con su aguja y, a los lados, los lomos de tus favoritas y recientes (tócalos para escucharlos). Toca el agua para lanzar ondas.
+- La etiqueta de los vinilos es papel impreso con el nombre y «33⅓»; si hay una portada buena (podcasts, tus canciones o logos grandes), se ve la portada.
+- Lámpara de lava, Neón y Polvo de estrellas, rehechos con la tarjeta gráfica: cera iluminada que se funde (unión suave de Inigo Quilez), tubo de neón con brillo y suelo reflectante, y una galaxia de catorce mil estrellas.
 
 ## Onda 1.7.2 (13-12-2026)
 
@@ -58,7 +65,7 @@ Las actualizaciones llegan solas: al abrir Onda con conexión se carga lo public
 **Cada actualización publicada lleva una versión y una fecha nuevas.** Antes de subir a `main`, cambia a la vez:
 
 1. `app.js` → `VERSION`, `FECHA` (AAAA-MM-DD) y `NOVEDADES` (una o dos frases para el aviso).
-2. `index.html` → el número `?v=` de `preferences.css`, `tags.js`, `fx.js` y `app.js`.
+2. `index.html` → el número `?v=` de `preferences.css`, `tags.js`, `fx.js`, `deck.js` y `app.js`.
 3. `sw.js` → `APP` (`onda-app-vNN`) y los mismos `?v=` en `SHELL`.
 4. Este README → el apartado de la versión con su fecha.
 
