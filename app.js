@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.3.4',FECHA='2026-12-12';
-const NOVEDADES='Otro intento con la pantalla bloqueada: al reanudar una emisora, Onda vuelve a pedir el directo sobre el mismo reproductor. Si aún falla, en Ajustes, «Registro de reproducción», puedes copiar lo que ha pasado.';
+const VERSION='2.3.5',FECHA='2026-12-12';
+const NOVEDADES='Con la pantalla bloqueada, el botón de reproducir reanuda la emisora con lo que ya había recibido, porque el iPhone no deja abrir una conexión nueva hasta que vuelves a mirar el teléfono.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -296,7 +296,17 @@ function msHandlers(k){
   if(!('mediaSession' in navigator))return;
   const ms=navigator.mediaSession,set=(a,f)=>{try{ms.setActionHandler(a,f)}catch{}};
   const seekto=e=>{if(audio&&isFinite(audio.duration)){audio.currentTime=e.seekTime;posState(true)}};
-  set('play',()=>{logEv('sistema: play');if(playing)return;if(kindOf(cur)==='radio'&&audio&&reconT==null&&online()&&resumeLive('botón del sistema'))return;toggle()});
+  set('play',()=>{logEv('sistema: play');if(playing)return;
+    if(kindOf(cur)==='radio'&&audio&&reconT==null){
+      // con la pantalla bloqueada el iPhone no deja abrir una conexión nueva hasta que vuelves a mirar el teléfono:
+      // se reanuda lo que el reproductor ya tiene recibido (sigue la conexión, unos segundos por detrás del directo);
+      // sólo si no le queda nada se vuelve a pedir el directo
+      if(audio.readyState>=2&&audio.src){const a=audio;a._pausedAt=0;wantPlay=true;lastProg=Date.now();logEv('reanudar con lo recibido','botón del sistema');
+        if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';
+        a.play().then(()=>logEv('play() aceptado'),e=>{logEv('play() rechazado',e.name);if(online())resumeLive('sin lo recibido')});return}
+      if(online()&&resumeLive('botón del sistema'))return;
+    }
+    toggle()});
   set('pause',()=>{logEv('sistema: pausa');reconT!=null?cancelReconnect():audio?.pause()});
   const pr=window.OndaProg?.active();
   if(k==='pod'){set('previoustrack',pr?()=>step(-1):null);set('nexttrack',pr?()=>step(1):null);set('seekbackward',()=>skip(-15));set('seekforward',()=>skip(30));set('seekto',seekto)}
@@ -345,7 +355,11 @@ function start(it,mode,src){
   a.addEventListener('pause',()=>{if(a.ended||a._finished||a._outro||a._reloading)return;wantPlay=false;a._pausedAt=Date.now();setState(false,'En pausa');if(k==='pod')saveCur()},o);
   a.addEventListener('play',()=>{
     // una emisora pausada que se reanuda sin Onda (botón de la pantalla bloqueada, auriculares, coche): conectar de nuevo al directo
-    if(k==='radio'&&!wantPlay&&a._pausedAt&&Date.now()-a._pausedAt>1500&&cur===it)resumeLive('reanudada fuera de Onda');
+    if(k==='radio'&&!wantPlay&&a._pausedAt&&Date.now()-a._pausedAt>1500&&cur===it){
+      // si aún tiene audio recibido, que siga con él (con la pantalla bloqueada no se puede abrir otra conexión); si no, el directo
+      if(a.readyState>=2){a._pausedAt=0;wantPlay=true;lastProg=Date.now();logEv('reanudar con lo recibido','reanudada fuera de Onda')}
+      else resumeLive('reanudada fuera de Onda');
+    }
   },o); // al terminar también llega «pause»: no es que el usuario haya parado
   a.addEventListener('timeupdate',()=>{if(a.currentTime!==lastT){lastT=a.currentTime;lastProg=Date.now()}onTime(a);window.OndaProg?.tick()},o);
   a.addEventListener('ended',()=>{
