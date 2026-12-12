@@ -293,3 +293,40 @@ html.fx .tripBar{background:rgb(0 0 0/.38);color:#eef0f5}
 #stationBadge{max-width:calc(100% - 115px);font-size:.84rem;font-weight:700}
 #stationBadge img,#dkLive img,#carLogo img{width:1.75em;height:1.75em;object-fit:contain;vertical-align:middle;padding:2px;background:#fff;border-radius:26%;margin-right:6px}
 #carLogo img{width:2.5rem;height:2.5rem;float:left;margin-right:10px}
+
+/* Biblioteca y programación */
+.lib .seg{grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;padding:3px;container-type:inline-size}
+.lib .seg button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 0;font-size:clamp(.65rem,3.55cqi,.84rem);white-space:nowrap;min-height:54px}
+.seg button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#progCard{display:grid;gap:14px;margin:18px 0}
+#progCard .pcard{margin:0;padding:16px;background:linear-gradient(125deg,color-mix(in srgb,var(--c1) 14%,transparent),transparent),var(--hi)}
+#progCard .tcard{background:linear-gradient(125deg,color-mix(in srgb,var(--c2) 16%,transparent),transparent),var(--hi)}
+#progCard .pbtns{flex-wrap:wrap}
+#progCard .pill{min-height:44px}
+.stRow .pchip{padding:4px}
+#returnNotice{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:110;max-width:94vw;background:#192335;color:white;box-shadow:0 6px 24px #0004;border-radius:22px;padding:14px 18px;font-size:.86rem;white-space:nowrap}
+#returnNotice b{color:#86e5e2;margin-left:16px}
+.driving #returnNotice{display:none}
+#storagePanel small,#profileInfo{display:block;color:var(--mute);line-height:1.45;margin:8px 0}
+#spaceInfo{font-size:.875rem;line-height:1.9;margin:12px 0;font-variant-numeric:tabular-nums}
+#spaceInfo div{display:flex;justify-content:space-between}
+#spaceInfo meter{display:block;width:100%;height:14px;accent-color:var(--c1)}
+/* La portada no desplaza los mandos ni necesita interacción. */
+.carNow{display:flex;align-items:center;text-align:left;gap:14px;min-width:0}
+.carText{min-width:0;flex:1}
+.carVisual{position:relative;flex:none}
+.carVisual:has(#carArt[hidden]){display:none}
+#carArt{width:clamp(64px,21vmin,112px);aspect-ratio:1;border-radius:20%;overflow:hidden;background:white}
+#carArt img{display:block;width:100%;height:100%;object-fit:contain;padding:7%}
+#carArt.album img{object-fit:cover;padding:0}
+#carLogo{display:none}
+#carArt.album+#carLogo:not(:empty){display:block;position:absolute;right:-5px;bottom:-4px}
+#carLogo img{float:none;display:block;width:clamp(24px,8vmin,36px);height:auto;aspect-ratio:1;margin:0;box-shadow:0 2px 6px #0005}
+@media (orientation:landscape) and (max-height:540px){
+ #carArt{width:clamp(52px,18vh,84px)}
+ .carNow{gap:11px}
+}
+#progCard .pcard>div:not(.pbtns)>span{white-space:normal;line-height:1.4;margin-top:3px}
+#progCard .pcard>div>b{overflow-wrap:anywhere}
+@container (max-width:275px){.lib .seg button{font-size:.6rem}}
+.plogo svg{fill:none;stroke:currentColor}

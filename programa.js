@@ -173,7 +173,7 @@ function choose(c){
   const ev=prompt.ev;
   if(c==='change'){prompt.choice='change';$('#pAlert').hidden=true;app.duck(false);if(Date.now()>=ev.at)resolve();return}
   closePrompt();prompt=null;
-  if(c==='keep'){run.paused=true;run.skipped=ev.i;app.msg(`Sigues con lo que sonaba. «Volver» pone ${label(blocks()[ev.i])}.`)}
+  if(c==='keep'){run.paused=true;run.skipped=ev.i;notice()}
   else{run.waitFor=ev.i;app.msg(`Al terminar lo que suena, pondré ${label(blocks()[ev.i])}.`)}
   saveRun();paint();
 }
@@ -206,7 +206,7 @@ function tick(){
       run.fired={...(run.fired||{}),[key]:1};const ks=Object.keys(run.fired);if(ks.length>40)delete run.fired[ks[0]];saveRun();
       if(!playing){run.skipped=ev.i;run.paused=true;saveRun();paint();return}           // nada sonando: queda para «Volver»
       const b=blocks()[ev.i],c=app.cur();
-      if((b.t==='radio'&&c?.id===b.station?.id)||run.i===ev.i&&!run.paused){if(dt<=0)play(ev.i,{at:ev.at});else setTimeout(()=>play(ev.i,{at:ev.at}),dt);return}
+      if((b.t==='radio'&&c?.id===b.station?.id)||run.i===ev.i&&!run.paused){if(dt<=0)play(ev.i,{at:ev.at});else{const owner=run;setTimeout(()=>{if(run===owner&&run.on&&!run.paused)play(ev.i,{at:ev.at})},dt)}return}
       if(dt<-2000){play(ev.i,{at:ev.at});return}   // aviso tardío (la app estaba parada): la opción por defecto
       openPrompt(ev,key);return;                     // con la pantalla bloqueada no se ve la tarjeta, pero sí el título y ⏭ ⏮ del reproductor
     }
@@ -215,34 +215,40 @@ function tick(){
 }
 setInterval(()=>{if(document.visibilityState==='visible')tick()},400);
 
-/* ---------- lo que se ve: ficha en Favoritas, etiqueta junto al estado y ficha del modo coche ---------- */
+/* ---------- lo que se ve: ficha en Mi Onda, etiqueta junto al estado y ficha del modo coche ---------- */
 function logoHtml(size,p=P()){
   if(!p)return '';
   if(p===trip)return tripLogo(size,p.hue);
   return p.logo?`<i class="plogo" style="width:${size}px;height:${size}px"><img src="${esc(p.logo)}" alt=""></i>`
     :`<i class="plogo" style="width:${size}px;height:${size}px;background:linear-gradient(140deg,hsl(${p.hue} 70% 58%),hsl(${(p.hue+40)%360} 65% 42%))">${esc((p.name||'?').trim().slice(0,1).toUpperCase())}</i>`;
 }
+let noticeTimer;
+function notice(){
+  const el=$('#returnNotice');
+  el.querySelector('span').textContent=isTrip()?'Viaje en pausa':'Mi emisora en pausa';
+  el.hidden=false;clearTimeout(noticeTimer);
+  noticeTimer=setTimeout(()=>el.hidden=true,8000);
+}
 function paint(){
+  if(!run?.on||!run.paused)$('#returnNotice').hidden=true;
   const card=$('#progCard');
   if(card){
     const emOn=run?.on&&!isTrip();
-    card.innerHTML=(em?`<div class="pcard">${logoHtml(52,em)}<div><b>${esc(em.name)}</b><span>${emOn?(run.paused?'En pausa':'Sonando · '+esc(label(blocks()[run.i]))):'Tu emisora: radio, podcasts y tu música'}</span></div>
-      <div class="pbtns"><button class="pill on" data-prog="play">${emOn&&!run.paused?'▶ Sonando':emOn?'↩ Volver':'▶ Escuchar'}</button><button class="pill" data-prog="edit">Editar</button></div></div>`
-      :`<div class="pcard nuevo"><i class="plogo" style="width:52px;height:52px;background:linear-gradient(140deg,var(--c1),var(--c2))">📻</i><div><b>Crea tu emisora</b><span>Mezcla radio, podcasts y tu música a tu gusto</span></div><div class="pbtns"><button class="pill on" data-prog="edit">Crear mi emisora</button></div></div>`)+tripCard();
+    const ev=emOn&&em?nextEvent():null;
+    const upcoming=ev&&ev.at>Date.now()?'<span>Próximo horario · '+clock(ev.at)+' · '+esc(label(blocks()[ev.i]))+'</span>':'';
+    card.innerHTML=(em?`<div class="pcard">${logoHtml(52,em)}<div><b>${esc(em.name)}</b><span>${emOn?(run.paused?'En pausa':'Sonando · '+esc(label(blocks()[run.i]))):'Tu emisora: radio, podcasts y tu música'}</span>${upcoming}</div>
+      <div class="pbtns"><button class="pill on" data-prog="play">${emOn&&!run.paused?'▶ Sonando':emOn?'Reanudar':'▶ Escuchar'}</button><button class="pill" data-prog="edit">Editar</button>${emOn?'<button class="pill" data-prog="stop">Detener</button>':''}</div></div>`
+      :`<div class="pcard nuevo"><i class="plogo" style="width:52px;height:52px;background:linear-gradient(140deg,var(--c1),var(--c2))"><svg aria-hidden="true" viewBox="0 0 24 24" width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg></i><div><b>Crea tu emisora</b><span>Mezcla radio, podcasts y tu música a tu gusto</span></div><div class="pbtns"><button class="pill on" data-prog="edit">Crear mi emisora</button></div></div>`)+tripCard();
   }
   paintTripBar();
   const chip=$('#pChip');
   if(chip){
-    if(!P()||!run?.on){chip.hidden=true}
+    if(!P()||!run?.on||run.paused||isTrip()){chip.hidden=true}
     else{
       chip.hidden=false;
-      const sk=run.skipped!=null?blocks()[run.skipped]:null;
-      const nm=P().name;
-      chip.className='pchip'+(run.paused&&run.waitFor==null?' back':'');
-      chip.innerHTML=logoHtml(22)+`<span>${run.waitFor!=null?`${esc(nm)} · al terminar: ${esc(label(blocks()[run.waitFor]))}`
-        :run.paused?`Volver ${isTrip()?'al viaje':'a '+esc(nm)}${sk?' · '+esc(label(sk))+(sk.at?' '+esc(atText(sk.at).replace(/^a las /,'')):''):''}`
-        :run.arrived?`${esc(nm)} · has llegado`:`${esc(nm)} · ${esc(label(blocks()[run.i]))}`}</span>`;
-      chip.setAttribute('aria-label',run.paused?(isTrip()?'Volver al viaje':'Volver a la programación'):isTrip()?'Ver el plan del viaje':'Ver Mi emisora');
+      chip.className='pchip';
+      chip.innerHTML=logoHtml(22);
+      chip.setAttribute('aria-label','Ver Mi emisora · '+P().name);
     }
   }
   app?.paintCar();
@@ -398,7 +404,7 @@ function blen(b){
 }
 const bkind=b=>b.at?'fix':b.t==='music'?'mus':b.t==='ep'||b.t==='podcast'?'pod':'rad';
 const bmb=b=>b.t==='radio'?blen(b)/60*MBmin(KBs(b.station)):b.t==='ep'&&app.dlState(b.ep.id)!=='ok'?blen(b)/60*EP_MBMIN:0;
-const tripLogo=(size,hue=TRIP_HUE)=>`<i class="plogo" style="width:${size}px;height:${size}px;background:linear-gradient(140deg,hsl(${hue} 70% 58%),hsl(${(hue+40)%360} 65% 42%));font-size:${Math.round(size*.46)}px">↗</i>`;
+const tripLogo=(size,hue=TRIP_HUE)=>`<i class="plogo" style="width:${size}px;height:${size}px;background:linear-gradient(140deg,hsl(${hue} 70% 58%),hsl(${(hue+40)%360} 65% 42%));font-size:${Math.round(size*.46)}px"><svg aria-hidden="true" viewBox="0 0 24 24" width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 20 9 4h6l5 16M12 5v4m0 3v3m0 3v4"/></svg></i>`;
 const tripName=c=>c.name?.trim()||`Viaje de ${fmtMin(c.dur*60)}`;
 let viajes=st.get('viajes',[]);      // hasta 5 viajes guardados; el último usado, primero
 let tc=null,tmode='form',tplan=null,tdel=false,askT=0,barT=0,tpoll=0;
@@ -554,7 +560,7 @@ function endTrip(){
 function overData(b){const c=trip.cfg;if(!(c.data>0))return true;return (c.data-(run.mb||0))>=blen(b)/60*MBmin(KBs(b.station))}
 function b2music(b){const songs=songPicker()(blen(b));return songs.length?{t:'music',songs,at:b.at}:{...b,_over:1}}
 
-/* ---------- lo que se ve: barra del viaje, ficha en Favoritas y en el modo coche ---------- */
+/* ---------- lo que se ve: barra del viaje, ficha en Mi Onda y en el modo coche ---------- */
 function curPos(){                  // segundos de plan ya sonados (para el marcador de la barra)
   const L=trip.blocks.map(blen);let s=0;
   if(run.i==null)return 0;
@@ -575,13 +581,13 @@ function nextText(){
 function leftText(){return run.arrived?'Has llegado':`Quedan ${fmtMin((trip.arrive-Date.now())/1000)}`}
 function paintTripBar(){
   const el=$('#tripBar');if(!el)return;
-  if(!isTrip()){el.hidden=true;el.innerHTML='';return}
+  if(!isTrip()||run.paused){el.hidden=true;el.innerHTML='';return}
   el.hidden=false;
-  el.innerHTML=`<button class="tbtop" data-trip="plan" aria-label="Ver el plan del viaje"><b>${leftText()}</b><span>Llegada ${clock(trip.arrive)}</span></button>${barHtml()}<p class="tnx">${nextText()}</p>`;
+  el.innerHTML=`<button class="tbtop" data-trip="plan" aria-label="Ver el plan del viaje"><b>${leftText()}</b><span>Llegada ${clock(trip.arrive)}</span></button>${barHtml()}`;
 }
 function tripCard(){
   if(isTrip())return `<div class="pcard tcard">${tripLogo(52)}<div><b>${esc(trip.name)}</b><span>${leftText()} · llegada ${clock(trip.arrive)}</span></div>${barHtml()}
-    <div class="pbtns">${run.paused?'<button class="pill on" data-trip="volver">↩ Volver al viaje</button>':''}<button class="pill${run.paused?'':' on'}" data-trip="plan">Ver el plan</button></div></div>`;
+    <div class="pbtns">${run.paused?'<button class="pill on" data-trip="volver">Reanudar viaje</button>':''}<button class="pill${run.paused?'':' on'}" data-trip="plan">Ver el plan</button></div></div>`;
   return `<div class="pcard tcard">${tripLogo(52)}<div><b>Onda Viaje</b><span>${viajes.length?'Último: '+esc(tripName(viajes[0])):'Música, radio y podcasts para un trayecto'}</span></div>
     <div class="pbtns"><button class="pill on" data-trip="new">Preparar un viaje</button></div></div>`;
 }
@@ -709,7 +715,7 @@ function renderTrip(soft){
       ${barHtml()}
       ${planListHtml(list,from,Date.now()-(blen(cur)-rem)*1000,true)}
       <div class="pfoot"><div class="padd"><button class="pill" data-tv="ext" data-m="15">+15 min</button><button class="pill" data-tv="ext" data-m="30">+30 min</button><button class="pill" data-tv="ext" data-m="60">+1 h</button></div>
-      ${run.paused?'<button class="btn" data-tv="volver">↩ Volver al viaje</button>':''}
+      ${run.paused?'<button class="btn" data-tv="volver">Reanudar viaje</button>':''}
       <button class="lnk" data-tv="end">${tdel?'¿Seguro? Toca otra vez':'Terminar el viaje'}</button></div>`;
   }
   if(soft&&y!=null)box.closest('[role=dialog]').scrollTop=y;
@@ -799,7 +805,7 @@ window.OndaProg={
     $('#progSheet').addEventListener('click',e=>{if(e.target===e.currentTarget)closeEditor()});
     document.addEventListener('click',e=>{
       const p=e.target.closest('[data-prog]');
-      if(p){if(p.dataset.prog==='edit')openEditor();else if(!(run?.on&&!isTrip()&&!run.paused))(run?.on&&!isTrip()?volver():start());return}
+      if(p){if(p.dataset.prog==='stop')stopProg();else if(p.dataset.prog==='edit')openEditor();else if(!(run?.on&&!isTrip()&&!run.paused))(run?.on&&!isTrip()?volver():start());return}
       const tp=e.target.closest('[data-trip]');if(tp){onTripCard(tp.dataset.trip);return}
       if(e.target.closest('#pChip')){run?.paused?volver():isTrip()?openTrip('live'):openEditor();return}
       if(e.target.closest('[data-volver]'))volver();
@@ -824,7 +830,7 @@ window.OndaProg={
     next();return true;
   },
   // el usuario ha elegido algo a mano: la programación queda en pausa, con «Volver»
-  onManual(it){if(!run?.on||it?._prog||run.paused)return;run.paused=true;saveRun();paint()},
+  onManual(it){if(!run?.on||it?._prog||run.paused)return;run.paused=true;saveRun();paint();notice()},
   // «anterior» y «siguiente» pasan de bloque (o, en una canción de un bloque de música, de canción)
   step(d){
     if(prompt){choose(d>0?'change':'keep');return true}
@@ -836,7 +842,7 @@ window.OndaProg={
   carChip(){
     if(!P()||!run?.on)return '';
     const t=isTrip()?carTrip():'';
-    if(!run.paused)return t;
+    if(!run.paused||!isTrip())return t;
     return t+`<button class="carVolver" data-volver="1" style="--ph:${P().hue}"><span>↩ Volver ${isTrip()?'al viaje':'a la programación'}</span><small>${esc(P().name)}${run.skipped!=null?' · '+esc(label(blocks()[run.skipped])):''}</small></button>`;
   },
   paint,

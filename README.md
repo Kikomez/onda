@@ -27,6 +27,17 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.3.0 (12-12-2026)
+
+- **Mi Onda** es la quinta pestaña de la biblioteca. Contiene Mi emisora y Onda Viaje. Si eliges otro contenido se ofrece reanudar durante ocho segundos. Desde Mi Onda puedes reanudar, editar o detener la programación sin borrar tu emisora.
+- **Modo coche** muestra la portada y el logo de la emisora si están disponibles. Si falla la imagen de la canción, se conserva la de la emisora.
+- **Qué está sonando** activa de forma predeterminada los tres lectores opcionales y guarda los últimos 50 títulos. Se respetan las elecciones anteriores. El catálogo consulta MusicBrainz y Cover Art Archive. ICY puede consumir datos adicionales.
+- En **Ajustes → Aspecto y sonido** elige Ahorro, Equilibrado o Máxima calidad. Las consultas periódicas se hacen cada 90, 60 o 30 segundos, respectivamente, con esperas mayores tras fallos. ICY espera al menos un minuto. Ahorro suspende ICY y las nuevas descargas automáticas. Los tamaños de portada dependen del proveedor. El consumo musical indicado estima los cuerpos recibidos de las consultas, sin cabeceras ni imágenes.
+- **Ajustes → Almacenamiento** permite vaciar las imágenes externas y ajustar su límite. Al superar 150 MB se baja a 100 MB por defecto. Se priorizan las favoritas y las recientes. No hay un máximo por número de imágenes. La limpieza por antigüedad es opcional y retira imágenes sin uso durante siete días salvo logos favoritos. La estimación del sitio puede incluir otras páginas del mismo origen.
+- La calidad inicial de las portadas de radio es alta. En Aspecto y sonido puedes elegir alta, estándar, reducida o solo logo. El catálogo intenta 1200 px, 500 px y 250 px en ese orden si falla una imagen de calidad alta. Las emisoras con una única resolución conservan la original. Cada perfil propone una calidad y puedes cambiarla después de forma independiente.
+- Ajustes abre un apartado a la vez. Almacenamiento permite reducir los historiales, las fichas de podcasts y el espacio para las imágenes, incluso a cero para la caché de imágenes de Onda. La caché HTTP del navegador se gestiona aparte. La música importada empieza sin límite propio y se puede limitar por tamaño de los archivos seleccionados. Los límites de audio no eliminan episodios ni canciones existentes.
+- El límite inicial de podcasts es 500 MB e incluye las descargas parciales. Puedes descartar las interrumpidas en Almacenamiento. Se detienen las descargas que lo superen sin borrar episodios completos. El borrado al terminar un episodio es opcional. Se conservan música personal, ajustes y programación.
+
 ## Onda 2.2.0 (12-12-2026)
 
 - En **Ajustes → Qué está sonando**, activa la información musical de la radio. Conserva tu elección anterior. Si nunca la has activado, empieza desactivada. El historial guarda hasta 20 títulos en el dispositivo.
@@ -114,7 +125,7 @@ Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio
 
 En Android, abre la web en Chrome y elige «Instalar aplicación» o «Añadir a pantalla de inicio». Abre Onda una vez con conexión antes de usarla sin ella.
 
-- **Pantalla principal**. En el móvil en vertical el reproductor ocupa la pantalla; la biblioteca (favoritas, emisoras, podcasts y archivos) aparece al deslizar hacia arriba o tocando el asa inferior. Mientras conecta, el botón de reproducir gira.
+- **Pantalla principal**. En el móvil en vertical el reproductor ocupa la pantalla; la biblioteca (Favoritas, Radio, Podcasts, Archivos y Mi Onda) aparece al deslizar hacia arriba o tocando el asa inferior. Mientras conecta, el botón de reproducir gira.
 - **Ajustes** (rueda dentada, arriba). Efecto visual, estilo (Onda, Cristal, OLED, Minimal), calidad de señal y ecualizador (no aparece en iPhone: allí el sonido va por el reproductor del sistema para seguir sonando con la pantalla bloqueada).
 - **Efectos**, por grupos. Sobre la carátula: Ondas, Vinilo sobre el agua, Estanque y Radio analógica. Paisajes (dibujados con la tarjeta gráfica): Océano, Horizonte, Aurora boreal y Espacio profundo. Luz y color: Polvo de estrellas, Neón cromático y Lámpara de lava.
 - **Coche**. Seis memorias con nombre corto, tema de día o de noche y un episodio de reserva descargado: si se corta la radio, «Reserva» cambia a ese episodio y «Volver a radio» recupera la emisora. También se abre directamente con [?modo=coche](https://kikomez.github.io/onda/?modo=coche).

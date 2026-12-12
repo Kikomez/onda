@@ -289,7 +289,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 @media(min-width:900px),(orientation:landscape){#mini{display:none}}
 @media(prefers-reduced-motion:no-preference){.art img{animation:appear .32s ease-out}@keyframes appear{from{opacity:0;transform:scale(.94)}}}
 </style>
-<link rel="stylesheet" href="preferences.css?v=2200">
+<link rel="stylesheet" href="preferences.css?v=2300">
 </head>
 <body>
 <div class="amb" aria-hidden="true"></div>
@@ -339,19 +339,21 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
     </div>
     <p class="msg" id="msg" role="status"></p>
     </div>
-    <button class="pull" id="pull" aria-label="Ver la biblioteca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 7 7 7-1.4 1.4L12 9.8l-5.6 5.6L5 14z"/></svg><span>Favoritas, emisoras, podcasts y archivos</span></button>
+    <button class="pull" id="pull" aria-label="Ver la biblioteca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 7 7 7-1.4 1.4L12 9.8l-5.6 5.6L5 14z"/></svg><span>Biblioteca y Mi Onda</span></button>
   </section>
 
   <section class="card lib" aria-label="Biblioteca">
     <div class="seg" role="tablist">
-      <button role="tab" id="tFav" aria-selected="false">Favoritas</button>
-      <button role="tab" id="tRadio" aria-selected="true">Emisoras</button>
-      <button role="tab" id="tPod" aria-selected="false">Podcasts</button>
-      <button role="tab" id="tFiles" aria-selected="false">Archivos</button>
+      <button role="tab" id="tFav" aria-selected="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21 3 12C-3 5 7-1 12 6 17-1 27 5 21 12Z"/></svg>Favoritas</button>
+      <button role="tab" id="tRadio" aria-selected="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18v12H3z M3 8l16-6M6 12h6m-6 4h6M18 14a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>Radio</button>
+      <button role="tab" id="tPod" aria-selected="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 17a9 9 0 1 1 12 0M9 14a5 5 0 1 1 6 0M11 17h2v5h-2z"/></svg>Podcasts</button>
+      <button role="tab" id="tFiles" aria-selected="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h7l3 3h8v12H3z"/></svg>Archivos</button>
+      <button role="tab" id="tMine" aria-selected="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg>Mi Onda</button>
     </div>
 
+    <div id="pMine" hidden><div id="progCard"></div></div>
     <div id="pFav" hidden>
-      <div id="progCard"></div>
+
       <div class="lh" id="recHead" hidden></div><ul id="recList"></ul>
       <div class="lh" id="favHead"></div><ul id="favList"></ul>
     </div>
@@ -390,7 +392,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 
 <div class="car" id="car" hidden role="dialog" aria-label="Modo coche">
   <div class="carTop"><span id="carSt">Listo</span><button id="tunnel" hidden>Reserva</button><button class="carX" id="carX">Salir</button></div>
-  <div class="carNow"><i id="carLogo"></i><b id="carTitle">Elige una emisora</b><span id="carSub"></span></div>
+  <div class="carNow"><div class="carVisual"><div id="carArt" hidden></div><i id="carLogo"></i></div><div class="carText"><b id="carTitle">Elige una emisora</b><span id="carSub"></span></div></div>
   <div class="carCtl">
     <button id="carPrev" aria-label="Anterior"></button>
     <button id="carPlay" class="carPlay" aria-label="Reproducir"></button>
@@ -434,13 +436,13 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <circle cx="120" cy="85" r="21" fill="url(#wg1)"/><circle cx="120" cy="85" r="3" fill="#111317"/></svg></div><h2>Te damos la bienvenida a Onda</h2><p>Radio, podcasts y tu música en un solo sitio. <b>Gratis, sin anuncios</b> y sin crear ninguna cuenta.</p></section><section class="wSlide" aria-roledescription="diapositiva" aria-label="2 de 7"><div class="wArt"><svg viewBox="0 0 240 170" aria-hidden="true"><defs><linearGradient id="wg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient></defs>
 <g fill="none" stroke="url(#wg2)" stroke-linecap="round" stroke-width="7"><path d="M84 52a48 48 0 0 0 0 66"/><path d="M156 52a48 48 0 0 1 0 66"/><path d="M66 34a74 74 0 0 0 0 102" opacity=".55"/><path d="M174 34a74 74 0 0 1 0 102" opacity=".55"/></g>
 <circle cx="120" cy="85" r="18" fill="url(#wg2)"/><path d="M112 104h16l10 46h-36z" fill="url(#wg2)" opacity=".8"/>
-<path d="M190 136s-14-8.6-18-17.3c-2.8-6.3 1.1-13.6 8-13.6 3.9 0 6.5 2.2 8 4.5h4c1.5-2.3 4.1-4.5 8-4.5 6.9 0 10.8 7.3 8 13.6-4 8.7-18 17.3-18 17.3z" fill="#ff3b5c" transform="translate(-6 -8)"/></svg></div><h2>La radio de todo el mundo</h2><p>Busca emisoras por su nombre, por estilo o las que están <b>cerca de ti</b>. Toca el corazón para guardarlas en <b>Favoritas</b>.</p></section><section class="wSlide" aria-roledescription="diapositiva" aria-label="3 de 7"><div class="wArt"><svg viewBox="0 0 240 170" aria-hidden="true"><defs><linearGradient id="wg3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient></defs>
+<path d="M190 136s-14-8.6-18-17.3c-2.8-6.3 1.1-13.6 8-13.6 3.9 0 6.5 2.2 8 4.5h4c1.5-2.3 4.1-4.5 8-4.5 6.9 0 10.8 7.3 8 13.6-4 8.7-18 17.3-18 17.3z" fill="#ff3b5c" transform="translate(-6 -8)"/></svg></div><h2>La radio de todo el mundo</h2><p>Busca emisoras por su nombre, por estilo o las que están <b>cerca de ti</b>. Toca el corazón para guardarlas en <b>Favoritas</b>. Ajusta las portadas y el consumo de datos en <b>Ajustes</b>.</p></section><section class="wSlide" aria-roledescription="diapositiva" aria-label="3 de 7"><div class="wArt"><svg viewBox="0 0 240 170" aria-hidden="true"><defs><linearGradient id="wg3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient></defs>
 <rect x="92" y="22" width="44" height="78" rx="22" fill="url(#wg3)"/><g stroke="#fff" stroke-opacity=".35" stroke-width="3"><path d="M100 46h28M100 58h28M100 70h28"/></g>
 <path d="M80 74a34 34 0 0 0 68 0" fill="none" stroke="url(#wg3)" stroke-width="6" stroke-linecap="round"/><path d="M114 108v24M96 134h36" stroke="url(#wg3)" stroke-width="6" stroke-linecap="round"/>
 <circle cx="178" cy="112" r="26" fill="#111317" stroke="url(#wg3)" stroke-width="3"/><path d="M178 98v22m-9-9 9 9 9-9" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h2>Podcasts, también sin cobertura</h2><p>Sigue tus podcasts, <b>descarga episodios</b> para el coche o el avión y continúa donde lo dejaste.</p></section><section class="wSlide" aria-roledescription="diapositiva" aria-label="4 de 7"><div class="wArt"><svg viewBox="0 0 240 170" aria-hidden="true"><defs><linearGradient id="wg4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient></defs>
 <path d="M40 112l14-40a14 14 0 0 1 13-9h106a14 14 0 0 1 13 9l14 40v28a6 6 0 0 1-6 6h-14a6 6 0 0 1-6-6v-8H66v8a6 6 0 0 1-6 6H46a6 6 0 0 1-6-6z" fill="url(#wg4)" opacity=".9"/>
 <path d="M60 108l9-26a6 6 0 0 1 6-4h90a6 6 0 0 1 6 4l9 26z" fill="#111317" opacity=".55"/><circle cx="66" cy="122" r="8" fill="#fff" opacity=".85"/><circle cx="174" cy="122" r="8" fill="#fff" opacity=".85"/>
-<circle cx="120" cy="54" r="30" fill="#ffc16b"/><path d="M111 40v28l24-14z" fill="#17100a"/></svg></div><h2>Pensada para el coche</h2><p>El <b>modo coche</b> muestra botones grandes y tus emisoras. Si se corta la señal, <b>vuelve a sonar sola</b>.</p></section><section class="wSlide" aria-roledescription="diapositiva" aria-label="5 de 7"><div class="wArt"><svg viewBox="0 0 240 170" aria-hidden="true"><defs><linearGradient id="wg5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient></defs>
+<circle cx="120" cy="54" r="30" fill="#ffc16b"/><path d="M111 40v28l24-14z" fill="#17100a"/></svg></div><h2>Pensada para el coche</h2><p>El <b>modo coche</b> muestra botones grandes, tu emisora y la portada cuando está disponible. Si se corta la señal, <b>vuelve a sonar sola</b>.</p></section><section class="wSlide" aria-roledescription="diapositiva" aria-label="5 de 7"><div class="wArt"><svg viewBox="0 0 240 170" aria-hidden="true"><defs><linearGradient id="wg5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient></defs>
 <rect x="84" y="10" width="72" height="150" rx="16" fill="#111317" stroke="url(#wg5)" stroke-width="3"/><circle cx="120" cy="70" r="26" fill="url(#wg5)"/><circle cx="120" cy="70" r="4" fill="#111317"/>
 <rect x="98" y="110" width="44" height="6" rx="3" fill="#fff" opacity=".5"/><rect x="104" y="122" width="32" height="5" rx="2.5" fill="#fff" opacity=".3"/>
 <path d="M178 34v34a10 10 0 1 1-6-9V44l20-5v24a10 10 0 1 1-6-9V30z" fill="url(#wg5)"/><path d="M50 40l4 11 11 4-11 4-4 11-4-11-11-4 11-4zM60 108l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="url(#wg5)"/></svg></div><h2>Tu música, como más te guste</h2><p>Añade tus canciones (se quedan en tu teléfono) y elige cómo verla: el <b>tocadiscos</b>, el océano o una radio antigua.</p></section><section class="wSlide" aria-roledescription="diapositiva" aria-label="6 de 7"><div class="wArt"><svg viewBox="0 0 240 170" aria-hidden="true"><defs><linearGradient id="wg7" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient></defs>
@@ -448,7 +450,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <g fill="#fff" opacity=".35"><circle cx="70" cy="28" r="2.5"/><circle cx="104" cy="62" r="2.5"/><circle cx="70" cy="96" r="2.5"/><circle cx="36" cy="62" r="2.5"/></g>
 <rect x="130" y="30" width="84" height="16" rx="8" fill="#ff8fb1"/><rect x="130" y="54" width="60" height="16" rx="8" fill="#ffc16b"/><rect x="130" y="78" width="72" height="16" rx="8" fill="#7fd4a8"/>
 <rect x="24" y="128" width="40" height="12" rx="6" fill="#ff8fb1"/><rect x="68" y="128" width="50" height="12" rx="6" fill="#7fd4a8"/><rect x="122" y="128" width="34" height="12" rx="6" fill="#ffc16b"/><rect x="160" y="128" width="16" height="12" rx="6" fill="#9db7ff"/><rect x="180" y="128" width="36" height="12" rx="6" fill="#ff8fb1"/>
-<rect x="104" y="120" width="5" height="28" rx="2.5" fill="#fff"/><circle cx="214" cy="112" r="16" fill="url(#wg7)"/><path d="M207 119l14-14M210 105h11v11" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h2>Tu emisora y tus viajes</h2><p>Crea <b>Mi emisora</b> con radio, podcasts y tu música a las horas que quieras. Con <b>Onda Viaje</b>, dile cuánto dura el trayecto y Onda lo prepara. Las dos, en Favoritas.</p></section><section class="wSlide" aria-roledescription="diapositiva" aria-label="7 de 7"><div class="wArt"><svg viewBox="0 0 240 170" aria-hidden="true"><defs><linearGradient id="wg6" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient></defs>
+<rect x="104" y="120" width="5" height="28" rx="2.5" fill="#fff"/><circle cx="214" cy="112" r="16" fill="url(#wg7)"/><path d="M207 119l14-14M210 105h11v11" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h2>Tu emisora y tus viajes</h2><p>Crea <b>Mi emisora</b> con radio, podcasts y tu música a las horas que quieras. Con <b>Onda Viaje</b>, dile cuánto dura el trayecto y Onda lo prepara. Las dos están en Mi Onda. Si cambias de contenido, puedes reanudar desde allí.</p></section><section class="wSlide" aria-roledescription="diapositiva" aria-label="7 de 7"><div class="wArt"><svg viewBox="0 0 240 170" aria-hidden="true"><defs><linearGradient id="wg6" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient></defs>
 <rect x="70" y="8" width="100" height="156" rx="18" fill="#111317" stroke="#fff" stroke-opacity=".25" stroke-width="2"/>
 <g fill="#fff" opacity=".18"><rect x="84" y="28" width="22" height="22" rx="6"/><rect x="134" y="28" width="22" height="22" rx="6"/><rect x="84" y="62" width="22" height="22" rx="6"/><rect x="134" y="62" width="22" height="22" rx="6"/></g>
 <rect x="104" y="58" width="32" height="32" rx="9" fill="url(#wg6)"/><path d="M116 66v16l12-8z" fill="#fff"/>
@@ -465,14 +467,18 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <header><strong>Ajustes de Onda</strong><form method="dialog"><button>Cerrar</button></form></header>
 <button class="fxRow" id="aboutBtn"><span>Qué es Onda</span><b>Ver</b></button>
 <button class="fxRow" id="fxBtn"><span>Efecto visual</span><b id="fxName">Ondas</b></button>
-<details id="iconSettings">
+<details name="onda-settings" id="iconSettings">
   <summary>Icono de Onda <span><img id="iconPreview" src="icons/original/180.png" width="26" height="26" alt=""><b id="iconMode">Original</b></span></summary>
   <div id="iconChoices" role="radiogroup" aria-label="Icono de Onda"></div>
   <p>La opción automática alterna entre Claro y Oscuro. El cambio se ve en Onda al instante. El teléfono puede conservar el icono con el que instalaste la app.</p>
 </details>
-<details><summary>Aspecto y sonido</summary>
+<details name="onda-settings"><summary>Aspecto y sonido</summary>
 <label>Estilo<select data-key="style"><option value="onda">Onda</option><option value="cristal">Cristal · carátula ambiental</option><option value="oled">OLED</option><option value="minimal">Minimal · sin efectos</option></select></label>
 <small>Para ver el fondo de Cristal u OLED, elige Ondas en el menú de efectos.</small>
+<label>Perfil de datos<select data-key="profile"><option value="low">Ahorro</option><option value="auto">Equilibrado</option><option value="high">Máxima calidad</option></select></label>
+<small id="profileInfo"></small>
+<label>Portadas de radio<select data-key="artQuality"><option value="high">Alta · hasta 1200 px</option><option value="auto">Estándar · 500–600 px</option><option value="low">Reducida · hasta 300 px</option><option value="off">Solo logo de la emisora</option></select></label>
+<small>Se prioriza la calidad alta. Los tamaños son orientativos. Si la emisora solo ofrece una imagen, se usa la original. Cambiar de perfil ajusta la calidad, pero conserva tus límites de espacio.</small>
 <label>Calidad entre señales disponibles<select data-key="quality"><option value="auto">Original</option><option value="low">Ahorrar datos</option><option value="high">Máxima calidad</option></select></label>
 <div id="eq">
 <p>Ecualizador. Actúa en las emisoras y podcasts que lo permiten y en tus canciones.</p>
@@ -482,45 +488,63 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <label><input type="checkbox" data-key="level"> Suavizar picos de volumen</label>
 </div>
 </details>
-<details><summary>Modo coche</summary>
+<details name="onda-settings"><summary>Modo coche</summary>
 <label>Iluminación<select data-key="carTheme"><option value="auto">Según el sistema</option><option value="day">Día</option><option value="night">Noche</option></select></label>
 <p>Configura las memorias antes de conducir. Si están vacías, aparecerán tus favoritas o recientes.</p>
 <div id="slots"></div>
 <label>Si pierdes cobertura, ofrecer este episodio<select id="reserve" data-key="reserve"></select></label>
 </details>
-<details><summary>Añadir emisora o podcast</summary>
+<details name="onda-settings"><summary>Añadir emisora o podcast</summary>
 <input id="address" type="url" aria-label="Enlace HTTPS" placeholder="https://…">
 <input id="stationName" aria-label="Nombre de la emisora" placeholder="Nombre de la emisora">
 <button id="station">Guardar radio</button> <button id="feed">Seguir RSS</button>
 <p>Admite enlaces directos y listas M3U o PLS de señales alternativas si el servidor permite leerlas.</p>
 </details>
-<details><summary>Mi lista de música</summary>
+<details name="onda-settings"><summary>Mi lista de música</summary>
 <label><input type="checkbox" data-key="shuffle"> Aleatorio</label>
 <label><input type="checkbox" data-key="repeat"> Repetir canción</label>
 <button id="playList">Reproducir selección</button><div id="songs"></div>
 </details>
-<details><summary>Marcadores y capítulos</summary>
+<details name="onda-settings"><summary>Marcadores y capítulos</summary>
 <button id="mark">Guardar posición del podcast</button><div id="marks"></div><div id="chapters"></div>
 </details>
-<details><summary>Traer suscripciones de otra app</summary>
+<details name="onda-settings"><summary>Traer suscripciones de otra app</summary>
 <p>Exporta tus podcasts como OPML desde la otra aplicación y elige aquí el fichero.</p>
 <input type="file" id="portable" aria-label="Fichero OPML" accept=".opml,.xml">
 <button id="importData">Importar suscripciones</button>
 </details>
-<details><summary>Qué está sonando</summary><label><input type="checkbox" data-key="metadata"> Mostrar canción y portada de la emisora</label>
+<details name="onda-settings" id="storagePanel"><summary>Almacenamiento</summary>
+<div id="spaceInfo"></div>
+<label>Caché de imágenes<select data-key="imgMB"><option value="0">Sin caché de imágenes</option><option value="15">15 MB</option><option value="30">30 MB</option><option value="75">75 MB</option><option value="150">150 MB</option><option value="300">300 MB</option></select></label>
+<small>El límite no reduce la resolución. Al superarlo, Onda baja a dos tercios del máximo y da prioridad a los logos favoritos. Con menos caché puede volver a descargar imágenes.</small>
+<label><input type="checkbox" data-key="clean"> Retirar imágenes sin uso tras 7 días, salvo logos favoritos</label>
+<label>Música importada<select data-key="fileMB"><option value="0">Sin límite</option><option value="100">100 MB</option><option value="500">500 MB</option><option value="1000">1 GB</option><option value="2000">2 GB</option><option value="5000">5 GB</option></select></label>
+<label>Límite de podcasts<select data-key="podMB"><option value="100">100 MB</option><option value="500">500 MB</option><option value="1000">1 GB</option><option value="2000">2 GB</option><option value="0">Sin límite</option></select></label>
+<small>Los límites de audio frenan nuevas incorporaciones. Los fragmentos descargados también cuentan. Para liberar espacio, quita canciones en Archivos o episodios en Podcasts → Descargados.</small>
+<label>Fichas por podcast seguido<select data-key="episodes"><option>5</option><option>10</option><option>15</option></select></label>
+<label>Historial de canciones<select data-key="trackCount"><option value="0">Desactivado</option><option>10</option><option>25</option><option>50</option></select></label>
+<label>Reproducciones recientes<select data-key="recentCount"><option value="0">Desactivadas</option><option>5</option><option>10</option><option>20</option></select></label>
+<small>Reducir un historial descarta las entradas más antiguas. Las fichas se pueden recuperar al actualizar cada podcast. La copia básica sin conexión, tus preferencias, listas y programación se conservan. El total estimado puede incluir otras páginas del mismo sitio.</small>
+<label><input type="checkbox" id="autoDone"> Borrar cada episodio al terminarlo</label>
+<button class="pill" id="freeSpace" type="button">Liberar espacio de imágenes</button>
+<button class="pill" id="freeParts" type="button" hidden>Descartar descargas interrumpidas</button>
+<small id="spaceMsg" role="status"></small>
+<small>La limpieza conserva tu música, descargas, favoritas, programación y ajustes. Gestiona los episodios en Podcasts → Descargados.</small></details>
+<details name="onda-settings"><summary>Qué está sonando</summary><label><input type="checkbox" data-key="metadata"> Mostrar canción y portada de la emisora</label>
 <label><input type="checkbox" data-key="radioCatalog"> Buscar portadas que falten</label>
 <small>Envía artista y título a MusicBrainz y pide la imagen a Cover Art Archive.</small>
 <label><input type="checkbox" data-key="radioIcy"> Ampliar cobertura con ICY</label>
-<small>Si faltan datos, lee un fragmento extra de radio cada minuto como máximo. Consume más datos. Ambas opciones requieren activar la primera.</small>
-<h4>Últimas canciones</h4><ol id="tracks"></ol></details><p id="usage"></p><small id="verTx">Onda</small> <small>Datos de radio estimados solo para señales con tasa conocida. Incluye wifi.</small>
+<small>Si faltan datos, lee un fragmento extra de radio como máximo una vez por minuto. Consume más datos. Ambas opciones requieren activar la primera.</small>
+<small>En Aspecto y sonido puedes elegir la calidad de las portadas. En Almacenamiento puedes limitar el historial y la caché.</small><h4>Últimas canciones</h4><ol id="tracks"></ol></details><p id="usage"></p><small id="verTx">Onda</small> <small>Datos de radio estimados solo para señales con tasa conocida. Incluye wifi.</small>
 <output id="feedback" aria-live="polite"></output>
 </dialog>
-<script src="tags.js?v=2200"></script>
-<script src="fx.js?v=2200"></script>
-<script src="deck.js?v=2200"></script>
-<script src="programa.js?v=2200"></script>
-<script src="music.js?v=2200"></script>
-<script src="app.js?v=2200"></script>
+<button type="button" id="returnNotice" data-volver="1" hidden><span></span><b>Reanudar</b></button>
+<script src="tags.js?v=2300"></script>
+<script src="fx.js?v=2300"></script>
+<script src="deck.js?v=2300"></script>
+<script src="programa.js?v=2300"></script>
+<script src="music.js?v=2300"></script>
+<script src="app.js?v=2300"></script>
 </body>
 </html>
 

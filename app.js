@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.2.0',FECHA='2026-12-12';
-const NOVEDADES='Qué está sonando. Actívalo en Ajustes para ver canciones y portadas en radios compatibles. La emisora permanece visible, también en el coche y el tocadiscos.';
+const VERSION='2.3.0',FECHA='2026-12-12';
+const NOVEDADES='Mi emisora y Onda Viaje se mudan a Mi Onda. La radio estrena portadas en el coche y prioriza la calidad alta. Ajusta la resolución en Aspecto y sonido y los límites en Almacenamiento.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -23,7 +23,8 @@ const DB=(()=>{
     r.onsuccess=()=>ok(r.result);r.onerror=()=>{p=null;ko(r.error)};
   }));
   const tx=async(st,mode,fn)=>{const d=await open();return new Promise((ok,ko)=>{const t=d.transaction(st,mode),q=fn(t.objectStore(st));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>ko(t.error||new Error('idb'))})};
-  return {get:(st,k)=>tx(st,'readonly',o=>o.get(k)),put:(st,v,k)=>tx(st,'readwrite',o=>k===undefined?o.put(v):o.put(v,k)),
+  return {partKeys:()=>tx('audio','readonly',o=>o.getAllKeys(IDBKeyRange.bound('part:','part;',false,true))),
+    get:(st,k)=>tx(st,'readonly',o=>o.get(k)),put:(st,v,k)=>tx(st,'readwrite',o=>k===undefined?o.put(v):o.put(v,k)),
     del:(st,k)=>tx(st,'readwrite',o=>o.delete(k)),all:st=>tx(st,'readonly',o=>o.getAll()),clear:st=>tx(st,'readwrite',o=>o.clear())};
 })();
 const online=()=>navigator.onLine!==false;
@@ -32,7 +33,7 @@ const fmtMB=b=>b>=1e9?(b/1e9).toFixed(1).replace('.',',')+' GB':Math.max(1,Math.
 const SILENT='data:audio/wav;base64,UklGRjQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YRAAAAAAAAAAAAAAAAAAAAAAAAAA';
 
 /* ---------- estado que comparten el reproductor y los efectos ---------- */
-const settings=store.get('options',{});
+const settings={metadata:true,radioCatalog:true,radioIcy:true,profile:'auto',artQuality:'high',clean:true,imgMB:150,podMB:500,fileMB:0,episodes:15,trackCount:50,recentCount:20,...store.get('options',{})};
 if(isIOS)document.documentElement.classList.add('ios');
 let streamUrl='',streamsFor=[],bands=[],compressor,returnRadio;
 const S={hue:212,on:false,t:0,ph:0,kick:0,lv:0,bins:new Float32Array(64),beat:false,real:false,spin:0,spinV:0,
@@ -89,9 +90,9 @@ function loadArt(it,ready){
   const tok=++artTok,url=it._prog?.logo||safeImg(it.art||it.favicon),cover=it._prog?.logo?false:isCover(it),ini=kindOf(it)==='file'&&!it.art?'♪':initials(it.pname||it.name);
   const k0=kindOf(it),P=it._prog,title=P?P.name:k0==='pod'?it.pname||it.name:k0==='file'?(it.album||it.name):it.name,sub=P?P.label:k0==='pod'?'Podcast':k0==='file'?(it.artist||'Mi música'):'Radio en directo';
   S.art={img:null,ok:false,cover,initials:ini,title,sub};
-  const box=$('#art');showDefaultArt();
+  const box=$('#art');showDefaultArt();carArtwork();
   if(!url)return;
-  const use=im=>{if(tok!==artTok)return;box.className='art'+(cover?' cover':'');S.art={img:im,ok:true,cover,initials:ini,title,sub};if(!cover){box.classList.add('logo');im.style.maxWidth=im.style.maxHeight=Math.max(48,Math.min(im.naturalWidth,im.naturalHeight)*4)+'px'}$('.amb').style.setProperty('--cover','url('+JSON.stringify(im.src)+')');im.alt='';box.textContent='';box.append(im);const h=imageHue(im);if(h!=null)setHue(h)};
+  const use=im=>{if(tok!==artTok)return;box.className='art'+(cover?' cover':'');S.art={img:im,ok:true,cover,initials:ini,title,sub};if(!cover){box.classList.add('logo');im.style.maxWidth=im.style.maxHeight=Math.max(48,Math.min(im.naturalWidth,im.naturalHeight)*4)+'px'}$('.amb').style.setProperty('--cover','url('+JSON.stringify(im.src)+')');im.alt='';box.textContent='';box.append(im);carArtwork();const h=imageHue(im);if(h!=null)setHue(h)};
   if(ready){use(ready);return}
   const im=new Image();im.crossOrigin='anonymous';im.referrerPolicy='no-referrer';
   im.onload=()=>use(im);
@@ -140,7 +141,7 @@ function row(it,i,kind){
 function addRecent(it){
   const k=kindOf(it);
   const r=k==='pod'?light(it):k==='file'?{kind:'file',id:it.id,name:it.name,sub:it.sub,local:true}:{...unprog(it),km:undefined};
-  recents=[r,...recents.filter(x=>x.id!==it.id)].slice(0,20);lists.rec=recents;store.set('recent',recents);
+  recents=[r,...recents.filter(x=>x.id!==it.id)].slice(0,settings.recentCount);lists.rec=recents;store.set('recent',recents);
 }
 function render(){
   $('#list').innerHTML=lists.radio.map((it,i)=>row(it,i,'radio')).join('');
@@ -508,10 +509,10 @@ $('#sleep').addEventListener('click',()=>{
 function toggleFav(it){
   if(!it||kindOf(it)!=='radio')return;
   favs=isFav(it.id)?favs.filter(f=>f.id!==it.id):[...favs,it];
-  lists.fav=favs;store.set('favs',favs);render();
+  lists.fav=favs;store.set('favs',favs);imageSpace();render();
 }
 $('#favCur').addEventListener('click',()=>toggleFav(cur));
-function moveFav(i,d){const j=i+d;if(j<0||j>=favs.length)return;[favs[i],favs[j]]=[favs[j],favs[i]];lists.fav=favs;store.set('favs',favs);render()}
+function moveFav(i,d){const j=i+d;if(j<0||j>=favs.length)return;[favs[i],favs[j]]=[favs[j],favs[i]];lists.fav=favs;store.set('favs',favs);imageSpace();render()}
 function onList(e){
   const li=e.target.closest('li');if(!li)return;
   const kind=li.dataset.k,l=lists[kind],i=+li.dataset.i;
@@ -552,9 +553,15 @@ async function loadFiles(){
 }
 function measureDur(url){return new Promise(ok=>{const a=new Audio();a.preload='metadata';const done=v=>{a.removeAttribute('src');a.load();ok(v)};
   a.onloadedmetadata=()=>done(isFinite(a.duration)?Math.round(a.duration):0);a.onerror=()=>done(0);setTimeout(()=>done(0),15000);a.src=url})}
+const fileTotal=()=>lists.files.reduce((n,f)=>n+f.size,0);
 function addFiles(fl){
   const files=[...fl].filter(f=>f.type.startsWith('audio/')||/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(f.name));
   if(!files.length){msg('No he encontrado audio en lo que has elegido.');return}
+  const limit=Number(settings.fileMB)*1e6;
+  if(limit&&fileTotal()+files.reduce((n,f)=>n+f.size,0)>limit){
+    msg('La selección supera el límite de música. Elige menos archivos o amplía el límite en Ajustes → Almacenamiento.');
+    return;
+  }
   navigator.storage?.persist?.().catch(()=>{});
   const add=files.map((f,n)=>{
     const rec={id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),blob:f,name:f.name.replace(/\.[^.]+$/,'').replace(/_+/g,' '),size:f.size,addedAt:Date.now()+n};
@@ -591,7 +598,7 @@ drop.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
 
 /* ================= PODCASTS ================= */
 const IT='https://itunes.apple.com';
-const KEEP=15; // episodios recientes que se guardan de cada podcast seguido, para avisar de los nuevos
+let KEEP=Number(settings.episodes); // episodios recientes que se guardan de cada podcast seguido, para avisar de los nuevos
 const CATS=[['','Lo más escuchado'],['1310','Música'],['1489','Noticias'],['1303','Comedia'],['1324','Sociedad y cultura'],['1487','Historia'],
   ['1533','Ciencia'],['1318','Tecnología'],['1545','Deportes'],['1488','True crime'],['1304','Educación'],['1321','Empresa'],['1512','Salud'],
   ['1483','Ficción'],['1305','Infantil'],['1309','Cine y TV'],['1301','Arte']];
@@ -673,7 +680,7 @@ function newEps(){
   return out.sort((a,b)=>b.date.localeCompare(a.date));
 }
 const newCount=pid=>(pcache[pid]?.eps||[]).filter(e=>e.date>(subs.find(s=>s.pid==pid)?.seenAt||'')&&!prog[e.id]?.done).length;
-function badge(){const n=newEps().length;$('#tPod').innerHTML='Podcasts'+(n?`<i class="bd">${n>99?'99+':n}</i>`:'')}
+function badge(){const n=newEps().length;$('#tPod').innerHTML=$('#tPod svg').outerHTML+'Podcasts'+(n?`<i class="bd">${n>99?'99+':n}</i>`:'')}
 let refreshing=false;
 async function refreshSubs(force){
   if(refreshing||!subs.length)return;refreshing=true;
@@ -687,15 +694,30 @@ let dls=store.get('dl',{}),dlOpts=store.get('dlopts',{autoDel:false}),noDl=store
 const dlRun=new Map(),dlQueue=[];let dlBusy=false,dlPaintT=0;
 const isDl=id=>!!dls[id];
 const dlTotal=()=>Object.values(dls).reduce((a,d)=>a+(d.size||0),0);
+const podLimit=()=>Number(settings.podMB)*1e6;
 function download(ep,auto){
   if(!ep?.url||isDl(ep.id)||dlRun.has(ep.id))return;
   if(!online()){msg('Sin conexión: no se puede descargar ahora.');return}
+  if(podLimit()&&dlTotal()>=podLimit()){msg('Límite de podcasts alcanzado. Revisa Ajustes → Almacenamiento.');return}
   navigator.storage?.persist?.().catch(()=>{});
   dlRun.set(ep.id,{got:0,total:0,ctrl:null,wait:true,ep,auto});dlQueue.push(ep);paintDl(ep.id);pumpDl();
 }
 // el audio descargado se guarda en trozos de unos 4 MB («c:id:n»); el registro «id» dice cuántos hay
 async function dropChunks(id,n){for(let i=0;i<(n||0);i++)await DB.del('audio',`c:${id}:${i}`).catch(()=>{})}
 async function dropPart(id){const m=await DB.get('audio','part:'+id).catch(()=>null);if(m?.n)await dropChunks(id,m.n);await DB.del('audio','part:'+id).catch(()=>{})}
+async function partialAudio(except){
+  const keys=await DB.partKeys(),ids=[];
+  let bytes=0;
+  for(const key of keys){
+    const id=key.slice(5);
+    if(id===except||isDl(id))continue;
+    const m=await DB.get('audio',key);
+    if(!m)continue;
+    bytes+=m.got||m.blob?.size||0;
+    if(!dlRun.has(id))ids.push(id);
+  }
+  return {bytes,ids};
+}
 async function getAudio(id){
   const r=await DB.get('audio',id);if(!r)return null;
   if(r instanceof Blob)return r; // descargas de versiones anteriores
@@ -716,16 +738,21 @@ async function pumpDl(){
   const st=dlRun.get(ep.id);if(!st){pumpDl();return}
   dlBusy=true;st.wait=false;paintDl(ep.id);
   try{
+    if(podLimit()&&dlTotal()>=podLimit())throw Object.assign(Error('Límite de podcasts'),{limit:true});
     await fetchToStore(ep,st);
     dls[ep.id]={ep:light(ep),size:st.got,at:Date.now(),auto:!!st.auto};store.set('dl',dls);
     envBusy=envBusy.then(async()=>{const b=await getAudio(ep.id).catch(()=>null);if(!b)return;const e=await computeEnv(b,/mpeg|mp3/.test(b.type),ep.dur).catch(()=>null);if(e&&dls[ep.id])DB.put('audio',e,'env:'+ep.id).catch(()=>{});if(cur?.id===ep.id)curEnv=e}).catch(()=>{});
     if(noDl[ep.pid]){delete noDl[ep.pid];store.set('nodl',noDl)}
-    if(!st.auto)msg(`Descargado: «${ep.name}».`);
+    if(st.auto){
+      const sub=subs.find(s=>s.pid===ep.pid);
+      if(sub){sub.autoGot=[...(sub.autoGot||[]),ep.id].slice(-40);store.set('subs',subs)}
+    }
+    if(!st.auto)msg(`Descargado: «${ep.name}».`+(podLimit()&&dlTotal()>=podLimit()*.9?' Queda menos del 10 % del límite de podcasts.':''));
   }catch(e){
-    if(st.cancelled)await dropPart(ep.id); // ya no escribe nada: se borra lo que llegó a guardar
+    if((e.limit&&!e.keep)||st.cancelled)await dropPart(ep.id); // ya no escribe nada: se borra lo que llegó a guardar
     if(e.name!=='AbortError'){
       if(e.cors){noDl[ep.pid]=1;store.set('nodl',noDl)}
-      msg(e.cors?'Este podcast no permite descargar sus episodios desde una web. Se puede escuchar, pero no descargar.':
+      msg(e.limit?'La descarga supera el límite de podcasts. Revisa Ajustes → Almacenamiento.':e.cors?'Este podcast no permite descargar sus episodios desde una web. Se puede escuchar, pero no descargar.':
         e.name==='QuotaExceededError'?'No queda espacio en el dispositivo para más descargas.':
         online()?`No se pudo descargar «${ep.name}». Inténtalo más tarde.`:'Sin conexión: la descarga se ha parado.');
     }
@@ -734,6 +761,15 @@ async function pumpDl(){
 }
 async function fetchToStore(ep,st){
   const pk='part:'+ep.id;
+  const other=(await partialAudio(ep.id)).bytes;
+  if(podLimit()&&other+dlTotal()>=podLimit())throw Object.assign(Error('Límite de podcasts'),{limit:true,keep:true});
+  let warned=false;
+  function checkSize(){
+    const limit=podLimit(),used=other+dlTotal()+Math.max(st.total,st.got);
+    if(!limit)return;
+    if(used>limit){st.ctrl?.abort();throw Object.assign(Error('Límite de podcasts'),{limit:true})}
+    if(!warned&&used>=limit*.9){warned=true;msg('Queda menos del 10 % del espacio configurado para podcasts.')}
+  }
   let meta=await DB.get('audio',pk).catch(()=>null);
   if(meta&&(meta.url!==ep.url||meta.blob)){if(meta.n)await dropChunks(ep.id,meta.n);await DB.del('audio',pk);meta=null} // otra dirección o formato anterior
   meta=meta||{url:ep.url,n:0,got:0,total:0,type:''};
@@ -770,9 +806,10 @@ async function fetchToStore(ep,st){
     if(range&&Number(range[1])!==st.got){await reset();continue}
     meta.type=meta.type||(r.headers.get('content-type')||'').split(';')[0];
     const len=+r.headers.get('content-length')||0;if(range)st.total=Number(range[3]);else if(len)st.total=st.got+len;
+    checkSize();
     const rd=r.body.getReader();
     try{
-      for(;;){const {done,value}=await rd.read();if(done)break;chunks.push(value);csize+=value.length;st.got+=value.length;if(csize>=4e6)await flush();tickDl(ep.id)}
+      for(;;){const {done,value}=await rd.read();if(done)break;chunks.push(value);csize+=value.length;st.got+=value.length;checkSize();if(csize>=4e6)await flush();tickDl(ep.id)}
       await flush();
       if(st.total&&st.got<st.total)throw new Error('incompleta');
       const first=meta.n?await DB.get('audio',`c:${ep.id}:0`):null;
@@ -781,7 +818,7 @@ async function fetchToStore(ep,st){
       await DB.put('audio',{chunks:meta.n,size:st.got,type:/^audio\/|mpeg|mp4|aac|ogg/.test(meta.type)?meta.type:'audio/mpeg'},ep.id);
       await DB.del('audio',pk);return;
     }catch(e){
-      if(e.name==='AbortError'||e.name==='QuotaExceededError'||e.message==='Audio vacío o inválido')throw e;
+      if(e.limit||e.name==='AbortError'||e.name==='QuotaExceededError'||e.message==='Audio vacío o inválido')throw e;
       await flush();await wait(3000*(attempt+1));
     }
   }
@@ -812,12 +849,12 @@ function paintDl(id){
 function softRender(){if(podVisible()&&['home','dl'].includes(pv.view)&&!document.activeElement?.matches?.('#podBox input'))renderPod()}
 // descarga automática de lo nuevo de los podcasts marcados (sólo con la app abierta)
 function autoDownload(){
-  if(!online())return;
+  if(settings.profile==="low"||!online())return;
   for(const s of subs){
     if(!s.auto)continue;
     s.autoGot=s.autoGot||[];
     const eps=(pcache[s.pid]?.eps||[]).filter(e=>e.date>=(s.autoFrom||'')&&!prog[e.id]?.done&&!isDl(e.id)&&!s.autoGot.includes(e.id)).slice(0,3);
-    for(const e of eps){s.autoGot.push(e.id);download(e,true)}
+    for(const e of eps)download(e,true)
     s.autoGot=s.autoGot.slice(-40);
   }
   store.set('subs',subs);
@@ -1042,7 +1079,7 @@ $('#podBox').addEventListener('click',e=>{
     case 'delall':if(!delAllArm){delAllArm=true;renderPod();setTimeout(()=>{delAllArm=false;if(pv.view==='dl')renderPod()},4000);break}
       delAllArm=false;dlQueue.length=0;[...dlRun.keys()].forEach(cancelDl);dls={};store.set('dl',dls);DB.clear('audio').catch(()=>{});msg('Todas las descargas borradas.');renderPod();break;
     case 'auto':{const sb=subs.find(x=>x.pid==t.dataset.pid);if(sb){sb.auto=!sb.auto;
-      if(sb.auto){const eps=shows[sb.pid]?.eps||pcache[sb.pid]?.eps||[];sb.autoFrom=eps[0]?.date||new Date().toISOString();sb.autoGot=[];store.set('subs',subs);autoDownload();msg('Se descargarán solos los episodios nuevos (y el último) mientras Onda esté abierta.')}
+      if(sb.auto){const eps=shows[sb.pid]?.eps||pcache[sb.pid]?.eps||[];sb.autoFrom=eps[0]?.date||new Date().toISOString();sb.autoGot=[];store.set('subs',subs);autoDownload();msg(settings.profile==='low'?'Descargas automáticas en pausa por el perfil Ahorro.':'Se descargarán solos los episodios nuevos (y el último) mientras Onda esté abierta.')}
       else{store.set('subs',subs);msg('Descarga automática desactivada para este podcast.')}}renderPod();break}
     case 'seenall':subs.forEach(s=>markSeen(s.pid));for(const s of subs){const top=pcache[s.pid]?.eps?.[0]?.date;if(top&&top>s.seenAt)s.seenAt=top}store.set('subs',subs);badge();renderPod();break;
     case 'filter':pv.f=t.dataset.f;pv.n=60;renderPod();break;
@@ -1105,9 +1142,10 @@ function libOpen(o){document.body.classList.toggle('libOpen',o);$('#libBtn').set
 $('#pull').addEventListener('click',()=>$('.lib').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'}));
 $('#libBtn').addEventListener('click',e=>{e.stopPropagation();libOpen(!document.body.classList.contains('libOpen'))});
 $('#player').addEventListener('click',e=>{if(document.body.classList.contains('libOpen')&&!e.target.closest('button,input'))libOpen(false)});
-const tabs={tFav:'pFav',tRadio:'pRadio',tPod:'pPod',tFiles:'pFiles'};
+const tabs={tFav:'pFav',tRadio:'pRadio',tPod:'pPod',tFiles:'pFiles',tMine:'pMine'};
 function showTab(t){
   for(const k in tabs){$('#'+k).setAttribute('aria-selected',k===t);$('#'+tabs[k]).hidden=k!==t}
+  if(t==='tMine')window.OndaProg?.paint();
   if(t==='tPod'){renderPod();refreshSubs()}
 }
 for(const t in tabs)$('#'+t).addEventListener('click',()=>showTab(t));
@@ -1154,7 +1192,18 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',paintThem
    Lo esencial, muy grande y con mucho contraste, para usarlo de un vistazo. */
 let carOn=false,carWl=null;
 const svgOf=id=>$('#'+id).innerHTML;
+function carArtwork(){
+  if(!carOn)return;
+  const box=$('#carArt'),a=S.art;
+  box.hidden=!cur||!a?.ok;
+  if(box.hidden){box.replaceChildren();return}
+  if(box.firstChild?.src!==a.img.src){
+    const im=a.img.cloneNode();im.removeAttribute('style');box.replaceChildren(im);
+  }
+  box.classList.toggle('album',!!a.cover);
+}
 function paintCar(){
+  carArtwork();
   if(!carOn)return;
   const k=kindOf(cur),pod=k==='pod';
   $('#carTitle').textContent=cur?cur.name:'Elige una emisora';
@@ -1444,10 +1493,16 @@ window.OndaDeck?.init(S,{
 });
 
 /* ================= ARRANQUE ================= */
+// Sólo se recortan fichas de catálogo regenerables. El progreso se guarda por separado.
+for(const pid in pcache){
+  if(!subs.some(s=>s.pid==pid))delete pcache[pid];
+  else pcache[pid].eps=(pcache[pid].eps||[]).slice(0,KEEP);
+}
+store.set('pcache',pcache);
 // recorte de emergencia si el almacenamiento se llena: menos episodios por podcast y menos progreso antiguo
 store.trim=()=>{
   for(const pid in pcache)pcache[pid].eps=pcache[pid].eps.slice(0,8);
-  const k=Object.keys(prog).sort((a,b)=>prog[a].at-prog[b].at);k.slice(0,Math.max(0,k.length-150)).forEach(x=>delete prog[x]);
+  const k=Object.keys(prog).filter(id=>prog[id].done&&!isDl(id)).sort((a,b)=>prog[a].at-prog[b].at);k.slice(0,Math.max(0,k.length-150)).forEach(x=>delete prog[x]);
   try{localStorage.setItem('onda.pcache',JSON.stringify(pcache));localStorage.setItem('onda.prog',JSON.stringify(prog))}catch{}
 };
 // lo guardado por versiones anteriores llevaba la descripción de cada episodio: se aligera una vez
@@ -1594,7 +1649,7 @@ function displayTrack(t,fallback){
     if(meta){meta.title=t.title;meta.artist=t.artist||station.name;meta.album=station.name}
     const tracks=store.get('tracks',[]);
     if(tracks[0]?.title!==label||tracks[0]?.name!==station.name)
-      store.set('tracks',[{title:label,name:station.name},...tracks].slice(0,20));
+      store.set('tracks',[{title:label,name:station.name},...tracks].slice(0,settings.trackCount));
   }
   if(!t.art)return;
   // Conservar la imagen de la emisora hasta que la portada esté lista.
@@ -1664,7 +1719,66 @@ function initIcons(){
   applyIcon();
 }
 
+function imageSpace(clear=false){
+  return new Promise(resolve=>{
+    const worker=navigator.serviceWorker?.controller;
+    if(!worker)return resolve(null);
+    const channel=new MessageChannel();
+    const done=value=>{clearTimeout(timer);channel.port1.close();resolve(value)};
+    const timer=setTimeout(()=>done(null),12000);
+    channel.port1.onmessage=e=>done(e.data);
+    worker.postMessage({type:'onda-images',clear,imgMB:settings.imgMB,clean:settings.clean,
+      favs:favs.map(f=>f.favicon||f.art).filter(Boolean)},[channel.port2]);
+  });
+}
+const amount=n=>n==null?'Sin estimación':!n?'0 MB':n<1e6?'&lt;1 MB':fmtMB(n);
+async function spacePanel(clear=false){
+  const info=$('#spaceInfo');
+  const images=await imageSpace(clear);
+  const estimate=await navigator.storage?.estimate?.().catch(()=>null);
+  const partial=await partialAudio().catch(()=>({bytes:0,ids:[]}));
+  $('#freeParts').hidden=!partial.ids.length;
+  const files=fileTotal(),pod=dlTotal()+partial.bytes,known=files+pod+(images||0);
+  const total=estimate?.usage==null?null:Math.max(known,estimate.usage);
+  const localSize=keys=>keys.reduce((bytes,k)=>bytes+new Blob([localStorage.getItem('onda.'+k)||'']).size,0);
+  const row=(name,n)=>'<div><span>'+name+'</span><b>'+amount(n)+'</b></div>';
+  info.innerHTML=row('Música personal',files)+row('Podcasts descargados',dlTotal())+row('Descargas parciales',partial.bytes)+row('Imágenes',images)+
+    row('Aplicación y otros',total==null||images==null?null:total-known)+row('Total estimado del sitio',total)+
+    '<small>Fichas e historiales · '+Math.ceil(localSize(['pcache','tracks','recent'])/1000)+' kB</small>'+
+    (Number(settings.fileMB)&&files>=Number(settings.fileMB)*.9e6?'<small>Queda poco espacio para música. Revisa Archivos o amplía el límite.</small>':'')+
+    (podLimit()?'<small>Uso del límite de podcasts</small><meter aria-label="Espacio de podcasts" max="'+podLimit()+'" value="'+pod+'"></meter>':'')+
+    (podLimit()&&pod>=podLimit()*.9?'<small>Queda poco espacio para podcasts. Revisa las descargas o amplía el límite.</small>':'');
+  if(clear)$('#spaceMsg').textContent=images===0?'Caché de imágenes vaciada.':'No se pudo confirmar la limpieza.';
+}
+function profileInfo(){
+  $('#profileInfo').textContent=({
+    low:'Señal de menor consumo. Consultas cada 90 s. Se suspenden ICY y las descargas automáticas.',
+    auto:'Señal original. Consultas cada 60 s. ICY y descargas según tus preferencias.',
+    high:'Señal de mayor calidad. Consultas cada 30 s. ICY como máximo una vez por minuto.'
+  })[settings.profile];
+  $('[data-key="radioIcy"]').disabled=settings.profile==='low';
+}
+
 function initOptions(){
+  // Compatibilidad con navegadores anteriores a details[name].
+  const sections=[...$('#options').querySelectorAll(':scope > details')];
+  for(const section of sections)section.addEventListener('toggle',()=>{
+    if(section.open)for(const other of sections)if(other!==section&&other.open)other.open=false;
+  });
+  $('#storagePanel').ontoggle=()=>{if($('#storagePanel').open)spacePanel()};
+  $('#freeSpace').onclick=()=>spacePanel(true);
+  $('#freeParts').onclick=async()=>{
+    if(!confirm('¿Descartar las descargas interrumpidas? Tendrás que iniciarlas de nuevo.'))return;
+    try{
+      const {ids}=await partialAudio();
+      for(const id of ids)if(!dlRun.has(id)&&!isDl(id))await dropPart(id);
+      await spacePanel();
+      $('#spaceMsg').textContent='Se han revisado las descargas interrumpidas.';
+    }catch{$('#spaceMsg').textContent='No se pudo completar la limpieza.'}
+  };
+  $('#autoDone').onchange=e=>{dlOpts.autoDel=e.target.checked;store.set('dlopts',dlOpts);if(podVisible())renderPod()};
+  navigator.serviceWorker?.addEventListener('controllerchange',()=>imageSpace());
+  imageSpace();
   const dialog=$('#options'),status=$('#feedback');
   $('#miniTitle').onclick=()=>$('#player').scrollIntoView();
   $('#miniPlay').onclick=toggle;
@@ -1680,6 +1794,8 @@ function initOptions(){
   };
   function run(id,fn){$(id).onclick=async()=>{status.textContent='Procesando…';try{status.textContent=await fn()||'Listo'}catch(e){status.textContent=e.message==='Failed to fetch'?'El servidor no permite leer el enlace o no hay conexión.':e.message}}}
   $('#prefs').onclick=()=>{
+    saveUsage();profileInfo();$('#autoDone').checked=dlOpts.autoDel;
+    $('#spaceMsg').textContent='';if($('#storagePanel').open)spacePanel();
     $('#slots').innerHTML=Array.from({length:6},(_,i)=>`<div><select aria-label="Memoria ${i+1}"><option value="">${i+1} · Libre</option>${favs.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}</select><input aria-label="Alias ${i+1}" maxlength="18" placeholder="Alias"></div>`).join('');
     [...$('#slots').children].forEach((row,i)=>{
       row.firstChild.value=presets()[i]?.id||'';row.lastChild.value=settings.names?.[i]||'';
@@ -1695,7 +1811,7 @@ function initOptions(){
     $('#tracks').replaceChildren(...store.get('tracks',[]).map(x=>{
       const li=document.createElement('li');li.textContent=x.name+' · '+x.title;return li;
     }));
-    $('#usage').textContent=(stats.month||'Este mes')+' · '+Math.floor((stats.seconds||0)/60)+' min de escucha · '+Math.round((stats.bytes||0)/1e6)+' MB de radio';
+    $('#usage').textContent=(stats.month||'Este mes')+' · '+Math.floor((stats.seconds||0)/60)+' min de escucha · '+Math.round((stats.bytes||0)/1e6)+' MB de radio · '+((stats.music||0)/1e6).toFixed(2).replace('.',',')+' MB de consultas musicales (sin imágenes)';
     $('#chapters').replaceChildren();
     for(const chapter of chaptersOf(cur)){
       const b=document.createElement('button');b.textContent=fmtT(chapter.t)+' · '+chapter.name;
@@ -1711,10 +1827,32 @@ function initOptions(){
   dialog.onchange=e=>{
     const k=e.target.dataset.key;if(!k)return;
     settings[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;saveOptions();
-    if(['metadata','radioCatalog','radioIcy'].includes(k)&&cur&&kindOf(cur)==='radio'&&audio){
+    if(k==='profile'){
+      settings.quality=settings.profile;
+      $('[data-key="quality"]').value=settings.quality;
+      settings.artQuality=settings.profile;
+      $('[data-key="artQuality"]').value=settings.artQuality;
+      $('[data-key="radioIcy"]').checked=settings.radioIcy;
+      if(settings.profile==='low')for(const [id,st] of dlRun)if(st.auto&&st.wait)dlRun.delete(id);
+      saveOptions();profileInfo();
+    }
+    if(k==='episodes'){
+      KEEP=Number(settings.episodes);
+      for(const entry of Object.values(pcache))entry.eps=entry.eps.slice(0,KEEP);
+      store.set('pcache',pcache);badge();
+    }
+    if(k==='recentCount'){
+      recents=recents.slice(0,settings.recentCount);lists.rec=recents;store.set('recent',recents);render();
+    }
+    if(k==='trackCount'){
+      store.set('tracks',store.get('tracks',[]).slice(0,settings.trackCount));
+      [...$('#tracks').children].slice(Number(settings.trackCount)).forEach(el=>el.remove());
+    }
+    if(e.target.closest('#storagePanel'))spacePanel();
+    if(['metadata','radioCatalog','radioIcy','artQuality'].includes(k)&&cur&&kindOf(cur)==='radio'&&audio){
       stopMusic();nowOnAir(audio);
     }
-    if(k==='quality'&&cur&&kindOf(cur)==='radio'){resetStream(cur);if(playing)start(cur,isIOS?'plain':'cors')}
+    if((k==='quality'||k==='profile')&&cur&&kindOf(cur)==='radio'){resetStream(cur);if(playing)start(cur,isIOS?'plain':'cors')}
   };
   $('#songs').onchange=()=>{settings.playlist=[...$('#songs').querySelectorAll(':checked')].map(x=>lists.files[x.value].id);saveOptions()};
   run('#playList',()=>{const l=lists.files.filter(f=>settings.playlist?.includes(f.id));if(!l.length)throw Error('Selecciona canciones.');playAt(l,0);dialog.close()});
@@ -1725,7 +1863,7 @@ function initOptions(){
       if(!urls.length)throw Error('Lista sin enlaces HTTPS.');url=urls.shift();alternatives=urls.map(url=>({url}));
     }
     const it={kind:'radio',manual:true,id:'m'+hashCode(url),name:$('#stationName').value.trim()||new URL(url).hostname,url,alternatives};
-    favs=[it,...favs.filter(x=>x.id!==it.id)];lists.fav=favs;store.set('favs',favs);render();return 'Guardada en Favoritas.';
+    favs=[it,...favs.filter(x=>x.id!==it.id)];lists.fav=favs;store.set('favs',favs);imageSpace();render();return 'Guardada en Favoritas.';
   });
   run('#feed',()=>subscribe($('#address').value.trim()));
   run('#importData',async()=>{
@@ -1758,11 +1896,17 @@ function initOptions(){
   saveOptions();
   let stats=store.get('usage',{}),ticks=0;
   const saveUsage=()=>{if(ticks){store.set('usage',stats);ticks=0}};
-  setInterval(()=>{
-    if(!playing||!audio||audio.paused)return;
+  function usageMonth(){
     const date=new Date(),month=date.getFullYear()+'-'+pad(date.getMonth()+1);
     if(stats.month!==month){stats={month,bytes:0,seconds:0}}
-    stats.seconds+=5;
+  }
+  window.addEventListener('onda-bytes',e=>{
+    if(!Number.isFinite(e.detail)||e.detail<=0)return;
+    usageMonth();stats.music=(stats.music||0)+e.detail;ticks++;
+  });
+  setInterval(()=>{
+    if(!playing||!audio||audio.paused)return;
+    usageMonth();stats.seconds+=5;
     const rate=streamsFor.find(x=>x.url===(streamUrl||cur.url))?.bitrate||cur.bitrate;
     if(kindOf(cur)==='radio'&&rate)stats.bytes+=625*rate;
     if(++ticks>=12)saveUsage();
@@ -1806,6 +1950,7 @@ if(route==='coche')carOpen(true);
 if(route==='conoce'||firstRun)openWelcome();
 if(route==='tocadiscos')window.OndaDeck?.show();
 if(route==='podcasts')showTab('tPod');
+if(route==='mi-onda')showTab('tMine');
 if(route==='favoritas')showTab('tFav');
 })();
 

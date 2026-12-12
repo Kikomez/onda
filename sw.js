@@ -5,8 +5,8 @@
 //
 // CADA ACTUALIZACIÓN PUBLICADA lleva versión y fecha nuevas (ver README, «Publicar una versión»):
 //   app.js → VERSION y FECHA · index.html → ?v= de los recursos · aquí → APP y los ?v= de SHELL.
-const APP='onda-app-v2200',IMG='onda-img-v2';
-const SHELL=['./','icons/monochrome-512.png','index.html','music.js?v=2200','app.js?v=2200','fx.js?v=2200','tags.js?v=2200','deck.js?v=2200','programa.js?v=2200','preferences.css?v=2200','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const APP='onda-app-v2300',IMG='onda-img-v2';
+const SHELL=['./','icons/monochrome-512.png','index.html','music.js?v=2300','app.js?v=2300','fx.js?v=2300','tags.js?v=2300','deck.js?v=2300','programa.js?v=2300','preferences.css?v=2300','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 for(const id of ['original','claro','oscuro','oled','glass','retro']){
   for(const size of [32,192])SHELL.push('icons/'+id+'/logo-'+size+'.png');
   if(id!=='original')SHELL.push('manifest-'+id+'.webmanifest');
@@ -33,12 +33,72 @@ async function appFirst(req){
     return hit||Response.error();
   }
 }
-async function cacheFirst(req,name,max){
+// Índice persistente de la caché de imágenes. Serializar altas, accesos y purgas.
+const indexKey=new URL('./.image-index',self.location.href).href;
+let pending=Promise.resolve(),index;
+function maintain(action){
+  const job=pending.then(async()=>{
+    const c=await caches.open(IMG);
+    if(!index){
+      index=await (await c.match(indexKey))?.json().catch(()=>null)||{items:{},limit:150e6,clean:true,favs:[]};
+      const urls=new Set((await c.keys()).map(k=>k.url));
+      for(const url in index.items)if(!urls.has(url))delete index.items[url];
+      // Migración de la caché anterior sin volver a descargar sus imágenes.
+      for(const url of urls)if(url!==indexKey&&!index.items[url]){
+        const r=await c.match(url);
+        if(r)index.items[url]={size:(await r.blob()).size,at:Date.now()};
+      }
+    }
+    const {items}=index,now=Date.now();
+    if(action.favs){
+      index.favs=action.favs;
+      index.limit=Number(action.imgMB??150)*1e6;
+      index.clean=action.clean!==false;
+    }
+    if(action.response){
+      const size=(await action.response.clone().blob()).size;
+      if(index.limit&&size<=index.limit){
+        await c.put(action.req,action.response);
+        items[action.req.url]={size,at:now};
+      }
+    }else if(action.req&&items[action.req.url])items[action.req.url].at=now;
+    const fav=new Set(index.favs);
+    const order=Object.keys(items).sort((a,b)=>Number(fav.has(a))-Number(fav.has(b))||items[a].at-items[b].at);
+    let bytes=order.reduce((n,k)=>n+items[k].size,0);
+    const target=bytes>index.limit?index.limit*2/3:index.limit;
+    for(const url of order){
+      const expired=!fav.has(url)&&now-items[url].at>7*864e5;
+      if(action.clear||!index.limit||bytes>target||(index.clean&&expired)){
+        await c.delete(url);bytes-=items[url].size;delete items[url];
+      }
+    }
+    await c.put(indexKey,new Response(JSON.stringify(index)));
+    return bytes;
+  });
+  pending=job.catch(()=>{index=null});
+  return job;
+}
+self.addEventListener('message',e=>{
+  if(e.data?.type!=='onda-images')return;
+  const reply=bytes=>e.ports[0]?.postMessage(bytes);
+  e.waitUntil(maintain(e.data).then(reply,()=>reply(null)));
+});
+function imageRequest(e,req){
+  const hit=caches.open(IMG).then(c=>c.match(req)).catch(()=>null);
+  let copy;
+  const response=hit.then(async r=>{if(r)return r;const fresh=await fetch(req);if(fresh.ok&&fresh.type!=='opaque')copy=fresh.clone();return fresh});
+  e.waitUntil(Promise.all([hit,response]).then(([cached,r])=>{
+    if(r.ok&&r.type!=='opaque')return maintain({req,response:cached?null:copy});
+  }).catch(()=>{}));
+  e.respondWith(response);
+}
+
+async function cacheFirst(req,name){
   const c=await caches.open(name),hit=await c.match(req);
   if(hit)return hit;
   const r=await fetch(req);
   // sólo respuestas legibles: una «opaca» (servidor sin permiso) el navegador la apunta como varios MB y llenaría el espacio de las descargas
-  if(r.ok&&r.type!=='opaque'){c.put(req,r.clone());if(max)c.keys().then(k=>{if(k.length>max)k.slice(0,k.length-max).forEach(x=>c.delete(x))})}
+  if(r.ok&&r.type!=='opaque')c.put(req,r.clone()).catch(()=>{});
   return r;
 }
 
@@ -53,6 +113,6 @@ self.addEventListener('fetch',e=>{
     e.respondWith(cacheFirst(req,APP));
   }else if(req.destination==='image'){
     // logos y portadas: para que lo descargado tenga su carátula también sin conexión
-    e.respondWith(cacheFirst(req,IMG,150).catch(()=>Response.error()));
+    imageRequest(e,req);
   }
 });

@@ -96,8 +96,8 @@ Cuando llega un bloque a hora fija y está sonando otra cosa:
 
 Si el usuario eligió «Seguir con lo que suena», el bloque saltado **no se pierde**:
 
-- **Carátula normal**: integrado con el diseño, junto a la etiqueta de estado: «Volver a Radio Kiko · Noticias 9:00», con el logo pequeño del programa.
-- **Modo coche**: una ficha grande del color del programa encima de las memorias: «↩ Volver a la programación».
+- Al elegir otra fuente, Onda ofrece reanudar durante ocho segundos. La programación queda accesible en Mi Onda.
+- En el coche solo queda el acceso de regreso si hay un viaje en curso.
 - «Volver» pone el bloque saltado (una emisora, en directo en ese momento; un episodio, donde iba) y después la programación sigue con el reloj.
 - En la siguiente hora fija se vuelve a preguntar.
 - En los ajustes de la programación habrá «Dejar la programación» para no recibir más avisos ese día.
@@ -112,7 +112,7 @@ Si el usuario eligió «Seguir con lo que suena», el bloque saltado **no se pie
 - Cambios mínimos en `app.js`: avisar al motor cuando algo termina o avanza, y que «anterior» y «siguiente» (también ⏭ ⏮) pasen de bloque cuando haya una programación activa o un aviso en curso.
 - Datos en claves nuevas del almacén; ninguna migración de lo existente.
 - Mi música necesita conocer la **duración de cada canción**: se calcula una vez al añadirla.
-- Entrada discreta en Favoritas («Mi emisora»).
+- Pestaña Mi Onda para Mi emisora y Onda Viaje.
 
 ## Fases
 

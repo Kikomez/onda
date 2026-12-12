@@ -25,6 +25,7 @@ const ports={
   'stream.tunerplay.com/8010':'adagioradio','stream.tunerplay.com/8020':'jazz_radio_spain',
   'stream.tunerplay.com/8040':'mix80radio','axarquia.emisiononline.es/8020':'energiaflamenca'
 };
+const count=bytes=>window.dispatchEvent(new CustomEvent('onda-bytes',{detail:bytes}));
 async function request(url,signal,mode='json'){
   const ctrl=new AbortController(),cancel=()=>ctrl.abort();
   if(signal.aborted)return;
@@ -34,14 +35,17 @@ async function request(url,signal,mode='json'){
     const r=await fetch(url,{signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
       headers:mode==='icy'?{'Icy-MetaData':'1'}:{}});
     if(!r.ok)return;
-    if(mode==='xml')return await r.text();
-    if(mode==='json')return await r.json();
+    if(mode==='xml'||mode==='json'){
+      const buf=await r.arrayBuffer();count(buf.byteLength);
+      const text=new TextDecoder().decode(buf);
+      return mode==='xml'?text:JSON.parse(text);
+    }
     const reader=r.body.getReader(),icy=mode==='icy',decoder=new TextDecoder(icy?'windows-1252':'utf-8');
     // La cabecera icy-metaint no siempre se expone por CORS. Buscar el bloque incluso entre dos lecturas.
     const limit=icy?540672:16384;
     let n=0,tail='';
     while(n<limit){
-      const {value,done}=await reader.read();if(done)break;
+      const {value,done}=await reader.read();if(done)break;count(value.byteLength);
       const bytes=value.subarray(0,limit-n);n+=bytes.length;
       const data=tail+(icy?Array.from(bytes,b=>String.fromCharCode(b)).join(''):decoder.decode(bytes,{stream:true}));
       if(icy){
@@ -59,12 +63,12 @@ async function request(url,signal,mode='json'){
   }catch{/* La señal de audio es independiente. */}
   finally{clearTimeout(timer);cancel();signal.removeEventListener('abort',cancel)}
 }
-function sources(u,name,signal,extra){
+function sources(u,name,signal,extra,small){
   const host=u.hostname,path=u.pathname,id=path.split('/').filter(Boolean).pop()||'';
-  const list=[],add=(url,read,mode)=>list.push(async()=>{
+  const list=[],add=(url,read,mode)=>list.push(Object.assign(async()=>{
     const data=await request(url,signal,mode);
     return data?read(data):null;
-  });
+  },{icy:mode==='icy'}));
   const track=(...args)=>song(name,...args);
   if(host.endsWith('.streamtheworld.com')){
     const mount=id.replace(/\.(aac|mp3|m3u8)$/i,'').replace(/_SC$/i,'').replace(/_?AAC$/i,'');
@@ -84,7 +88,7 @@ function sources(u,name,signal,extra){
   });
   if(host.endsWith('.radio.co')&&/^\/\w+\/listen/.test(path))
     add('https://public.radio.co/stations/'+path.split('/')[1]+'/status',j=>{
-      const s=j.current_track;if(j.status!=='offline')return track(s.title,'',s.artwork_url_large||s.artwork_url);
+      const s=j.current_track;if(j.status!=='offline')return track(s.title,'',small&&s.artwork_url||s.artwork_url_large||s.artwork_url);
     });
   if(host.endsWith('.radiojar.com'))add('https://www.radiojar.com/api/stations/'+id.split('.')[0]+'/now_playing/',j=>track(j.title,j.artist,j.thumb,j.album));
   if(host.endsWith('.laut.fm'))add('https://api.laut.fm/station/'+id+'/current_song',j=>j.type==='song'&&track(j.title,j.artist?.name,'',j.album));
@@ -133,28 +137,40 @@ async function lookup(t,signal){
 function start(url,name,options,change){
   const u=new URL(url);
   if(u.protocol!=='https:')return;
+  const quality=options.artQuality||'high';
   const controller=new AbortController(),{signal}=controller;
   let timer,expiry,socket,last='',revision=0,misses=0;
   function show(t){
     if(signal.aborted)return;
     clearTimeout(expiry);
     if(t)expiry=setTimeout(()=>show(null),socket?480000:180000);
+    if(t&&quality==='off')t={...t,art:''};
     const id=t?JSON.stringify(t):'';
     if(last===id)return;
     last=id;
     const token=++revision;
     const fallback=()=>{
-      if(!t||!options.radioCatalog||signal.aborted||token!==revision)return;
+      if(!t||quality==='off'||!options.radioCatalog||signal.aborted||token!==revision)return;
       lookup(t,signal).then(art=>{
-        if(art&&!signal.aborted&&token===revision)change({...t,art});
+        if(!art||signal.aborted||token!==revision)return;
+        const sizes=quality==='high'?[1200,500,250]:quality==='low'?[250]:[500,250];
+        const attempt=()=>{
+          if(!sizes.length||signal.aborted||token!==revision)return;
+          change({...t,art:art.replace('front-500','front-'+sizes.shift())},attempt);
+        };
+        attempt();
       }).catch(()=>{});
     };
     change(t,fallback);
     if(t&&!t.art)fallback();
   }
+  const period=({low:90000,auto:60000,high:30000})[options.profile]||60000;
   async function poll(){
     let result=null;
-    for(const read of sources(u,name,signal,options.radioIcy)){
+    const readers=sources(u,name,signal,options.radioIcy&&options.profile!=='low',quality==='low');
+    let icy=false;
+    for(const read of readers){
+      icy=read.icy;
       if(signal.aborted)return;
       try{result=await read()}catch{}
       if(result)break;
@@ -162,13 +178,14 @@ function start(url,name,options,change){
     if(signal.aborted)return;
     show(result||null);
     misses=result?0:Math.min(4,misses+1);
-    timer=setTimeout(poll,misses?30000*2**misses:options.radioIcy?60000:30000);
+    timer=setTimeout(poll,Math.max(period,icy?60000:0,misses?30000*2**misses:0));
   }
   function kiss(){
     const base='caratulaskiss.azurewebsites.net',user='onda'+Math.random().toString(36).slice(2);
     socket=new WebSocket('wss://'+base+'/api/metadata?username='+user);
     socket.onopen=()=>socket.send(user);
     socket.onmessage=e=>{
+      count(new TextEncoder().encode(e.data).length);
       const [,title,artist,file]=String(e.data).split(';');
       show(song(name,title,artist,/^[\w-]+\.jpg$/i.test(file)?'https://'+base+'/Covers/'+file:''));
     };
