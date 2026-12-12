@@ -113,7 +113,7 @@ function meniscus(x,y,r){g.globalCompositeOperation='lighter';g.beginPath();g.ar
 /* ---------- tocadiscos: la aguja recorre el disco del borde al centro ---------- */
 function armGeo(R){
   const px=L.cx+R*1.1,py=L.cy-R*.93,len=R*1.45;
-  return {px,py,len,rb:R*.15};
+  return {px,py,len,rb:R*.17};
 }
 function needleAngle(R,p){
   const {px,py,len}=armGeo(R),d=R*(.94-(.94-.44)*p),D=Math.hypot(px-L.cx,py-L.cy);
@@ -124,6 +124,7 @@ function needleAngle(R,p){
   return Math.atan2(y-py,x-px);
 }
 function drawArm(R,ang,lift){
+  if(window.OndaArm){const {px,py,len}=armGeo(R);OndaArm(g,px,py,ang,len,R,lift,Math.PI/2-.08);return}
   const {px,py,len,rb}=armGeo(R),ex=px+Math.cos(ang)*len,ey=py+Math.sin(ang)*len;
   const hx=ex+Math.cos(ang+.5)*R*.12,hy=ey+Math.sin(ang+.5)*R*.12;
   const cwx=px-Math.cos(ang)*R*.28,cwy=py-Math.sin(ang)*R*.28;
@@ -487,7 +488,7 @@ espacio:{name:'Espacio profundo',desc:'Una nebulosa con volumen y polvo estelar;
   for(const [x,y,d] of this.stars){g.fillStyle=hsl(215+d*12,60,90,.25*d);g.fillRect((x+S.t*d*2)%W,y,d*.6,d*.6)}
   art(L.cx,L.cy,L.r);
 }},
-dial:{name:'Radio analógica',desc:'El frente de una radio antigua: madera, tela de altavoz, escala iluminada con aguja y un «ojo mágico» que se abre con el volumen.',
+dial:{name:'Radio analógica',desc:'El frente de una radio antigua: madera, tela de altavoz, escala iluminada con aguja y un vúmetro que se mueve con el sonido.',
   init(){this.bg=null;this.ang=null},
   draw(){
     const {r}=L,cx=L.cx,cy=L.cy,hue=S.hue;
@@ -521,15 +522,22 @@ dial:{name:'Radio analógica',desc:'El frente de una radio antigua: madera, tela
     const bz=g.createLinearGradient(cx-r1,cy-r1,cx+r1,cy+r1);bz.addColorStop(0,'#f4f5f7');bz.addColorStop(.3,'#8a8f98');bz.addColorStop(.55,'#e9ebef');bz.addColorStop(1,'#4b4f57');
     g.strokeStyle=bz;g.lineWidth=r*.09;g.beginPath();g.arc(cx,cy,r1+r*.045,0,TAU);g.stroke();
     g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=2;g.beginPath();g.arc(cx,cy,r0,0,TAU);g.stroke();
-    // «ojo mágico»: abanico verde que se cierra con el volumen
-    const ex=cx,ey=cy+(r0+r1)/2+r*.04,er=(r1-r0)*.36; // en el hueco inferior de la escala
+    // vúmetro de aguja (analógico): la aguja tiene inercia y vuelve despacio, como en los aparatos de verdad
     {
-      g.fillStyle='#0b120c';g.beginPath();g.arc(ex,ey,er,0,TAU);g.fill();
-      const open=Math.PI*(.9-.75*Math.min(1,S.lv*1.4+S.kick*.2));
-      const eg=g.createRadialGradient(ex,ey,er*.15,ex,ey,er);eg.addColorStop(0,'#c8ffb8');eg.addColorStop(.5,'#4dff6a');eg.addColorStop(1,'#0f7a2a');
-      g.fillStyle=eg;g.beginPath();g.moveTo(ex,ey);g.arc(ex,ey,er*.92,-Math.PI/2+open/2,-Math.PI/2+TAU-open/2);g.closePath();g.fill();
-      g.fillStyle='#0b120c';g.beginPath();g.arc(ex,ey,er*.28,0,TAU);g.fill();
-      g.strokeStyle=bz;g.lineWidth=r*.04;g.beginPath();g.arc(ex,ey,er+r*.02,0,TAU);g.stroke();
+      const mw=r*.66,mh=r*.38,mx=cx-mw/2,my=cy+r*1.35-mh/2;
+      this.vu=(this.vu||0)+((Math.min(1,S.lv*1.25+S.kick*.15)-(this.vu||0))*(S.lv*1.25>(this.vu||0)?.25:.06));
+      g.fillStyle='rgba(0,0,0,.45)';g.beginPath();g.roundRect?g.roundRect(mx+2,my+3,mw,mh,r*.05):g.rect(mx+2,my+3,mw,mh);g.fill();
+      const fg=g.createLinearGradient(0,my,0,my+mh);fg.addColorStop(0,'#fff3d6');fg.addColorStop(1,'#f0d9a6');g.fillStyle=fg;
+      g.beginPath();g.roundRect?g.roundRect(mx,my,mw,mh,r*.05):g.rect(mx,my,mw,mh);g.fill();
+      const ox=cx,oy=my+mh*.92,ar=mh*.72,s0=-Math.PI*.78,s1=-Math.PI*.22;
+      g.lineWidth=1;for(let i=0;i<=12;i++){const a=s0+(s1-s0)*i/12,red=i>=9;g.strokeStyle=red?'#c0281e':'#3a2a1a';
+        g.beginPath();g.moveTo(ox+Math.cos(a)*ar,oy+Math.sin(a)*ar);g.lineTo(ox+Math.cos(a)*(ar-(i%3?r*.03:r*.06)),oy+Math.sin(a)*(ar-(i%3?r*.03:r*.06)));g.stroke()}
+      g.strokeStyle='#c0281e';g.lineWidth=2.5;g.beginPath();g.arc(ox,oy,ar+1,s0+(s1-s0)*.75,s1);g.stroke();
+      g.fillStyle='#3a2a1a';g.font=`800 ${r*.07}px Manrope,system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('VU',ox,oy-ar*.38);
+      const na=s0+(s1-s0)*this.vu;g.strokeStyle='#1d1610';g.lineWidth=1.6;g.beginPath();g.moveTo(ox,oy);g.lineTo(ox+Math.cos(na)*ar*.98,oy+Math.sin(na)*ar*.98);g.stroke();
+      g.fillStyle='#1d1610';g.beginPath();g.arc(ox,oy,r*.025,0,TAU);g.fill();
+      const gl2=g.createLinearGradient(mx,my,mx,my+mh*.55);gl2.addColorStop(0,'rgba(255,255,255,.45)');gl2.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gl2;g.fillRect(mx,my,mw,mh*.55);
+      g.strokeStyle=bz;g.lineWidth=r*.03;g.beginPath();g.roundRect?g.roundRect(mx,my,mw,mh,r*.05):g.rect(mx,my,mw,mh);g.stroke();
     }
     floatShadow(cx,cy,r*.98);art(cx,cy,r);
   }},
@@ -546,8 +554,8 @@ vinilo:{name:'Vinilo sobre el agua',desc:'Un disco que gira posado en un lago. L
     wt.update(dt);wt.render();
     // pie del brazo, también en el agua
     floatShadow(ag.px,ag.py,ag.rb);meniscus(ag.px,ag.py,ag.rb);
-    const pg=g.createRadialGradient(ag.px-ag.rb*.4,ag.py-ag.rb*.4,0,ag.px,ag.py,ag.rb);pg.addColorStop(0,'#5b606b');pg.addColorStop(1,'#1b1d22');
-    g.fillStyle=pg;g.beginPath();g.arc(ag.px,ag.py,ag.rb,0,TAU);g.fill();
+    if(!window.OndaArm){const pg=g.createRadialGradient(ag.px-ag.rb*.4,ag.py-ag.rb*.4,0,ag.px,ag.py,ag.rb);pg.addColorStop(0,'#5b606b');pg.addColorStop(1,'#1b1d22');
+    g.fillStyle=pg;g.beginPath();g.arc(ag.px,ag.py,ag.rb,0,TAU);g.fill()}
     // disco
     floatShadow(L.cx,L.cy,R);meniscus(L.cx,L.cy,R);
     g.beginPath();g.arc(L.cx,L.cy,R,0,TAU);g.fillStyle='#0b0b0e';g.fill();
@@ -564,7 +572,7 @@ vinilo:{name:'Vinilo sobre el agua',desc:'Un disco que gira posado en un lago. L
       g.beginPath();g.arc(0,0,R*(.5+.09*i),i*1.14,i*1.14+.14);g.stroke();
     }
     g.restore();
-    (window.OndaLabel?(x,y,r,a)=>OndaLabel(g,x,y,r,a,S):art)(L.cx,L.cy,R*.41,S.spin);
+    (window.OndaLabel?(x,y,r,a)=>OndaLabel(g,x,y,r,a,S,{disc:true}):art)(L.cx,L.cy,R*.41,S.spin);
     g.beginPath();g.arc(L.cx,L.cy,R*.028,0,TAU);g.fillStyle='#0b0b0e';g.fill();
     // brazo: en reposo fuera del disco; sonando, sobre el surco que toca
     const rest=Math.PI/2-.08,target=S.hasItem?needleAngle(R,Math.min(1,Math.max(0,S.prog??0))):rest;

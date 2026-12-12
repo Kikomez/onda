@@ -26,6 +26,13 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 1.8.1 (13-12-2026)
+
+- Tocadiscos: la estantería tiene un orden fijo (favoritas y después lo reciente); el disco que suena está «sacado», y «anterior» y «siguiente» ponen el de su izquierda y el de su derecha.
+- Brazo realista en Tocadiscos y Vinilo: base de metal cepillado, contrapeso, brazo tubular, cápsula en ángulo con aguja y levantador, y soporte de reposo.
+- Las etiquetas impresas llevan siempre el logo de la emisora; «33⅓» sólo en los vinilos.
+- Radio analógica: vúmetro de aguja en lugar del «ojo mágico».
+
 ## Onda 1.8 (13-12-2026)
 
 - **Tocadiscos** (primera opción de «Efecto visual», o `?modo=tocadiscos`): la carátula grande con su reflejo en un agua oscura que se ondula con la música, el vinilo girando con su aguja y, a los lados, los lomos de tus favoritas y recientes (tócalos para escucharlos). Toca el agua para lanzar ondas.

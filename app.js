@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='1.8',FECHA='2026-12-13';
-const NOVEDADES='Nuevo modo tocadiscos: la carátula reflejada en el agua con el vinilo girando (en Efecto visual). Etiqueta de disco impresa con el nombre, y Lámpara de lava, Neón y Polvo de estrellas rehechos con la tarjeta gráfica.';
+const VERSION='1.8.1',FECHA='2026-12-13';
+const NOVEDADES='En el tocadiscos, anterior y siguiente van a los discos de al lado de la estantería. Brazo de tocadiscos realista, etiquetas con el logo de la emisora y un vúmetro de aguja en la radio analógica.';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null?d:JSON.parse(v)}catch{return d}},
@@ -1334,7 +1334,9 @@ requestAnimationFrame(frame);
 
 /* ================= TOCADISCOS ================= */
 window.OndaDeck?.init(S,{
-  items:()=>{const seen=new Set([cur?.id]),out=[];for(const it of [...recents,...favs])if(it&&!seen.has(it.id)){seen.add(it.id);out.push(it)}return out.slice(0,16)},
+  // la estantería: favoritas en su orden y después lo reciente que no sea favorito
+  shelf:()=>{const seen=new Set(),out=[];for(const it of [...favs,...recents])if(it&&!seen.has(it.id)){seen.add(it.id);out.push(it)}return out.slice(0,24)},
+  cur:()=>cur,
   play:it=>{const i=favs.findIndex(f=>f.id===it.id);if(i>=0)playAt(favs,i);else playRecent(it)},
   toggle:()=>toggle(),
   prev:()=>kindOf(cur)==='pod'?skip(-15):step(-1),

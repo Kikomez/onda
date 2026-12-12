@@ -24,7 +24,8 @@ function arcText(g,txt,rad,top){
   }
 }
 const goodPic=A=>{const im=A&&A.ok&&A.img;return !!im&&(A.cover||Math.min(im.naturalWidth,im.naturalHeight)>=300)};
-window.OndaLabel=function(g,x,y,r,rot,S){
+// o.disc: es la etiqueta de un vinilo (agujero central y «33⅓»); si no, es la carátula de la emisora
+window.OndaLabel=function(g,x,y,r,rot,S,o={}){
   const A=S.art||{},im=A.ok&&A.img;
   g.save();g.translate(x,y);g.rotate(rot||0);g.beginPath();g.arc(0,0,r,0,TAU);g.clip();
   if(goodPic(A)){
@@ -33,20 +34,77 @@ window.OndaLabel=function(g,x,y,r,rot,S){
     const h=S.hue,pg=g.createRadialGradient(-r*.3,-r*.35,0,0,0,r);pg.addColorStop(0,hsl(h,48,60));pg.addColorStop(1,hsl(h+12,52,36));
     g.fillStyle=pg;g.fillRect(-r,-r,2*r,2*r);g.fillStyle=grainPat(g);g.fillRect(-r,-r,2*r,2*r);
     g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=Math.max(1,r*.014);
-    g.beginPath();g.arc(0,0,r*.94,0,TAU);g.stroke();g.beginPath();g.arc(0,0,r*.24,0,TAU);g.stroke();
+    g.beginPath();g.arc(0,0,r*.94,0,TAU);g.stroke();
+    if(o.disc){g.beginPath();g.arc(0,0,r*.2,0,TAU);g.stroke()}
+    // el logo de la emisora, siempre: es su seña de identidad (sin agrandarlo más de 3 veces para que no se emborrone)
+    const lc=o.disc?[0,-r*.38,r*.44]:[0,-r*.04,r*.58];
+    if(im){
+      const s=Math.min(lc[2]/im.naturalWidth,lc[2]/im.naturalHeight,3*Math.max(1,64/Math.max(im.naturalWidth,im.naturalHeight))),w=im.naturalWidth*s,hh=im.naturalHeight*s;
+      g.save();g.shadowColor='rgba(0,0,0,.35)';g.shadowBlur=r*.06;g.shadowOffsetY=r*.02;g.drawImage(im,lc[0]-w/2,lc[1]-hh/2,w,hh);g.restore();
+    }else{
+      g.fillStyle='rgba(255,255,255,.95)';g.font=`800 ${lc[2]*.5}px Manrope,system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(A.initials||'♪',lc[0],lc[1]);
+    }
     g.fillStyle='rgba(255,255,255,.96)';g.textAlign='center';g.textBaseline='middle';
-    const t=String(A.title||'Onda').toUpperCase();fitFont(g,t,Math.PI*r*.66*.9,r*.17,800);arcText(g,t,r*.7,true);
+    const t=String(A.title||'Onda').toUpperCase();fitFont(g,t,Math.PI*r*.72*.9,r*.15,800);arcText(g,t,r*.75,true);
     const sub=String(A.sub||'').toUpperCase();
-    if(sub){g.fillStyle='rgba(255,255,255,.82)';fitFont(g,sub,Math.PI*r*.7*.8,r*.1,700);arcText(g,sub,r*.72,false)}
-    g.fillStyle='rgba(255,255,255,.88)';g.font=`800 ${r*.11}px Manrope,system-ui,sans-serif`;g.fillText('33⅓',-r*.45,0);g.fillText('ONDA',r*.45,0);
+    if(sub){g.fillStyle='rgba(255,255,255,.82)';fitFont(g,sub,Math.PI*r*.74*.8,r*.09,700);arcText(g,sub,r*.77,false)}
+    if(o.disc){g.fillStyle='rgba(255,255,255,.88)';g.font=`800 ${r*.1}px Manrope,system-ui,sans-serif`;g.fillText('33⅓',0,r*.42)}
   }
   const sh=g.createLinearGradient(-r,-r,r,r);sh.addColorStop(0,'rgba(255,255,255,.16)');sh.addColorStop(.5,'rgba(255,255,255,0)');sh.addColorStop(1,'rgba(0,0,0,.12)');
   g.fillStyle=sh;g.fillRect(-r,-r,2*r,2*r);
   g.restore();
-  g.beginPath();g.arc(x,y,Math.max(2,r*.055),0,TAU);g.fillStyle='#0a0a0c';g.fill();
+  if(o.disc){g.beginPath();g.arc(x,y,Math.max(2,r*.055),0,TAU);g.fillStyle='#0a0a0c';g.fill()}
+};
+
+/* ---------- el brazo del tocadiscos, con piezas de verdad ----------
+   (px,py): pivote · ang: hacia dónde apunta la aguja · len: del pivote a la aguja · lift: 0 apoyado, 1 levantado · rest: ángulo del soporte */
+function metal(g,y0,y1,stops){const m=g.createLinearGradient(0,y0,0,y1);stops.forEach((c,i)=>m.addColorStop(i/(stops.length-1),c));return m}
+function arm(g,len,R,body){
+  const ex=len*.8,ey=-R*.12,te=Math.atan2(ey,ex),tl=Math.hypot(ex,ey),hs=Math.atan2(-ey,len-ex),hl=Math.hypot(len-ex,ey);
+  // contrapeso con sus estrías, y el eje que lo une al pivote
+  g.fillStyle=body?metal(g,-R*.08,R*.08,['#33363c','#c9cdd4','#7b8088','#2a2c31']):'#000';g.beginPath();g.roundRect?g.roundRect(-R*.38,-R*.08,R*.24,R*.16,R*.03):g.rect(-R*.38,-R*.08,R*.24,R*.16);g.fill();
+  if(body){g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=1;for(const x of [-.33,-.29,-.25,-.21]){g.beginPath();g.moveTo(R*x,-R*.08);g.lineTo(R*x,R*.08);g.stroke()}}
+  g.fillStyle=body?metal(g,-R*.025,R*.025,['#5d626a','#e9ebef','#7c818a']):'#000';g.fillRect(-R*.15,-R*.025,R*.16,R*.05);
+  // brazo tubular: brillo a lo largo, como un cilindro pulido
+  g.save();g.rotate(te);g.fillStyle=body?metal(g,-R*.021,R*.021,['#6f757e','#ffffff','#c5cad1','#5f656d']):'#000';
+  g.beginPath();g.roundRect?g.roundRect(0,-R*.021,tl+R*.01,R*.042,R*.021):g.rect(0,-R*.021,tl,R*.042);g.fill();g.restore();
+  // portacápsulas en ángulo, cápsula, aguja y levantador
+  g.save();g.translate(ex,ey);g.rotate(hs);
+  g.fillStyle=body?metal(g,-R*.055,R*.055,['#4a4e56','#9aa0a9','#2b2e33']):'#000';
+  g.beginPath();g.moveTo(-R*.03,-R*.04);g.lineTo(hl+R*.035,-R*.055);g.lineTo(hl+R*.035,R*.055);g.lineTo(-R*.03,R*.04);g.closePath();g.fill();
+  if(body){
+    g.fillStyle='#121316';g.fillRect(hl*.38,-R*.034,hl*.6,R*.068);
+    g.fillStyle='#c9a227';g.fillRect(hl*.42,-R*.034,R*.018,R*.068);
+    g.fillStyle='#eef0f3';g.beginPath();g.arc(hl,0,R*.012,0,TAU);g.fill();
+    g.strokeStyle=metal(g,R*.04,R*.14,['#e8eaee','#8b9099']);g.lineWidth=R*.016;g.lineCap='round';
+    g.beginPath();g.moveTo(hl*.25,R*.05);g.quadraticCurveTo(hl*.2,R*.12,hl*.05,R*.15);g.stroke();
+  }else{g.lineWidth=R*.016;g.lineCap='round';g.strokeStyle='#000';g.beginPath();g.moveTo(hl*.25,R*.05);g.quadraticCurveTo(hl*.2,R*.12,hl*.05,R*.15);g.stroke()}
+  g.restore();
+}
+window.OndaArm=function(g,px,py,ang,len,R,lift,rest){
+  const rb=R*.17,so=R*(.02+lift*.08);
+  // soporte de reposo
+  const rx=px+Math.cos(rest)*len*.62,ry=py+Math.sin(rest)*len*.62;
+  g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.arc(rx+R*.02,ry+R*.03,R*.05,0,TAU);g.fill();
+  g.fillStyle=metal(g,ry-R*.05,ry+R*.05,['#d9dce1','#6b7078']);g.beginPath();g.arc(rx,ry,R*.045,0,TAU);g.fill();
+  g.fillStyle='#1d1f24';g.fillRect(rx-R*.035,ry-R*.012,R*.07,R*.024);
+  // base de metal cepillado
+  g.fillStyle='rgba(0,0,0,.4)';g.beginPath();g.arc(px+R*.03,py+R*.05,rb*1.05,0,TAU);g.fill();
+  const bg=g.createRadialGradient(px-rb*.35,py-rb*.4,0,px,py,rb);bg.addColorStop(0,'#f1f2f5');bg.addColorStop(.7,'#a9aeb6');bg.addColorStop(1,'#6b7078');
+  g.fillStyle=bg;g.beginPath();g.arc(px,py,rb,0,TAU);g.fill();
+  g.strokeStyle='rgba(255,255,255,.18)';g.lineWidth=.7;for(let i=1;i<6;i++){g.beginPath();g.arc(px,py,rb*i/6,0,TAU);g.stroke()}
+  g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=1;g.beginPath();g.arc(px,py,rb,0,TAU);g.stroke();
+  // sombra del brazo (más lejos cuanto más levantado) y el brazo
+  g.save();g.globalAlpha=.32;g.translate(px+so,py+so*1.3);g.rotate(ang);arm(g,len,R,false);g.restore();
+  g.save();g.translate(px,py);g.rotate(ang);arm(g,len,R,true);g.restore();
+  // rodamiento del pivote
+  const cg=g.createRadialGradient(px-R*.025,py-R*.03,0,px,py,R*.075);cg.addColorStop(0,'#ffffff');cg.addColorStop(.6,'#b8bcc4');cg.addColorStop(1,'#565b63');
+  g.fillStyle=cg;g.beginPath();g.arc(px,py,R*.075,0,TAU);g.fill();
+  g.fillStyle='#2a2d33';g.beginPath();g.arc(px,py,R*.018,0,TAU);g.fill();
 };
 
 /* ---------- el modo tocadiscos ---------- */
+let shelf=[];
 let S,app,root,glc,gl=null,c2,g,W=0,H=0,DPR=1,k=1,L={},scene=null,sceneKey='',texKey='',tex=null,prog=null,buf=null,glFail=false;
 const RP=new Float32Array(40);let rpi=0,nextDrop=0,armA=null,lift=1;
 const VS='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
@@ -86,8 +144,8 @@ function build(){
   glc=root.querySelector('.dkgl');c2=root.querySelector('.dk2d');g=c2.getContext('2d');
   root.querySelector('#dkX').onclick=()=>OndaDeck.close();
   root.querySelector('#dkPlay').onclick=()=>app.toggle();
-  root.querySelector('#dkPrev').onclick=()=>app.prev();
-  root.querySelector('#dkNext').onclick=()=>app.next();
+  root.querySelector('#dkPrev').onclick=()=>move(-1);
+  root.querySelector('#dkNext').onclick=()=>move(1);
   c2.addEventListener('pointerdown',e=>{
     const r=c2.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
     const sp=L.spines?.find(s=>x>=s.x&&x<=s.x+s.w&&y>=s.y&&y<=s.y+s.h);
@@ -95,6 +153,18 @@ function build(){
     if(y>L.y0)drop(x,y,1.6);
   });
   new ResizeObserver(size).observe(root);
+}
+// posición del disco que suena en la estantería; si no está (algo nuevo), la estantería se rehace con él
+function shelfIdx(){
+  const cur=app.cur();let i=cur?shelf.findIndex(x=>x.id===cur.id):-1;
+  if(cur&&i<0){shelf=app.shelf();i=shelf.findIndex(x=>x.id===cur.id);if(i<0){shelf=[cur,...shelf];i=0}}
+  return Math.max(0,i);
+}
+// «anterior» y «siguiente»: el lomo de la izquierda y el de la derecha (en un podcast, -15 s y +30 s)
+function move(d){
+  if(app.kind()==='pod'){d<0?app.prev():app.next();return}
+  const n=shelf.length;if(n<2){d<0?app.prev():app.next();return}
+  app.play(shelf[(shelfIdx()+d+n)%n]);
 }
 function size(){
   const r=root.getBoundingClientRect();if(!r.width)return;
@@ -114,7 +184,8 @@ function drawScene(c,withImage){
   const bg=c.createLinearGradient(0,0,0,y0);bg.addColorStop(0,'#050507');bg.addColorStop(1,hsl(h,30,9));c.fillStyle=bg;c.fillRect(0,0,W,y0);
   const glow=c.createRadialGradient(W/2,py+P/2,P*.2,W/2,py+P/2,P*1.1);glow.addColorStop(0,hsl(h,60,45,.35));glow.addColorStop(1,hsl(h,60,45,0));c.fillStyle=glow;c.fillRect(0,0,W,y0);
   // lomos de discos a los dos lados de la carátula
-  const items=app.items(),sw=Math.max(18,Math.min(30,px/5.5)),per=Math.max(0,Math.floor((px-10)/sw));
+  const ci=shelfIdx(),n=shelf.length,sw=Math.max(18,Math.min(30,px/5.5)),per=Math.max(0,Math.floor((px-10)/sw));
+  const left=[],right=[];for(let i=1;i<=per&&i<n;i++){if(ci-i>=0)left.push(shelf[ci-i]);if(ci+i<n)right.push(shelf[ci+i])}
   L.spines=[];
   const spine=(it,x,side)=>{
     const hh=P*(.84+.16*((hueOf(it.name)%7)/7)),y=y0-hh,hu=hueOf(it.pname||it.name);
@@ -124,8 +195,8 @@ function drawScene(c,withImage){
     c.fillStyle='rgba(255,255,255,.9)';c.textAlign='center';c.textBaseline='middle';fitFont(c,String(it.name).toUpperCase(),hh*.88,sw*.42,800);c.fillText(String(it.name).toUpperCase(),0,0);c.restore();
     L.spines.push({x,y,w:sw-2,h:hh,it});
   };
-  items.slice(0,per).forEach((it,i)=>spine(it,px-8-(i+1)*sw,-1));
-  items.slice(per,per*2).forEach((it,i)=>spine(it,px+P+8+i*sw,1));
+  left.forEach((it,i)=>spine(it,px-8-(i+1)*sw,-1));
+  right.forEach((it,i)=>spine(it,px+P+8+i*sw,1));
   // la carátula
   c.save();c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=30;c.shadowOffsetY=14;c.fillStyle='#111';c.fillRect(px,py,P,P);c.restore();
   if(withImage&&goodPic(A)){
@@ -146,7 +217,7 @@ function drawScene(c,withImage){
   const gl2=c.createLinearGradient(px,py,px+P,py+P*.6);gl2.addColorStop(0,'rgba(255,255,255,.12)');gl2.addColorStop(.45,'rgba(255,255,255,0)');c.fillStyle=gl2;c.fillRect(px,py,P,P);
 }
 function ensureScene(){
-  const A=S.art||{},key=[W,H,A.title,A.sub,A.ok,A.img&&A.img.src,S.hue,app.items().map(x=>x.id).join()].join('|');
+  shelfIdx();const A=S.art||{},key=[W,H,A.title,A.sub,A.ok,A.img&&A.img.src,S.hue,shelf.map(x=>x.id).join(),app.cur()?.id].join('|');
   if(key===sceneKey)return;sceneKey=key;
   scene=scene||document.createElement('canvas');scene.width=Math.round(W*DPR);scene.height=Math.max(1,Math.round(L.y0*DPR));
   const c=scene.getContext('2d');c.setTransform(DPR,0,0,DPR,0,0);drawScene(c,true);
@@ -207,7 +278,7 @@ function drawDeck(dt){
     g.fillStyle=sg;g.beginPath();g.moveTo(vx,vy);g.arc(vx,vy,R,a0,a0+.6);g.closePath();g.fill()}
   g.globalCompositeOperation='source-over';
   g.beginPath();g.arc(vx,vy,R,0,TAU);g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=1.2;g.stroke();
-  OndaLabel(g,vx,vy,R*.4,S.spin,S);
+  OndaLabel(g,vx,vy,R*.4,S.spin,S,{disc:true});
   // brazo: del borde al centro según lo que lleva sonando; en pausa se levanta
   const px=vx+R*1.12,py=vy-R*.95,len=R*1.5,p=Math.min(1,Math.max(0,S.prog??0)),d=R*(.94-.5*p),D=Math.hypot(px-vx,py-vy);
   const a=(len*len-d*d+D*D)/(2*D),hh=Math.sqrt(Math.max(0,len*len-a*a)),ux=(vx-px)/D,uy=(vy-py)/D,bx=px+ux*a,by=py+uy*a;
@@ -215,11 +286,7 @@ function drawDeck(dt){
   const x1=bx-uy*hh,y1=by+ux*hh,x2=bx+uy*hh,y2=by-ux*hh,[nx,ny]=y1>y2?[x1,y1]:[x2,y2];
   const tgt=S.hasItem?Math.atan2(ny-py,nx-px):Math.PI/2-.1;
   armA=armA==null?tgt:armA+(tgt-armA)*Math.min(1,dt*4);lift+=((S.on?0:1)-lift)*Math.min(1,dt*4);
-  const ex=px+Math.cos(armA)*len,ey=py+Math.sin(armA)*len,o=R*(.03+lift*.07);
-  g.lineCap='round';g.strokeStyle='rgba(0,0,0,.45)';g.lineWidth=R*.05;g.beginPath();g.moveTo(px+o,py+o*1.4);g.lineTo(ex+o,ey+o*1.4);g.stroke();
-  const mg=g.createLinearGradient(px,py,ex,ey);mg.addColorStop(0,'#f2f3f6');mg.addColorStop(1,'#8d939d');g.strokeStyle=mg;g.lineWidth=R*.04;g.beginPath();g.moveTo(px,py);g.lineTo(ex,ey);g.stroke();
-  g.save();g.translate(ex,ey);g.rotate(armA+.4);g.fillStyle='#1b1d22';g.fillRect(-R*.05,-R*.045,R*.13,R*.09);g.restore();
-  const pg=g.createRadialGradient(px-R*.03,py-R*.03,0,px,py,R*.11);pg.addColorStop(0,'#f6f7f9');pg.addColorStop(1,'#5e636c');g.fillStyle=pg;g.beginPath();g.arc(px,py,R*.11,0,TAU);g.fill();
+  OndaArm(g,px,py,armA,len,R,lift,Math.PI/2-.1);
 }
 function paintUI(){
   const pod=app.kind()==='pod',q=s=>root.querySelector(s);
@@ -232,7 +299,7 @@ function paintUI(){
 window.OndaDeck={
   open:false,
   init(state,api){S=state;app=api;build()},
-  show(){if(this.open)return;this.open=true;root.hidden=false;size();paintUI();this._t=setInterval(paintUI,400);app.theme()},
+  show(){if(this.open)return;this.open=true;shelf=app.shelf();root.hidden=false;size();paintUI();this._t=setInterval(paintUI,400);app.theme()},
   close(){if(!this.open)return;this.open=false;root.hidden=true;clearInterval(this._t);app.theme()},
   draw(dt){
     if(!this.open||!W)return;
