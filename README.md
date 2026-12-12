@@ -23,6 +23,7 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 - `letra.js` — la letra de las canciones (LRCLIB).
 - `casete.js` — carátula «Casete portátil».
 - `sonidos.js` — sonidos de fondo generados en el teléfono.
+- `reloj.js` — reloj de mesilla y escritorio.
 - `tags.js` — lectura de etiquetas y carátulas de los ficheros locales.
 - `sw.js` — copia de la app para abrirla sin conexión.
 - `muestras.html` — página de muestras de efectos.
@@ -30,6 +31,16 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 ## Instalar en el iPhone
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
+
+## Onda 2.5.1 (12-12-2026)
+
+- **Reloj de mesilla y escritorio** (en Mi Onda, o con `?modo=reloj`): un reloj a pantalla completa con la pantalla siempre encendida (en el iPhone, desde iOS 18.4, en la app instalada). Seis esferas inspiradas en los estilos más usados en los relojes inteligentes, dibujadas de nuevo sin marcas ni diseños registrados, cada una en **tres colores**:
+  - **Analógica** (azul, esfera blanca, verde inglés): índices en relieve, agujas facetadas y segundero suave.
+  - **Cronógrafo** (negro, panda, azul): escala en el bisel, índices luminiscentes, subesferas de segundos, 24 horas y tiempo escuchando, y fecha.
+  - **Modular** (colores, blanco, menta): la hora grande y tres datos de Onda: lo que suena, el temporizador de apagado y lo próximo de Mi emisora (o la escucha del mes).
+  - **Números** (amanecer, océano, blanco), **Paletas** (negro, blanco, madera; las paletas caen al cambiar el minuto) y **Palabras** (cálido, blanco frío, ámbar; la hora escrita en español).
+- Un toque muestra los controles (esfera, color, modo noche, lo que suena, reproducir o pausar y el temporizador); se ocultan solos.
+- **Modo noche** en rojo tenue: automático de 22:00 a 7:00, o a mano. La esfera se mueve un poco cada minuto para no marcar la pantalla. En el modo coche no se dibuja.
 
 ## Onda 2.5.0 (12-12-2026)
 
@@ -213,7 +224,7 @@ Las actualizaciones llegan solas: al abrir Onda con conexión se carga lo public
 **Cada actualización publicada lleva una versión y una fecha nuevas.** Antes de subir a `main`, cambia a la vez:
 
 1. `app.js` → `VERSION`, `FECHA` (AAAA-MM-DD) y `NOVEDADES` (una o dos frases para el aviso).
-2. `index.html` → el número `?v=` de `preferences.css`, `tags.js`, `fx.js`, `deck.js`, `clasica.js`, `casete.js`, `letra.js`, `sonidos.js`, `programa.js`, `music.js` y `app.js`.
+2. `index.html` → el número `?v=` de `preferences.css`, `tags.js`, `fx.js`, `deck.js`, `clasica.js`, `casete.js`, `letra.js`, `sonidos.js`, `reloj.js`, `programa.js`, `music.js` y `app.js`.
 3. `sw.js` → `APP` (`onda-app-vNN`) y los mismos `?v=` en `SHELL`.
 4. Este README → el apartado de la versión con su fecha.
 

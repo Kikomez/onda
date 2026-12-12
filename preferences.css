@@ -453,3 +453,30 @@ html.fx #adsBtn.on{background:#f3f5f9;color:#0b0d12}
 .sndc{display:block}
 .sndc>div:first-child b{display:block}
 .sndc>div:first-child span{display:block;color:var(--mute);font-size:.8125rem;margin-bottom:8px}
+/* 2.5.1 · modo mesilla y escritorio */
+#reloj{position:fixed;inset:0;z-index:46;background:#000;color:#e9ecf3;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#reloj[hidden]{display:none}
+#reloj canvas{position:absolute;inset:0;width:100%;height:100%}
+.rjSr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.rjUi{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .45s}
+#reloj.ui .rjUi{opacity:1;pointer-events:auto}
+.rjUi button{font-weight:700;color:#e9ecf3;background:rgb(255 255 255/.1);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:999px;min-height:40px;padding:0 14px;font-size:.84rem}
+.rjUi button.on{background:#f3f5f9;color:#0b0d12}
+.rjTop{position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:center;gap:8px}
+.rjX{display:flex;align-items:center;gap:4px;min-height:44px!important;padding:0 16px 0 10px!important}
+.rjX svg{width:22px;height:22px;fill:currentColor}
+.rjNight{display:flex;gap:4px;padding:3px;border-radius:999px;background:rgb(255 255 255/.08)}
+.rjNight button{background:none;min-height:36px}
+.rjFaces,.rjColors{position:absolute;left:0;right:0;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 12px}
+.rjFaces{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 104px)}
+.rjColors{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 58px)}
+.rjColors button{display:flex;align-items:center;gap:6px}
+.rjColors i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 1.5px rgb(255 255 255/.5)}
+.rjBar{position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100% - 24px);padding:5px 5px 5px 14px;border-radius:999px;background:rgb(255 255 255/.08);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.rjNow{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.84rem;min-width:0}
+.rjPlay{width:40px;height:40px;padding:0!important;display:grid;place-items:center;background:#f3f5f9!important;color:#0b0d12!important;flex:none}
+.rjPlay svg{width:20px;height:20px;fill:currentColor}
+.rjSleep{flex:none}
+#reloj.night .rjUi button{color:#ff6b5f}
+#reloj.night .rjUi button.on,#reloj.night .rjPlay{background:#5a0f0a!important;color:#ffb0a8!important}
+html.driving #reloj{visibility:hidden}

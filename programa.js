@@ -904,6 +904,8 @@ window.OndaProg={
     if(b?.t==='music'&&d>0&&run.songI+1<run.songs.length){run.songI++;saveRun();playSong();return true}
     const j=chainFrom(run.i??-1,d);if(j>=0)play(j);return true;
   },
+  // para el reloj: lo próximo a hora fija de la programación en marcha
+  upcoming(){if(!run?.on||!P())return null;const ev=nextEvent();if(!ev)return null;return {label:label(blocks()[ev.i]),when:'a las '+clockS(ev.at)}},
   carChip(){
     if(!P()||!run?.on)return '';
     const t=isTrip()?carTrip():'';

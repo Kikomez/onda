@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.5.0',FECHA='2026-12-12';
-const NOVEDADES='Novedades en la radio: «Anuncios» pone una canción tuya, otra emisora o un sonido mientras dura la publicidad (y salta solo si la emisora la marca); «Programas» busca sus podcasts. Y en Mi Onda, sonidos para dormir o concentrarte.';
+const VERSION='2.5.1',FECHA='2026-12-12';
+const NOVEDADES='Nuevo en Mi Onda: el reloj de mesilla y escritorio. Seis relojes a pantalla completa, cada uno en tres colores, con la pantalla siempre encendida, lo que suena debajo y modo noche en rojo tenue (a mano o de 22:00 a 7:00).';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -545,13 +545,13 @@ if(window.WebKitPlaybackTargetAvailabilityEvent){
 }
 
 /* temporizador: minutos o «al terminar» el episodio o la canción */
-const SLEEP=[0,15,30,60,'fin'];let fadeTimer,sleepIdx=0,sleepT=null,sleepEnd=false;
-function sleepFire(){clearInterval(fadeTimer);fadeTimer=null;wantPlay=false;audio?.pause();if(audio)audio.volume=$('#vol').value/100;sleepIdx=0;sleepEnd=false;clearTimeout(sleepT);$('#sleep').classList.remove('on');$('#sleepTx').textContent='';msg('Apagado por el temporizador.')}
+const SLEEP=[0,15,30,60,'fin'];let fadeTimer,sleepIdx=0,sleepT=null,sleepEnd=false,sleepAt=0,sleepTotal=0;
+function sleepFire(){sleepAt=0;clearInterval(fadeTimer);fadeTimer=null;wantPlay=false;audio?.pause();if(audio)audio.volume=$('#vol').value/100;sleepIdx=0;sleepEnd=false;clearTimeout(sleepT);$('#sleep').classList.remove('on');$('#sleepTx').textContent='';msg('Apagado por el temporizador.')}
 $('#sleep').addEventListener('click',()=>{
   if(fadeTimer){clearInterval(fadeTimer);fadeTimer=null;if(audio)audio.volume=$('#vol').value/100}
   sleepIdx=(sleepIdx+1)%SLEEP.length;
   if(SLEEP[sleepIdx]==='fin'&&kindOf(cur)==='radio')sleepIdx=0;
-  const m=SLEEP[sleepIdx];clearTimeout(sleepT);sleepEnd=m==='fin';
+  const m=SLEEP[sleepIdx];clearTimeout(sleepT);sleepEnd=m==='fin';sleepAt=typeof m==='number'&&m?Date.now()+m*60000:0;sleepTotal=sleepAt?m*60000:0;
   $('#sleep').classList.toggle('on',!!m);$('#sleepTx').textContent=m==='fin'?'Fin':m||'';
   msg(m==='fin'?(kindOf(cur)==='pod'?'Se parará al terminar este episodio.':'Se parará al terminar esta canción.'):m?`Se apagará en ${m} minutos.`:'Temporizador desactivado.');
   if(typeof m==='number'&&m){
@@ -1207,7 +1207,7 @@ for(const t in tabs)$('#'+t).addEventListener('click',()=>showTab(t));
 
 addEventListener('keydown',e=>{
   if($('#options').open||!$('#welcome').hidden||e.target.matches('input,select,textarea'))return;
-  if(e.key==='Escape'){libOpen(false);closeFx();carOpen(false);window.OndaDeck?.close();window.OndaClasica?.close();window.OndaCasete?.close();window.OndaLetra?.close();return}
+  if(e.key==='Escape'){libOpen(false);closeFx();carOpen(false);window.OndaDeck?.close();window.OndaClasica?.close();window.OndaCasete?.close();window.OndaReloj?.close();window.OndaLetra?.close();return}
   const pod=kindOf(cur)==='pod';
   if(e.code==='Space'){e.preventDefault();toggle()}
   else if(e.key==='ArrowRight')pod?skip(30):step(1);
@@ -1237,7 +1237,7 @@ showWake();holdWake();
 // color de la barra del sistema: el del fondo que se ve, para que no quede una franja oscura (o clara) encima
 function paintTheme(){
   requestAnimationFrame(()=>{
-    const el=!$('#welcome').hidden?$('#welcome'):carOn?$('#car'):window.OndaLetra?.open?$('#letra'):window.OndaDeck?.open?$('#deck'):window.OndaClasica?.open?$('#clasica'):window.OndaCasete?.open?$('#casete'):document.body,c=getComputedStyle(el).backgroundColor;
+    const el=!$('#welcome').hidden?$('#welcome'):carOn?$('#car'):window.OndaLetra?.open?$('#letra'):window.OndaDeck?.open?$('#deck'):window.OndaClasica?.open?$('#clasica'):window.OndaCasete?.open?$('#casete'):window.OndaReloj?.open?$('#reloj'):document.body,c=getComputedStyle(el).backgroundColor;
     document.querySelector('meta[name=theme-color]').content=c&&c!=='rgba(0, 0, 0, 0)'?c:'#0d0f14';
   });
 }
@@ -1453,6 +1453,7 @@ function frame(now){
   if(window.OndaDeck?.open){tick(dt);OndaDeck.draw(dt);requestAnimationFrame(frame);return}
   if(window.OndaClasica?.open){tick(dt);OndaClasica.draw(dt);requestAnimationFrame(frame);return}
   if(window.OndaCasete?.open){tick(dt);OndaCasete.draw(dt);requestAnimationFrame(frame);return}
+  if(window.OndaReloj?.open){OndaReloj.draw(dt);requestAnimationFrame(frame);return}
   if(settings.style==='minimal'){setTimeout(()=>requestAnimationFrame(frame),200);return}
   tick(dt);
   if(fx==='ondas'||!window.OndaFX)drawOndas(now);
@@ -1658,6 +1659,24 @@ window.OndaCasete?.init(S,{
   opt:k=>settings[k],setOpt:(k,v)=>{settings[k]=v;saveOptions()},
   theme:()=>paintTheme(),
 });
+
+/* ================= MODO MESILLA Y ESCRITORIO ================= */
+window.OndaReloj?.init({
+  opt:k=>settings[k],setOpt:(k,v)=>{settings[k]=v;store.set('options',settings)},theme:()=>paintTheme(),
+  toggle:()=>toggle(),playing:()=>playing,
+  nowPlaying:()=>cur?{title:kindOf(cur)==='radio'&&radioTrack?radioTrack.title:$('#title').textContent,sub:kindOf(cur)==='radio'?(radioTrack?[radioTrack.artist,cur.name].filter(Boolean).join(' · '):cur.name):$('#sub').textContent}:{title:'',sub:''},
+  sleep:()=>sleepEnd?{fin:true}:sleepAt?{at:sleepAt,total:sleepTotal}:null,
+  sleepCycle:()=>$('#sleep').click(),
+  upcoming:()=>window.OndaProg?.upcoming?.()||null,
+  monthHours:()=>{const sec=store.get('usage',{}).seconds||0,h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);return h?`${h} h ${String(m).padStart(2,'0')} min`:`${m} min`},
+  listenMin:()=>Math.floor((S.listen||0)/60),
+});
+function paintClockCard(){
+  const box=$('#rjCard');if(!box||!window.OndaReloj)return;
+  box.innerHTML=`<div class="pcard"><i class="plogo" style="width:52px;height:52px;background:linear-gradient(140deg,#2a3148,#0e1220);font-size:24px">🕰</i><div><b>Reloj de mesilla</b><span>Seis relojes a pantalla completa, con la pantalla siempre encendida.</span></div><div class="pbtns"><button class="pill on" data-rj="1">Abrir el reloj</button></div></div>`;
+}
+$('#pMine').addEventListener('click',e=>{if(e.target.closest('[data-rj]'))window.OndaReloj?.show()});
+paintClockCard();
 
 /* ================= LA LETRA DE LAS CANCIONES ================= */
 window.OndaLetra?.init({
@@ -2167,6 +2186,7 @@ if(route==='coche')carOpen(true);
 if(route==='conoce'||firstRun)openWelcome();
 if(route==='tocadiscos')window.OndaDeck?.show();
 if(route==='clasica'||route==='clasica-metal')window.OndaClasica?.show(route==='clasica'?'g':'m');
+if(route==='reloj')window.OndaReloj?.show();
 if(route==='casete'||route==='casete-aluminio')window.OndaCasete?.show(route==='casete'?'negro':'aluminio');
 if(route==='podcasts')showTab('tPod');
 if(route==='mi-onda')showTab('tMine');
