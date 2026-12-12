@@ -289,7 +289,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 @media(min-width:900px),(orientation:landscape){#mini{display:none}}
 @media(prefers-reduced-motion:no-preference){.art img{animation:appear .32s ease-out}@keyframes appear{from{opacity:0;transform:scale(.94)}}}
 </style>
-<link rel="stylesheet" href="preferences.css?v=2303">
+<link rel="stylesheet" href="preferences.css?v=2304">
 </head>
 <body>
 <div class="amb" aria-hidden="true"></div>
@@ -535,17 +535,20 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <small>Envía artista y título a MusicBrainz y pide la imagen a Cover Art Archive.</small>
 <label><input type="checkbox" data-key="radioIcy"> Ampliar cobertura con ICY</label>
 <small>Si faltan datos, lee un fragmento extra de radio como máximo una vez por minuto. Consume más datos. Ambas opciones requieren activar la primera.</small>
-<small>En Aspecto y sonido puedes elegir la calidad de las portadas. En Almacenamiento puedes limitar el historial y la caché.</small><h4>Últimas canciones</h4><ol id="tracks"></ol></details><p id="usage"></p><small id="verTx">Onda</small> <small>Datos de radio estimados solo para señales con tasa conocida. Incluye wifi.</small>
+<small>En Aspecto y sonido puedes elegir la calidad de las portadas. En Almacenamiento puedes limitar el historial y la caché.</small><h4>Últimas canciones</h4><ol id="tracks"></ol></details>
+<details name="onda-settings" id="evPanel"><summary>Registro de reproducción</summary><small>Lo último que ha hecho el reproductor (🔒: con la pantalla bloqueada u Onda en segundo plano). Sirve para entender fallos que sólo ocurren en el teléfono. Sólo se guarda aquí.</small>
+<pre id="evLog" style="white-space:pre-wrap;font-size:.75rem;max-height:40vh;overflow:auto;background:var(--hi);padding:10px;border-radius:12px"></pre>
+<button id="evCopy">Copiar</button> <button id="evClear">Borrar</button></details><p id="usage"></p><small id="verTx">Onda</small> <small>Datos de radio estimados solo para señales con tasa conocida. Incluye wifi.</small>
 <output id="feedback" aria-live="polite"></output>
 </dialog>
 <button type="button" id="returnNotice" data-volver="1" hidden><span></span><b>Reanudar</b></button>
-<script src="tags.js?v=2303"></script>
-<script src="fx.js?v=2303"></script>
-<script src="deck.js?v=2303"></script>
-<script src="clasica.js?v=2303"></script>
-<script src="programa.js?v=2303"></script>
-<script src="music.js?v=2303"></script>
-<script src="app.js?v=2303"></script>
+<script src="tags.js?v=2304"></script>
+<script src="fx.js?v=2304"></script>
+<script src="deck.js?v=2304"></script>
+<script src="clasica.js?v=2304"></script>
+<script src="programa.js?v=2304"></script>
+<script src="music.js?v=2304"></script>
+<script src="app.js?v=2304"></script>
 </body>
 </html>
 

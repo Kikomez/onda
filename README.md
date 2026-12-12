@@ -28,6 +28,11 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.3.4 (12-12-2026)
+
+- **Pantalla bloqueada**: al reanudar una emisora pausada (botón del sistema o reanudación fuera de Onda), ya no se desmonta el reproductor para crear otro: se vuelve a pedir el directo sobre el mismo y se reproduce. Con la pantalla bloqueada, el iPhone no deja arrancar un reproductor nuevo.
+- **Registro de reproducción** (Ajustes): los últimos 150 sucesos del reproductor (conectar, play aceptado o rechazado, cargando, atascado, error, botones del sistema, pantalla oculta…), con 🔒 si Onda estaba en segundo plano. Se puede copiar y borrar; sólo se guarda en el dispositivo.
+
 ## Onda 2.3.3 (12-12-2026)
 
 - **Pantalla bloqueada**: al reanudar una emisora pausada desde la pantalla bloqueada (o los auriculares, o el coche), el iPhone reanudaba el reproductor tal cual, con la conexión ya cortada, y no sonaba. Ahora Onda vuelve a conectar con el directo.

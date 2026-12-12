@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.3.3',FECHA='2026-12-12';
-const NOVEDADES='Con el teléfono bloqueado, el botón de reproducir vuelve a poner la emisora en directo. «Clásica» en vertical baja por debajo de la cámara, con un botón Volver grande, y en el modo coche no se dibuja ningún efecto para ahorrar batería.';
+const VERSION='2.3.4',FECHA='2026-12-12';
+const NOVEDADES='Otro intento con la pantalla bloqueada: al reanudar una emisora, Onda vuelve a pedir el directo sobre el mismo reproductor. Si aún falla, en Ajustes, «Registro de reproducción», puedes copiar lo que ha pasado.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -31,6 +31,16 @@ const online=()=>navigator.onLine!==false;
 const fmtMB=b=>b>=1e9?(b/1e9).toFixed(1).replace('.',',')+' GB':Math.max(1,Math.round(b/1e6))+' MB';
 // silencio de un instante: en iPhone desbloquea el reproductor dentro del toque, antes de leer el audio del almacén
 const SILENT='data:audio/wav;base64,UklGRjQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YRAAAAAAAAAAAAAAAAAAAAAAAAAA';
+
+/* ---------- registro de reproducción: los últimos sucesos del reproductor, para entender fallos que sólo pasan en el teléfono
+   (por ejemplo, con la pantalla bloqueada). Se guarda en el dispositivo; se ve, se copia y se borra en Ajustes. ---------- */
+let evlog=null;
+function logEv(m,d){
+  try{evlog=evlog||JSON.parse(localStorage.getItem('onda.evlog')||'[]');
+    evlog.push([Date.now(),String(m)+(d!=null&&d!==''?' · '+d:''),document.visibilityState[0]]);if(evlog.length>150)evlog.splice(0,evlog.length-150);
+    localStorage.setItem('onda.evlog',JSON.stringify(evlog))}catch{}
+}
+document.addEventListener('visibilitychange',()=>logEv('pantalla',document.visibilityState==='visible'?'visible':'oculta'));
 
 /* ---------- estado que comparten el reproductor y los efectos ---------- */
 const settings={metadata:true,radioCatalog:true,radioIcy:true,profile:'auto',artQuality:'high',clean:true,imgMB:150,podMB:500,fileMB:0,episodes:15,trackCount:50,recentCount:20,...store.get('options',{})};
@@ -286,7 +296,8 @@ function msHandlers(k){
   if(!('mediaSession' in navigator))return;
   const ms=navigator.mediaSession,set=(a,f)=>{try{ms.setActionHandler(a,f)}catch{}};
   const seekto=e=>{if(audio&&isFinite(audio.duration)){audio.currentTime=e.seekTime;posState(true)}};
-  set('play',()=>{if(!playing)toggle()});set('pause',()=>reconT!=null?cancelReconnect():audio?.pause());
+  set('play',()=>{logEv('sistema: play');if(playing)return;if(kindOf(cur)==='radio'&&audio&&reconT==null&&online()&&resumeLive('botón del sistema'))return;toggle()});
+  set('pause',()=>{logEv('sistema: pausa');reconT!=null?cancelReconnect():audio?.pause()});
   const pr=window.OndaProg?.active();
   if(k==='pod'){set('previoustrack',pr?()=>step(-1):null);set('nexttrack',pr?()=>step(1):null);set('seekbackward',()=>skip(-15));set('seekforward',()=>skip(30));set('seekto',seekto)}
   else if(k==='file'){set('previoustrack',()=>step(-1));set('nexttrack',()=>step(1));set('seekbackward',null);set('seekforward',null);set('seekto',seekto)}
@@ -327,12 +338,14 @@ function start(it,mode,src){
     if(it._at&&isFinite(a.duration)&&it._at<a.duration-5)a.currentTime=it._at;
     else if(intro&&isFinite(a.duration)&&intro<a.duration*.5)a.currentTime=intro; // saltar la sintonía de entrada
     a.defaultPlaybackRate=a.playbackRate=rate();onTime(a,true)},o);
-  a.addEventListener('playing',()=>{a._played=true;retries=0;if(k==='radio')nowOnAir(a);lastProg=Date.now();a.playbackRate=rate();setState(true,k==='radio'?'En directo':local&&k==='pod'?'Descargado':'Reproduciendo');msg('')},o);
+  a.addEventListener('playing',()=>{a._played=true;a._reloading=false;retries=0;if(k==='radio')nowOnAir(a);lastProg=Date.now();a.playbackRate=rate();setState(true,k==='radio'?'En directo':local&&k==='pod'?'Descargado':'Reproduciendo');msg('')},o);
   a.addEventListener('waiting',()=>{$('#liveTx').textContent='Cargando…';setBusy(true)},o);
-  a.addEventListener('pause',()=>{if(a.ended||a._finished||a._outro)return;wantPlay=false;a._pausedAt=Date.now();setState(false,'En pausa');if(k==='pod')saveCur()},o);
+  for(const ev of ['play','playing','pause','waiting','stalled','ended','abort','emptied'])a.addEventListener(ev,()=>logEv('audio: '+ev,`rs ${a.readyState} ns ${a.networkState}`),o);
+  a.addEventListener('error',()=>logEv('audio: error',a.error?.code),o);
+  a.addEventListener('pause',()=>{if(a.ended||a._finished||a._outro||a._reloading)return;wantPlay=false;a._pausedAt=Date.now();setState(false,'En pausa');if(k==='pod')saveCur()},o);
   a.addEventListener('play',()=>{
     // una emisora pausada que se reanuda sin Onda (botón de la pantalla bloqueada, auriculares, coche): conectar de nuevo al directo
-    if(k==='radio'&&!wantPlay&&a._pausedAt&&Date.now()-a._pausedAt>1500&&cur===it){a._pausedAt=0;wantPlay=true;start(it,isIOS?'plain':'cors')}
+    if(k==='radio'&&!wantPlay&&a._pausedAt&&Date.now()-a._pausedAt>1500&&cur===it)resumeLive('reanudada fuera de Onda');
   },o); // al terminar también llega «pause»: no es que el usuario haya parado
   a.addEventListener('timeupdate',()=>{if(a.currentTime!==lastT){lastT=a.currentTime;lastProg=Date.now()}onTime(a);window.OndaProg?.tick()},o);
   a.addEventListener('ended',()=>{
@@ -356,7 +369,8 @@ function start(it,mode,src){
     }catch{a._an=false}
   }
   $('#liveTx').textContent='Conectando…';setBusy(true);
-  a.play().catch(e=>{if(a===audio&&e.name==='NotAllowedError'){wantPlay=false;setState(false,'En pausa');msg('Pulsa reproducir para empezar.')}});
+  logEv('conectar',`${k} · ${mode} · ${(()=>{try{return new URL(a.src).host}catch{return '?'}})()}${isIOS&&a===el1?' · mismo reproductor':''}`);
+  a.play().then(()=>logEv('play() aceptado')).catch(e=>{logEv('play() rechazado',e.name);if(a===audio&&e.name==='NotAllowedError'){wantPlay=false;setState(false,'En pausa');msg('Pulsa reproducir para empezar.')}});
 }
 
 /* ---- reconexión: si se corta la cobertura, vuelve a intentarlo solo y sigue donde estaba ---- */
@@ -376,6 +390,18 @@ function reconnect(){
     if(retries>0)nextStream();
     start(cur,isIOS?'plain':'cors');
   }else if(k==='pod'){if(audio?._local)return;start(cur,isIOS?'plain':'cors')}
+}
+// reanudar una emisora en pausa sobre el MISMO reproductor: se vuelve a pedir el directo y se reproduce, sin desmontar nada
+// (con la pantalla bloqueada, el iPhone no deja arrancar un reproductor nuevo, y uno pausado ya ha perdido la conexión)
+function resumeLive(why){
+  const a=audio;if(!a||kindOf(cur)!=='radio')return false;
+  logEv('reanudar directo',why);
+  a._pausedAt=0;a._reloading=true;wantPlay=true;lastProg=Date.now();
+  a.src=streamUrl||cur.url;
+  $('#liveTx').textContent='Conectando…';setBusy(true);
+  if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';
+  a.play().then(()=>logEv('play() aceptado'),e=>{a._reloading=false;logEv('play() rechazado',e.name);if(e.name==='NotAllowedError'){wantPlay=false;setState(false,'En pausa')}});
+  return true;
 }
 function cancelReconnect(){clearTimeout(reconT);reconT=null;wantPlay=false;retries=0;stop();setState(false,'En pausa');msg('')}
 addEventListener('online',()=>{document.documentElement.classList.remove('off');if(wantPlay&&reconT!=null){clearTimeout(reconT);reconT=null;reconnect()}renderPod();if(!lists.radio.length)load()});
@@ -1964,7 +1990,12 @@ function initOptions(){
   matchMedia('(prefers-color-scheme:light)').addEventListener('change',saveOptions);
   // barra rellena hasta el valor (de -9 a +9) en los deslizadores del ecualizador
   const fillEq=()=>document.querySelectorAll('#eq input[type=range]').forEach(r=>r.style.setProperty('--v',(+r.value+9)/18*100+'%'));
-  $('#eq').addEventListener('input',fillEq);$('#prefs').addEventListener('click',()=>setTimeout(fillEq));fillEq();
+  $('#eq').addEventListener('input',fillEq);$('#prefs').addEventListener('click',()=>setTimeout(fillEq));
+  const paintLog=()=>{const l=JSON.parse(localStorage.getItem('onda.evlog')||'[]');const f=t=>{const d=new Date(t);return d.toLocaleDateString('es',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('es',{hour12:false})};
+    $('#evLog').textContent=l.length?l.slice().reverse().map(([t,m,v])=>`${f(t)} ${v==='h'?'🔒':'  '} ${m}`).join('\n'):'Vacío.'};
+  $('#evPanel').addEventListener('toggle',()=>{if($('#evPanel').open)paintLog()});
+  $('#evCopy').addEventListener('click',()=>{navigator.clipboard?.writeText($('#evLog').textContent).then(()=>msg('Registro copiado.'),()=>msg('No se ha podido copiar.'))});
+  $('#evClear').addEventListener('click',()=>{localStorage.removeItem('onda.evlog');evlog=[];paintLog()});fillEq();
   saveOptions();
   let stats=store.get('usage',{}),ticks=0;
   const saveUsage=()=>{if(ticks){store.set('usage',stats);ticks=0}};
