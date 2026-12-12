@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='1.7',FECHA='2026-12-13';
-const NOVEDADES='El reproductor ocupa la pantalla y la biblioteca aparece al deslizar hacia arriba. Botón de reproducir con giro de carga, ajustes más compactos, descargas más ligeras y efectos nuevos.';
+const VERSION='1.7.1',FECHA='2026-12-13';
+const NOVEDADES='Los efectos ya no se ven estirados en iPhone, la aurora es más tranquila y el modo coche recupera sus memorias grandes.';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null?d:JSON.parse(v)}catch{return d}},
@@ -1152,7 +1152,8 @@ function paintCar(){
 }
 async function carHold(){try{if(carOn&&!carWl&&navigator.wakeLock){carWl=await navigator.wakeLock.request('screen');carWl.addEventListener('release',()=>carWl=null)}}catch{}}
 function carOpen(o){
-  if(carOn===o)return;carOn=o;document.body.classList.toggle('driving',o);$('#car').hidden=!o;
+  if(carOn===o)return;carOn=o;document.body.classList.toggle('driving',o);document.documentElement.classList.toggle('driving',o);
+  document.documentElement.classList.toggle('carDay',$('#car').classList.contains('day'));$('#car').hidden=!o;
   if(o){paintCar();carHold();$('#carPlay').focus()}else{carWl?.release();carWl=null;$('#carBtn').focus()}
   paintTheme();
 }

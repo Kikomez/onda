@@ -25,6 +25,13 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 1.7.1 (13-12-2026)
+
+- Los efectos a pantalla completa miden su lienzo en pantalla: en iPhone ya no se ven estirados.
+- Aurora boreal más tranquila, sin destellos; los paisajes se dibujan en cada fotograma.
+- Modo coche: memorias grandes otra vez y nada bajo la barra del sistema.
+- «Efecto visual»: el título y la X quedan siempre visibles.
+
 ## Onda 1.7 (13-12-2026)
 
 En Android, abre la web en Chrome y elige «Instalar aplicación» o «Añadir a pantalla de inicio». Abre Onda una vez con conexión antes de usarla sin ella.

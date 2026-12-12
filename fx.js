@@ -146,7 +146,7 @@ function drawArm(R,ang,lift){
 /* ---------- WebGL: paisajes con luz realista ----------
    Los dibuja la tarjeta gráfica con sombreadores propios de Onda, a resolución reducida para no gastar batería.
    Si el dispositivo no tiene WebGL, cada efecto usa su versión sencilla («fallback»). */
-let glc=null,gl=null,glBuf=null,glOK=null,glBroken=false,glTick=false;const glProgs={};
+let glc=null,gl=null,glBuf=null,glOK=null,glBroken=false,lvSlow=0;const glProgs={};
 function glSetup(){
   if(glOK!==null)return glOK&&!glBroken;
   try{
@@ -154,7 +154,7 @@ function glSetup(){
     glc.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:-1;display:none';
     cv.before(glc);
     const st=document.createElement('style');st.textContent='html:not(.fx) #glbg{display:none!important}';document.head.append(st);
-    gl=glc.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'});
+    gl=glc.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:true,powerPreference:'low-power'});
     if(!gl)throw 0;
     glBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,glBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
     glc.addEventListener('webglcontextlost',e=>{e.preventDefault();glBroken=true});
@@ -189,7 +189,7 @@ function glDraw(id,fs){
   gl.bindBuffer(gl.ARRAY_BUFFER,glBuf);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   const avg=(a,b)=>{let t=0;for(let i=a;i<b;i++)t+=S.bins[i];return t/(b-a)};
   const c1=hslRgb(S.hue,78,60),c2=hslRgb(S.hue+48,70,58),sun=sunNow();
-  gl.uniform2f(u.R,w,h);gl.uniform1f(u.T,S.t);gl.uniform1f(u.LV,S.on?S.lv:S.lv*.4);gl.uniform1f(u.K,S.kick);
+  gl.uniform2f(u.R,w,h);gl.uniform1f(u.T,S.t);lvSlow+=((S.on?S.lv:S.lv*.4)-lvSlow)*(id==='aurora'?.02:1);gl.uniform1f(u.LV,lvSlow);gl.uniform1f(u.K,id==='aurora'?0:S.kick);
   gl.uniform3f(u.B,avg(0,8),avg(8,28),avg(28,64));
   gl.uniform3f(u.C1,c1[0]/255,c1[1]/255,c1[2]/255);gl.uniform3f(u.C2,c2[0]/255,c2[1]/255,c2[2]/255);
   gl.uniform3f(u.D,L.cx*k,(H-L.cy)*k,L.r*k);
@@ -308,19 +308,19 @@ const FS_AURORA=`
 void main(){
   vec2 fc=gl_FragCoord.xy,uv=fc/R;float asp=R.x/R.y,hz=.3;
   bool lake=uv.y<hz;vec2 q=vec2(uv.x*asp,uv.y);
-  if(lake){q.y=2.*hz-uv.y;q.x+=.006*sin(uv.y*260.+T*1.7)*(hz-uv.y)*6.;}
+  if(lake){q.y=2.*hz-uv.y;q.x+=.004*sin(uv.y*200.+T*.6)*(hz-uv.y)*6.;}
   vec3 col=mix(vec3(.004,.012,.04),vec3(.015,.04,.1),1.-q.y);
-  float st=step(.995,h2(floor(vec2(q.x*R.y,q.y*R.y)*.7)))*smoothstep(.35,.7,q.y)*(.5+.5*sin(T*2.+q.x*90.));
+  float st=step(.995,h2(floor(vec2(q.x*R.y,q.y*R.y)*.7)))*smoothstep(.35,.7,q.y)*(.75+.25*sin(T*.7+q.x*90.));
   col+=st*.8;
   vec3 acc=vec3(0.);
   for(int i=0;i<3;i++){
     float fi=float(i),cx=q.x*1.25+fi*.9;
-    float base=.6+fi*.07+.07*sin(cx*1.9+T*.12+fi*2.)+.06*(fbm3(vec2(cx*1.4,T*.04+fi))-.5);
+    float base=.6+fi*.07+.07*sin(cx*1.9+T*.05+fi*2.)+.06*(fbm3(vec2(cx*1.4,T*.015+fi))-.5);
     float d=q.y-base;
     float band=smoothstep(-.025,.0,d)*exp(-max(d,0.)*(3.2+fi*1.8));
-    float rays=fbm(vec2(cx*16.+T*.25*(1.+LV*1.5),q.y*1.2-T*.15+fi));rays=pow(rays,2.2)*2.2;
+    float rays=fbm(vec2(cx*7.+T*.035,q.y*.9-T*.02+fi));rays=pow(rays,1.8)*2.;
     vec3 c=mix(vec3(.12,1.,.52),vec3(.6,.22,1.),smoothstep(.0,.22,d));c=mix(c,C1,.22);
-    acc+=c*band*rays*(.5+LV*1.1+K*.45)*(1.-fi*.22);
+    acc+=c*band*rays*(.7+LV*.3)*(1.-fi*.22);
   }
   col+=acc;
   float hill=hz+.035+.045*fbm3(vec2(q.x*3.2,2.));
@@ -566,12 +566,14 @@ lava:{name:'Lámpara de lava',desc:'Burbujas de cera de los colores de la emisor
 };
 
 function size(){
-  DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;
-  cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);needInit=true;
+  const r=cv.getBoundingClientRect(),w=Math.round(r.width)||innerWidth,h=Math.round(r.height)||innerHeight;
+  DPR=Math.min(2,devicePixelRatio||1);
+  if(w===W&&h===H&&cv.width===Math.round(w*DPR))return;
+  W=w;H=h;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);needInit=true;
 }
 window.OndaFX={
   list:Object.entries(FX).map(([id,f])=>({id,name:f.name,desc:f.desc})),
-  init(canvas,state){cv=canvas;g=cv.getContext('2d');S=state;size();addEventListener('resize',size)},
+  init(canvas,state){cv=canvas;g=cv.getContext('2d');S=state;size();addEventListener('resize',size);new ResizeObserver(size).observe(cv);addEventListener('pageshow',size)},
   set(id){if(FX[id]&&cur!==FX[id]){cur=FX[id];curId=id;needInit=true}},
   tap(x,y){cur?.tap?.(x,y)},
   draw(dt,l){
@@ -581,8 +583,7 @@ window.OndaFX={
     const useGL=!!cur.fs&&glSetup();
     if(glc)glc.style.display=useGL?'block':'none';
     if(useGL){
-      glTick=!glTick;
-      if(glTick)try{glDraw(curId,cur.fs)}catch(e){glBroken=true;console.warn('Onda: efecto sin WebGL',e)}
+      try{glDraw(curId,cur.fs)}catch(e){glBroken=true;console.warn('Onda: efecto sin WebGL',e)}
       g.clearRect(0,0,W,H);cur.over(dt);
     }else (cur.fallback||cur.draw).call(cur,dt);
     g.globalCompositeOperation='source-over';
