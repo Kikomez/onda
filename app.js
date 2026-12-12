@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.4.2',FECHA='2026-12-12';
-const NOVEDADES='Nuevo en Efectos: «Casete portátil», con la cinta y su etiqueta a bolígrafo y teclas que se hunden y hacen clac. En ella y en «Clásica», un interruptor arriba cambia el color.';
+const VERSION='2.4.3',FECHA='2026-12-12';
+const NOVEDADES='En «Casete portátil» y «Clásica», en vertical, el interruptor de color está junto al borde derecho y el botón de la letra junto a Volver, para que no se tapen.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);

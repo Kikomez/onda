@@ -30,6 +30,10 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.4.3 (12-12-2026)
+
+- «Casete portátil» y «Clásica», en vertical: el interruptor de color va junto al borde derecho (antes tapaba en parte el botón «Volver») y «Letra» pasa a ser un botón redondo con su icono junto a «Volver». Probado en anchos de 375 y 390 puntos.
+
 ## Onda 2.4.2 (12-12-2026)
 
 - **«Casete portátil»** (en Efectos, a pantalla completa): un reproductor de casete de bolsillo de diseño propio, sin marcas reales. Por la ventana se ve una cinta de 90 minutos con la **etiqueta escrita a bolígrafo azul** (álbum o emisora, artista y canción) y la cinta pasando **poco a poco** de un carrete al otro según lo escuchado, cada carrete a su velocidad. En la radio, una **cara de 45 minutos que se da la vuelta**.

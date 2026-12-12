@@ -226,7 +226,7 @@ function build(){
   root=document.createElement('div');root.id='casete';root.hidden=true;root.setAttribute('role','dialog');root.setAttribute('aria-label','Casete portátil');
   root.innerHTML=`<canvas aria-hidden="true"></canvas>
     <button class="csX" aria-label="Volver al reproductor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg><span>Volver</span></button>
-    <button class="csLy" data-letra hidden>Letra</button>
+    <button class="csLy" data-letra hidden aria-label="Letra" title="Letra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg></button>
     <button class="finSw" role="switch" aria-label="Color del aparato"><span>Negro</span><i aria-hidden="true"></i><span>Aluminio</span></button>
     <div class="csCap"><span id="csSt"></span><b id="csT"></b><i id="csS"></i></div>
     <div class="clsr"><button data-cs="prev">Anterior</button><button data-cs="toggle">Reproducir o pausar</button><button data-cs="next">Siguiente</button></div>`;

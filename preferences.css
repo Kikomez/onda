@@ -439,3 +439,9 @@ html.driving #letra{visibility:hidden}
 #clasica.land .clLy{bottom:max(8px,env(safe-area-inset-bottom));left:max(12px,env(safe-area-inset-left));right:auto}
 html.driving #casete{visibility:hidden}
 #clasica.land{align-items:flex-start;padding-top:max(8px,env(safe-area-inset-top))}
+/* 2.4.3 · en vertical: el interruptor de color junto al margen derecho, y «Letra» como botón redondo junto a «Volver» */
+#casete:not(.land) .finSw,#clasica:not(.land) .finSw{left:auto;right:max(12px,env(safe-area-inset-right));transform:none}
+#casete .csLy,#clasica .clLy{width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:50%}
+#casete .csLy[hidden],#clasica .clLy[hidden]{display:none}
+#casete .csLy svg,#clasica .clLy svg{width:22px;height:22px;fill:currentColor}
+#casete:not(.land) .csLy,#clasica:not(.land) .clLy{right:auto;left:calc(max(12px,env(safe-area-inset-left)) + 112px)}
