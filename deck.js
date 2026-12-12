@@ -136,7 +136,7 @@ void main(){
 
 function build(){
   root=document.createElement('div');root.id='deck';root.hidden=true;root.setAttribute('role','dialog');root.setAttribute('aria-label','Tocadiscos');
-  root.innerHTML=`<canvas class="dkgl" aria-hidden="true"></canvas><canvas class="dk2d" aria-hidden="true"></canvas>
+  root.innerHTML=`<canvas class="dkgl" aria-hidden="true"></canvas><img class="dkRef" alt="" aria-hidden="true" hidden><canvas class="dk2d" aria-hidden="true"></canvas>
     <button class="dkX" id="dkX" aria-label="Volver al reproductor"><svg viewBox="0 0 24 24"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg><span>Volver</span></button>
     <div class="dkCtl"><button id="dkPrev"></button><button id="dkPlay" class="dkPlay"></button><button id="dkNext"></button></div>
     <div class="dkCap"><span class="dkLive" id="dkLive"></span><b id="dkT"></b><span id="dkS"></span></div>`;
@@ -179,7 +179,7 @@ function size(){
   sceneKey='';
 }
 /* la escena de arriba: fondo, lomos y carátula. Se pinta una vez y se reutiliza (también para el reflejo) */
-function drawScene(c,withImage){
+function drawScene(c,withImage,plain){
   const {P,px,py,y0}=L,A=S.art||{},im=(A.ok&&A.img)||S.brand,h=S.hue;
   const bg=c.createLinearGradient(0,0,0,y0);bg.addColorStop(0,'#050507');bg.addColorStop(1,hsl(h,30,9));c.fillStyle=bg;c.fillRect(0,0,W,y0);
   const glow=c.createRadialGradient(W/2,py+P/2,P*.2,W/2,py+P/2,P*1.1);glow.addColorStop(0,hsl(h,60,45,.35));glow.addColorStop(1,hsl(h,60,45,0));c.fillStyle=glow;c.fillRect(0,0,W,y0);
@@ -199,7 +199,8 @@ function drawScene(c,withImage){
   right.forEach((it,i)=>spine(it,px+P+8+i*sw,1));
   // la carátula
   c.save();c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=30;c.shadowOffsetY=14;c.fillStyle='#111';c.fillRect(px,py,P,P);c.restore();
-  if(withImage&&goodPic(A)){
+  if(plain){c.fillStyle='#08080a';c.fillRect(px,py,P,P)}
+  else if(withImage&&goodPic(A)){
     const s=Math.max(P/im.naturalWidth,P/im.naturalHeight);c.save();c.beginPath();c.rect(px,py,P,P);c.clip();
     c.drawImage(im,px+(P-im.naturalWidth*s)/2,py+(P-im.naturalHeight*s)/2,im.naturalWidth*s,im.naturalHeight*s);c.restore();
   }else{
@@ -242,10 +243,20 @@ let hasTex=false;
 function upload(){
   if(texKey===sceneKey)return;texKey=sceneKey;
   gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-  try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,scene);hasTex=true}
-  catch{ // la imagen viene de un servidor que no deja leerla: el reflejo usa la misma escena sin la imagen
-    try{const c=document.createElement('canvas');c.width=scene.width;c.height=scene.height;const x=c.getContext('2d');x.setTransform(DPR,0,0,DPR,0,0);drawScene(x,false);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);hasTex=true}catch{hasTex=false}}
+  try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,scene);hasTex=true;cssRef(false)}
+  catch{ // la portada viene de un servidor que no deja leer sus píxeles: el agua refleja la escena sin ella
+         // y la portada se refleja con una imagen del navegador, que sí puede mostrarla
+    const pic=goodPic(S.art||{});
+    try{const c=document.createElement('canvas');c.width=scene.width;c.height=scene.height;const x=c.getContext('2d');x.setTransform(DPR,0,0,DPR,0,0);drawScene(x,false,pic);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);hasTex=true}catch{hasTex=false}
+    cssRef(pic)}
+}
+// reflejo de la portada con una imagen del navegador (volteada, difuminada y con un leve vaivén de agua)
+function cssRef(on){
+  const r=root.querySelector('.dkRef');
+  if(!on){r.hidden=true;r.removeAttribute('src');return}
+  const im=S.art.img,P=L.P;r.src=im.src;r.referrerPolicy='no-referrer';
+  Object.assign(r.style,{left:L.px+'px',top:L.y0+'px',width:P+'px',height:P+'px'});r.hidden=false;
 }
 function drop(x,y,amp){RP.set([x*k,(H-y)*k,S.t,amp],(rpi%10)*4);rpi++}
 function drawWater(){

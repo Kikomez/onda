@@ -19,6 +19,7 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 - `fx.js` — efectos a pantalla completa (el agua es una simulación de ondas).
 - `programa.js` — motor de programación, Mi emisora y Onda Viaje.
 - `deck.js` — modo tocadiscos y etiqueta de los vinilos.
+- `clasica.js` — carátulas «Clásica» y «Clásica metal».
 - `tags.js` — lectura de etiquetas y carátulas de los ficheros locales.
 - `sw.js` — copia de la app para abrirla sin conexión.
 - `muestras.html` — página de muestras de efectos.
@@ -26,6 +27,15 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 ## Instalar en el iPhone
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
+
+## Onda 2.3.1 (12-12-2026)
+
+- **«Clásica» y «Clásica metal»** (en Efectos, a pantalla completa): un reproductor de escritorio de los 2000 dibujado de nuevo para Onda, sin gráficos, nombres ni logotipos de ningún programa real. «Clásica» es de metal grafito con pantallas verdes; «Clásica metal», de mediados de los 2000, con metal brillante, formas redondeadas y luz azul. Se dibujan a la resolución de la pantalla.
+- Tres ventanas: la principal (tiempo, título que se desplaza, kbps, luces DIRECTO y EN DISCO, analizador u osciloscopio, posición, transporte, ♥, aleatorio y repetir), el **ecualizador de 10 bandas** con preamplificador y la **lista** (Favoritas, Podcasts pendientes y Mi música). En vertical van apiladas; en horizontal, la lista a la derecha. «EQ» y «LISTA» las pliegan.
+- El ecualizador, el preamplificador y el balance **actúan donde el sonido pasa por el navegador** (tus canciones y las emisoras que lo permiten, fuera del iPhone). Donde no, la luz dice «SOLO VISUAL». En iPhone el volumen y el balance se ven, pero no se mueven.
+- Se abren también con `?modo=clasica` y `?modo=clasica-metal`.
+- **Arreglado**: en el tocadiscos, si la portada viene de un servidor que no deja leer sus píxeles, el reflejo mostraba el cartel de texto en lugar de la portada. Ahora refleja la portada.
+- **Arreglado**: en el ordenador, las filas de etiquetas (estilos de radio y categorías de podcasts) no se podían desplazar. Ahora se mueven con la rueda del ratón o arrastrando, y tienen una barra fina.
 
 ## Onda 2.3.0 (12-12-2026)
 
@@ -140,7 +150,7 @@ Las actualizaciones llegan solas: al abrir Onda con conexión se carga lo public
 **Cada actualización publicada lleva una versión y una fecha nuevas.** Antes de subir a `main`, cambia a la vez:
 
 1. `app.js` → `VERSION`, `FECHA` (AAAA-MM-DD) y `NOVEDADES` (una o dos frases para el aviso).
-2. `index.html` → el número `?v=` de `preferences.css`, `tags.js`, `fx.js`, `deck.js`, `programa.js`, `music.js` y `app.js`.
+2. `index.html` → el número `?v=` de `preferences.css`, `tags.js`, `fx.js`, `deck.js`, `clasica.js`, `programa.js`, `music.js` y `app.js`.
 3. `sw.js` → `APP` (`onda-app-vNN`) y los mismos `?v=` en `SHELL`.
 4. Este README → el apartado de la versión con su fecha.
 

@@ -330,3 +330,26 @@ html.fx .tripBar{background:rgb(0 0 0/.38);color:#eef0f5}
 #progCard .pcard>div>b{overflow-wrap:anywhere}
 @container (max-width:275px){.lib .seg button{font-size:.6rem}}
 .plogo svg{fill:none;stroke:currentColor}
+/* 2.3.1 · reflejo del tocadiscos cuando la portada no se puede leer desde el agua */
+#deck .dkRef{position:absolute;object-fit:cover;transform:scaleY(-1);transform-origin:50% 50%;opacity:.62;filter:blur(1.2px) saturate(.95) brightness(.9);
+  -webkit-mask-image:linear-gradient(to top,#000 0%,rgba(0,0,0,.6) 40%,transparent 92%);mask-image:linear-gradient(to top,#000 0%,rgba(0,0,0,.6) 40%,transparent 92%);
+  pointer-events:none;animation:dkWave 5s ease-in-out infinite}
+@keyframes dkWave{0%,100%{transform:scaleY(-1) skewX(0)}50%{transform:scaleY(-1.02) skewX(.6deg)}}
+@media (prefers-reduced-motion:reduce){#deck .dkRef{animation:none}}
+/* 2.3.1 · carátulas «Clásica» y «Clásica metal» */
+#clasica{position:fixed;inset:0;z-index:45;display:flex;justify-content:center;align-items:center;gap:4px;overflow:hidden;touch-action:manipulation;
+  padding:max(10px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));
+  background:#0a0c11 radial-gradient(120% 80% at 50% 0%,#1d2231,#0a0c11 60%);user-select:none;-webkit-user-select:none}
+#clasica.metal{background:#12161d radial-gradient(120% 80% at 50% 0%,#3b4453,#12161d 70%)}
+#clasica:not(.land){flex-direction:column}
+#clasica .clA,#clasica .clB{display:flex;flex-direction:column;gap:4px}
+#clasica:not(.land) .clB{display:none}
+#clasica canvas{display:block;touch-action:none}
+#clasica .clsr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* 2.3.1 · filas de etiquetas en el ordenador: barra fina visible y arrastrables */
+@media (hover:hover) and (pointer:fine){
+  .chips:not(.wrap){scrollbar-width:thin;scrollbar-color:var(--line) transparent;cursor:grab}
+  .chips:not(.wrap)::-webkit-scrollbar{display:block;height:6px}
+  .chips:not(.wrap)::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+  .chips.dragging{cursor:grabbing}.chips.dragging button{pointer-events:none}
+}

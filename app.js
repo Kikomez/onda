@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.3.0',FECHA='2026-12-12';
-const NOVEDADES='Mi emisora y Onda Viaje se mudan a Mi Onda. La radio estrena portadas en el coche y prioriza la calidad alta. Ajusta la resolución en Aspecto y sonido y los límites en Almacenamiento.';
+const VERSION='2.3.1',FECHA='2026-12-12';
+const NOVEDADES='Nuevo en Efectos: las carátulas «Clásica» y «Clásica metal», un reproductor de escritorio de los 2000 con analizador, ecualizador de 10 bandas y tu lista. Y el reflejo del tocadiscos vuelve a mostrar la portada.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -35,7 +35,7 @@ const SILENT='data:audio/wav;base64,UklGRjQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAAC
 /* ---------- estado que comparten el reproductor y los efectos ---------- */
 const settings={metadata:true,radioCatalog:true,radioIcy:true,profile:'auto',artQuality:'high',clean:true,imgMB:150,podMB:500,fileMB:0,episodes:15,trackCount:50,recentCount:20,...store.get('options',{})};
 if(isIOS)document.documentElement.classList.add('ios');
-let streamUrl='',streamsFor=[],bands=[],compressor,returnRadio;
+let streamUrl='',streamsFor=[],bands=[],eq10=[],preGain,panner,compressor,returnRadio;
 const S={hue:212,on:false,t:0,ph:0,kick:0,lv:0,bins:new Float32Array(64),beat:false,real:false,spin:0,spinV:0,
   prog:null,listen:0,hasItem:false,bassAvg:0,lastBeat:0,art:{img:null,ok:false,cover:false,initials:'♪'}};
 
@@ -1152,7 +1152,7 @@ for(const t in tabs)$('#'+t).addEventListener('click',()=>showTab(t));
 
 addEventListener('keydown',e=>{
   if($('#options').open||!$('#welcome').hidden||e.target.matches('input,select,textarea'))return;
-  if(e.key==='Escape'){libOpen(false);closeFx();carOpen(false);window.OndaDeck?.close();return}
+  if(e.key==='Escape'){libOpen(false);closeFx();carOpen(false);window.OndaDeck?.close();window.OndaClasica?.close();return}
   const pod=kindOf(cur)==='pod';
   if(e.code==='Space'){e.preventDefault();toggle()}
   else if(e.key==='ArrowRight')pod?skip(30):step(1);
@@ -1182,7 +1182,7 @@ showWake();holdWake();
 // color de la barra del sistema: el del fondo que se ve, para que no quede una franja oscura (o clara) encima
 function paintTheme(){
   requestAnimationFrame(()=>{
-    const el=!$('#welcome').hidden?$('#welcome'):carOn?$('#car'):window.OndaDeck?.open?$('#deck'):document.body,c=getComputedStyle(el).backgroundColor;
+    const el=!$('#welcome').hidden?$('#welcome'):carOn?$('#car'):window.OndaDeck?.open?$('#deck'):window.OndaClasica?.open?$('#clasica'):document.body,c=getComputedStyle(el).backgroundColor;
     document.querySelector('meta[name=theme-color]').content=c&&c!=='rgba(0, 0, 0, 0)'?c:'#0d0f14';
   });
 }
@@ -1253,7 +1253,9 @@ function paintFxList(){
   const btn=f=>`<button class="fxo" data-fx="${f.id}" aria-pressed="${f.id===fx}"><i style="background:${fxSwatch(f.id)}"></i><span><b>${esc(f.name)}</b><span>${esc(f.desc)}</span></span></button>`;
   const used=new Set(FX_GROUPS.flatMap(g=>g[1]));
   const groups=[...FX_GROUPS,['Otros',FXS.map(f=>f.id).filter(id=>!used.has(id))]];
-  $('#fxList').innerHTML=(window.OndaDeck?`<button class="fxo deckRow" data-deck="1"><i style="background:radial-gradient(circle at 50% 68%,#e8875a 0 9%,#0b0b0e 10% 34%,transparent 35%),linear-gradient(#c96b3c 0 46%,#050507 47%)"></i><span><b>Tocadiscos · pantalla completa</b><span>La carátula grande reflejada en el agua, con el vinilo girando y tus discos a los lados.</span></span></button>`:'')+groups.map(([t,ids])=>{const l=ids.map(id=>FXS.find(f=>f.id===id)).filter(Boolean);return l.length?`<h3 class="fxg">${t}</h3>${l.map(btn).join('')}`:''}).join('');
+  $('#fxList').innerHTML=(window.OndaDeck?`<button class="fxo deckRow" data-deck="1"><i style="background:radial-gradient(circle at 50% 68%,#e8875a 0 9%,#0b0b0e 10% 34%,transparent 35%),linear-gradient(#c96b3c 0 46%,#050507 47%)"></i><span><b>Tocadiscos · pantalla completa</b><span>La carátula grande reflejada en el agua, con el vinilo girando y tus discos a los lados.</span></span></button>`:'')+
+    (window.OndaClasica?`<button class="fxo deckRow" data-clasica="g"><i style="background:linear-gradient(#2c3039 0 22%,#04140b 23% 60%,#58ff86 61% 63%,#3d424f 64%)"></i><span><b>Clásica · pantalla completa</b><span>Un reproductor de escritorio de los 2000: metal grafito, pantallas verdes, analizador, ecualizador y lista.</span></span></button>
+    <button class="fxo deckRow" data-clasica="m"><i style="background:linear-gradient(#a3abb8 0 22%,#0a2038 23% 60%,#76dcff 61% 63%,#5b6371 64%)"></i><span><b>Clásica metal · pantalla completa</b><span>La versión de mediados de los 2000: metal brillante, formas redondeadas y luz azul.</span></span></button>`:'')+groups.map(([t,ids])=>{const l=ids.map(id=>FXS.find(f=>f.id===id)).filter(Boolean);return l.length?`<h3 class="fxg">${t}</h3>${l.map(btn).join('')}`:''}).join('');
 }
 const fxSwatch=id=>({horizonte:'linear-gradient(#2a4f8f 0 45%,#ffb27a 46% 52%,#3b3f5c 53% 70%,#1a1d2e 71%)',oceano:'radial-gradient(circle at 50% 38%,#ffd9a0 0 12%,transparent 13%),linear-gradient(#7aa6c9 0 45%,#0c3550 46%,#06192a)',espacio:'radial-gradient(circle at 45% 45%,#ffd6f0 0 6%,#b04fb8 18%,#3a1a5c 45%,#05040c 75%)',dial:'radial-gradient(circle,#e8875a 0 30%,#ffd08a 31% 52%,#c7cbd2 53% 58%,#4a2a14 59%)',ondas:'linear-gradient(135deg,var(--c1),var(--c2))',vinilo:'radial-gradient(circle,#e8e8ee 0 14%,#0b0b0e 15% 58%,#1d3b55 60%)',
   estanque:'radial-gradient(circle,var(--c1) 0 22%,#0e2233 24% 40%,#29506e 42% 46%,#0e2233 48%)',aurora:'linear-gradient(#0a0f2a 0 20%,#8a4bd8 30%,#2ee88f 50%,#06120f 62%,#0b1d26)',
@@ -1265,6 +1267,7 @@ $('#fxClose').addEventListener('click',closeFx);
 $('#fxSheet').addEventListener('click',e=>{
   if(e.target===e.currentTarget){closeFx();return}
   if(e.target.closest('[data-deck]')){closeFx();window.OndaDeck?.show();return}
+  const cl=e.target.closest('[data-clasica]');if(cl){closeFx();window.OndaClasica?.show(cl.dataset.clasica);return}
   const b=e.target.closest('[data-fx]');if(!b)return;
   settings.pool=[];store.set('options',settings);$('#fxPool').querySelectorAll('input').forEach(x=>x.checked=false);
   fx=b.dataset.fx;store.set('fx',fx);applyFx();paintFxList();
@@ -1390,6 +1393,7 @@ let last=performance.now();
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
   if(window.OndaDeck?.open){tick(dt);OndaDeck.draw(dt);requestAnimationFrame(frame);return}
+  if(window.OndaClasica?.open){if(!document.hidden){tick(dt);OndaClasica.draw(dt)}requestAnimationFrame(frame);return}
   if(carOn||document.hidden||settings.style==='minimal'){setTimeout(()=>requestAnimationFrame(frame),200);return}
   tick(dt);
   if(fx==='ondas'||!window.OndaFX)drawOndas(now);
@@ -1455,13 +1459,7 @@ window.OndaProg?.init(S,{
     return fresh?(epMap.get(fresh.id)||fresh):null;
   },
   // Onda Viaje: los pendientes de los podcasts que sigues (los empezados y, de cada uno, los dos más nuevos sin escuchar)
-  pendingList:()=>{
-    const ok=e=>e&&e.url&&isSub(e.pid)&&!prog[e.id]?.done,seen=new Set(),out=[];
-    const add=(e,started)=>{if(seen.has(e.id))return;seen.add(e.id);const at=started?resumeAt(e):0;out.push({ep:light(e),started,left:Math.max(0,Math.round((e.dur||0)-at)),dl:isDl(e.id)})};
-    Object.values(prog).filter(p=>!p.done&&p.t>15&&ok(p.ep)).sort((a,b)=>b.at-a.at).forEach(p=>add(epMap.get(p.ep.id)||p.ep,true));
-    subs.flatMap(s=>(pcache[s.pid]?.eps||[]).filter(ok).slice(0,2)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).forEach(e=>add(epMap.get(e.id)||e,false));
-    return out.slice(0,16);
-  },
+  pendingList:()=>pendingList(),
   download:ep=>download(ep),
   dlState:id=>isDl(id)?'ok':dlRun.has(id)?'run':null,
   online:()=>online(),
@@ -1479,6 +1477,15 @@ window.OndaProg?.init(S,{
   duck:on=>{if(audio&&!isIOS)audio.volume=$('#vol').value/100*(on?.45:1)},
 });
 
+/* los pendientes de los podcasts que sigues: los empezados y, de cada uno, los dos más nuevos sin escuchar */
+function pendingList(){
+    const ok=e=>e&&e.url&&isSub(e.pid)&&!prog[e.id]?.done,seen=new Set(),out=[];
+    const add=(e,started)=>{if(seen.has(e.id))return;seen.add(e.id);const at=started?resumeAt(e):0;out.push({ep:light(e),started,left:Math.max(0,Math.round((e.dur||0)-at)),dl:isDl(e.id)})};
+    Object.values(prog).filter(p=>!p.done&&p.t>15&&ok(p.ep)).sort((a,b)=>b.at-a.at).forEach(p=>add(epMap.get(p.ep.id)||p.ep,true));
+    subs.flatMap(s=>(pcache[s.pid]?.eps||[]).filter(ok).slice(0,2)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).forEach(e=>add(epMap.get(e.id)||e,false));
+    return out.slice(0,16);
+}
+
 /* ================= TOCADISCOS ================= */
 window.OndaDeck?.init(S,{
   // la estantería: favoritas en su orden y después lo reciente que no sea favorito
@@ -1489,6 +1496,52 @@ window.OndaDeck?.init(S,{
   prev:()=>kindOf(cur)==='pod'?skip(-15):step(-1),
   next:()=>kindOf(cur)==='pod'?skip(30):step(1),
   kind:()=>kindOf(cur),
+  theme:()=>paintTheme(),
+});
+
+/* las filas de etiquetas (estilos de radio, categorías de podcasts): en el ordenador, sin dedo, se desplazan
+   con la rueda del ratón o arrastrando; tras arrastrar no se pulsa la etiqueta en la que se suelta */
+(()=>{
+  const row=t=>{const c=t?.closest?.('.chips');return c&&!c.classList.contains('wrap')&&c.scrollWidth>c.clientWidth+1?c:null};
+  document.addEventListener('wheel',e=>{const c=row(e.target);if(!c||e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+    const max=c.scrollWidth-c.clientWidth;if((e.deltaY<0&&c.scrollLeft<=0)||(e.deltaY>0&&c.scrollLeft>=max-1))return;
+    e.preventDefault();c.scrollLeft+=e.deltaY*(e.deltaMode===1?32:1)},{passive:false});
+  let d=null;
+  document.addEventListener('pointerdown',e=>{const c=e.pointerType==='mouse'&&e.button===0&&row(e.target);d=c?{c,x:e.clientX,s:c.scrollLeft,moved:false}:null});
+  document.addEventListener('pointermove',e=>{if(!d)return;const dx=e.clientX-d.x;if(Math.abs(dx)>5)d.moved=true;if(d.moved){d.c.scrollLeft=d.s-dx;d.c.classList.add('dragging')}});
+  document.addEventListener('pointerup',()=>{if(d?.moved){const c=d.c;setTimeout(()=>c.classList.remove('dragging'))}else d=null});
+  document.addEventListener('click',e=>{if(d?.moved&&d.c.contains(e.target)){e.stopPropagation();e.preventDefault()}d=null},true);
+})();
+
+/* ================= «CLÁSICA» Y «CLÁSICA METAL» ================= */
+window.OndaClasica?.init(S,{
+  cur:()=>cur,kind:()=>kindOf(cur),playing:()=>playing,
+  toggle:()=>toggle(),
+  stop:()=>{if(playing)toggle();if(audio&&kindOf(cur)!=='radio'&&isFinite(audio.duration)){audio.currentTime=0;onTime(audio,true)}},
+  prev:()=>kindOf(cur)==='pod'?skip(-15):step(-1),
+  next:()=>kindOf(cur)==='pod'?skip(30):step(1),
+  pos:()=>({t:audio&&isFinite(audio.currentTime)?audio.currentTime:0,d:audio&&isFinite(audio.duration)?audio.duration:0}),
+  seek:t=>{if(audio&&isFinite(audio.duration)){audio.currentTime=Math.max(0,Math.min(audio.duration-1,t));onTime(audio,true)}},
+  text:()=>({title:$('#title').textContent,sub:$('#sub').textContent,state:$('#liveTx').textContent,busy:document.body.classList.contains('busy')}),
+  local:()=>kindOf(cur)==='file'||!!(cur&&isDl(cur.id)),
+  isFav:()=>!!cur&&isFav(cur.id),toggleFav:()=>{if(cur)toggleFav(cur)},
+  opt:k=>settings[k],setOpt:(k,v)=>{settings[k]=v;saveOptions()},
+  vol:()=>+$('#vol').value,setVol:v=>{$('#vol').value=v;setVol(v)},ios:isIOS,
+  // el ecualizador actúa si el sonido pasa por el navegador (en iPhone, nunca; en otros, según la emisora)
+  eqLive:()=>!!(audio?._an&&ctx&&ctx.state==='running'),
+  lists:()=>({fav:favs.filter(Boolean),pod:pendingList(),mus:lists.files}),
+  playIn:(tab,i)=>{
+    if(tab==='fav')playAt(favs,i);
+    else if(tab==='mus')playAt(lists.files,i);
+    else{const x=pendingList()[i];if(x)begin(epMap.get(x.ep.id)||x.ep,resumeAt(x.ep))}
+  },
+  add:tab=>{
+    if(tab==='mus'){$('#files').click();return}
+    if(tab==='pod'){OndaClasica.close();libOpen(true);$('#tPod').click();return}
+    if(!cur)msg('Pon algo a sonar y toca «+ Añadir» para guardarlo en Favoritas.');else if(isFav(cur.id))msg('Ya está en Favoritas.');else toggleFav(cur);
+  },
+  library:tab=>{libOpen(true);$({fav:'#tFav',pod:'#tPod',mus:'#tFiles'}[tab]).click()},
+  msg:t=>msg(t),
   theme:()=>paintTheme(),
 });
 
@@ -1532,8 +1585,17 @@ function connectSound(source){
     bands=[100,1000,8000].map((frequency,i)=>{
       const b=ctx.createBiquadFilter();b.type=['lowshelf','peaking','highshelf'][i];b.frequency.value=frequency;return b;
     });
+    // el ecualizador de 10 bandas, el preamplificador y el balance de las carátulas «Clásica»
+    eq10=[60,170,310,600,1000,3000,6000,12000,14000,16000].map((frequency,i)=>{
+      const b=ctx.createBiquadFilter();b.type=i===0?'lowshelf':i===9?'highshelf':'peaking';b.frequency.value=frequency;b.Q.value=1.1;return b;
+    });
+    preGain=ctx.createGain();
+    panner=ctx.createStereoPanner?ctx.createStereoPanner():null;
     compressor=ctx.createDynamicsCompressor();
-    bands[0].connect(bands[1]).connect(bands[2]).connect(compressor).connect(an);
+    let node=bands[0].connect(bands[1]).connect(bands[2]);
+    for(const b of eq10)node=node.connect(b);
+    node=node.connect(preGain);if(panner)node=node.connect(panner);
+    node.connect(compressor).connect(an);
     tune();
   }
   source.connect(bands[0]);
@@ -1541,6 +1603,10 @@ function connectSound(source){
 function tune(){
   bands.forEach((b,i)=>b.gain.value=+settings['band'+i]||0);
   if(compressor)compressor.ratio.value=settings.level?4:1;
+  const on=settings.eqOn??true,e=Array.isArray(settings.eq10)?settings.eq10:[];
+  eq10.forEach((b,i)=>b.gain.value=on?Math.max(-12,Math.min(12,+e[i]||0)):0);
+  if(preGain)preGain.gain.value=on?10**((+settings.eqPre||0)/20):1;
+  if(panner)panner.pan.value=Math.max(-1,Math.min(1,+settings.bal||0));
 }
 function resetStream(it){
   streamsFor=[];streamUrl='';
@@ -1949,6 +2015,7 @@ const route=new URLSearchParams(location.search).get('modo');
 if(route==='coche')carOpen(true);
 if(route==='conoce'||firstRun)openWelcome();
 if(route==='tocadiscos')window.OndaDeck?.show();
+if(route==='clasica'||route==='clasica-metal')window.OndaClasica?.show(route==='clasica'?'g':'m');
 if(route==='podcasts')showTab('tPod');
 if(route==='mi-onda')showTab('tMine');
 if(route==='favoritas')showTab('tFav');
