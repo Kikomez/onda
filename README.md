@@ -28,6 +28,12 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.3.3 (12-12-2026)
+
+- **Pantalla bloqueada**: al reanudar una emisora pausada desde la pantalla bloqueada (o los auriculares, o el coche), el iPhone reanudaba el reproductor tal cual, con la conexión ya cortada, y no sonaba. Ahora Onda vuelve a conectar con el directo.
+- **«Clásica» en vertical**: más margen arriba, para que nada quede bajo la cámara, y un botón «Volver» grande. Los botones de las barras de título son algo mayores y, como «EQ» y «LISTA», responden en una zona más amplia.
+- **Modo coche**: no se dibuja ningún efecto ni carátula (tocadiscos, «Clásica») ni se anima nada detrás, para ahorrar batería.
+
 ## Onda 2.3.2 (12-12-2026)
 
 - **Tocadiscos con perspectiva**: el plato y el disco se ven inclinados, posados sobre la lámina de agua, con el canto de aluminio del plato, el grosor del vinilo, el tapete, una sombra de contacto sobre el agua y el canto reflejado en ella. Se dibujan en planta y se inclinan, así que no pierden nitidez.

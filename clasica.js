@@ -68,10 +68,10 @@ function titlebar(g,t,Wd,name,hits,acts){
   if(!t.modern){rr(g,(Wd-tw)/2-6,2.2,tw+12,8.6,4.3);g.fillStyle=lin(g,2,11,t.tb1,t.tb0);g.fill()}
   label(g,t,name,Wd/2,6.6,5.6,'center',t.title);
   g.save();g.strokeStyle=t.title;g.lineWidth=1.1;g.lineCap='round';g.beginPath();g.moveTo(6,7);g.bezierCurveTo(7.5,3.5,9,3.5,10,6.5);g.bezierCurveTo(11,9.5,12.5,9.5,14,6);g.stroke();g.restore();
-  [Wd-33,Wd-22,Wd-11].forEach((x,i)=>{button(g,t,x,2.5,8.5,8,false,true);g.strokeStyle=t.ico;g.lineWidth=.8;g.lineCap='round';g.beginPath();
-    if(i===0){g.moveTo(x+2.6,8);g.lineTo(x+5.9,8)}if(i===1){g.moveTo(x+2.6,5.4);g.lineTo(x+5.9,5.4);g.moveTo(x+2.6,7.6);g.lineTo(x+5.9,7.6)}
-    if(i===2){g.moveTo(x+2.8,4.6);g.lineTo(x+5.7,7.6);g.moveTo(x+5.7,4.6);g.lineTo(x+2.8,7.6)}g.stroke();
-    hits.push({x:x-2,y:0,w:12,h:13,f:acts[i]})});
+  [Wd-37,Wd-25,Wd-13].forEach((x,i)=>{button(g,t,x,2,10,9,false,true);g.strokeStyle=t.ico;g.lineWidth=.8;g.lineCap='round';g.beginPath();
+    if(i===0){g.moveTo(x+3,8);g.lineTo(x+7,8)}if(i===1){g.moveTo(x+3,5.2);g.lineTo(x+7,5.2);g.moveTo(x+3,7.8);g.lineTo(x+7,7.8)}
+    if(i===2){g.moveTo(x+3.2,4.6);g.lineTo(x+6.8,8.2);g.moveTo(x+6.8,4.6);g.lineTo(x+3.2,8.2)}g.stroke();
+    hits.push({x:x-1,y:-2,w:12,h:19,f:acts[i]})});
 }
 
 /* ---------- estado que se lee de Onda ---------- */
@@ -128,7 +128,7 @@ function drawMain(g,t,hits){
     if(set)hits.push({x:x-4,y:48,w:w+8,h:13,drag:true,f:ex=>set(Math.max(0,Math.min(1,(ex-x-6)/(w-12))))})};
   sl(108,70,app.vol()/100,'VOL',app.ios?null:v=>app.setVol(Math.round(v*100)));
   sl(182,36,((app.opt('bal')||0)+1)/2,'BAL',v=>app.setOpt('bal',Math.round((v*2-1)*10)/10));
-  const tog=(x,lab,on,f)=>{button(g,t,x,51,22,10,!on);dot(g,t,x+4,56,1.3,on);label(g,t,lab,x+7,56.2,4.6);hits.push({x,y:49,w:22,h:14,f})};
+  const tog=(x,lab,on,f)=>{button(g,t,x,51,22,10,!on);dot(g,t,x+4,56,1.3,on);label(g,t,lab,x+7,56.2,4.6);hits.push({x:x-1,y:46,w:24,h:19,f})};
   tog(222,'EQ',app.opt('clEq')??true,()=>{app.setOpt('clEq',!(app.opt('clEq')??true));layout()});
   tog(246,'LISTA',app.opt('clList')??true,()=>{app.setOpt('clList',!(app.opt('clList')??true));layout()});
   // posición
@@ -262,9 +262,10 @@ function draw(now){
 }
 function build(){
   root=document.createElement('div');root.id='clasica';root.hidden=true;root.setAttribute('role','dialog');root.setAttribute('aria-label','Carátula Clásica');
-  root.innerHTML=`<div class="clA"></div><div class="clB"></div>
+  root.innerHTML=`<button class="clX" aria-label="Volver al reproductor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg><span>Volver</span></button><div class="clA"></div><div class="clB"></div>
     <div class="clsr"><button data-cl="close">Volver al reproductor</button><button data-cl="prev">Anterior</button><button data-cl="toggle">Reproducir o pausar</button><button data-cl="next">Siguiente</button></div>`;
   document.body.append(root);
+  root.querySelector('.clX').addEventListener('click',close);
   root.querySelector('.clsr').addEventListener('click',e=>{const b=e.target.closest('[data-cl]');if(!b)return;const a=b.dataset.cl;if(a==='close')close();else app[a]()});
   new ResizeObserver(()=>layout()).observe(root);
 }

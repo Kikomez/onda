@@ -353,3 +353,12 @@ html.fx .tripBar{background:rgb(0 0 0/.38);color:#eef0f5}
   .chips:not(.wrap)::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
   .chips.dragging{cursor:grabbing}.chips.dragging button{pointer-events:none}
 }
+/* 2.3.3 · «Clásica» en vertical: margen arriba para la cámara y botón «Volver» grande */
+#clasica .clX{position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:max(12px,env(safe-area-inset-left));z-index:1;display:flex;align-items:center;gap:6px;
+  min-height:44px;padding:0 16px 0 10px;border-radius:22px;background:rgb(255 255 255/.12);color:#eef1f6;font-weight:700;font-size:.9375rem;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#clasica .clX svg{width:22px;height:22px;fill:currentColor}
+#clasica:not(.land){padding-top:calc(env(safe-area-inset-top) + 62px)}
+#clasica.land .clX{display:none}
+/* modo coche: lo que queda detrás no se dibuja ni se anima */
+html.driving #deck,html.driving #clasica{visibility:hidden}
+html.driving .pull svg,html.driving .busy .play::after,html.driving .busy #miniPlay::after{animation:none}

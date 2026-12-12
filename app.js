@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.3.2',FECHA='2026-12-12';
-const NOVEDADES='El tocadiscos estrena perspectiva: el plato se posa sobre el agua, con su canto, sus puntos estroboscópicos girando y el brazo que se eleva sobre su sombra al pausar.';
+const VERSION='2.3.3',FECHA='2026-12-12';
+const NOVEDADES='Con el teléfono bloqueado, el botón de reproducir vuelve a poner la emisora en directo. «Clásica» en vertical baja por debajo de la cámara, con un botón Volver grande, y en el modo coche no se dibuja ningún efecto para ahorrar batería.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -321,7 +321,7 @@ function start(it,mode,src){
   const a=isIOS?(el1=el1||new Audio()):new Audio();audio=a;a.setAttribute('x-webkit-airplay','allow');
   const k=kindOf(it),local=mode==='blob',analyse=!isIOS&&(mode==='cors'||local),ev=evc=new AbortController(),o={signal:ev.signal};
   if(mode==='cors')a.crossOrigin='anonymous';else a.removeAttribute('crossorigin');
-  a.preload='auto';a.volume=$('#vol').value/100;a.src=src||(k==="radio"&&streamUrl)||it.url;a._outro=false;a._finished=false;a._played=false;a._local=local;
+  a.preload='auto';a.volume=$('#vol').value/100;a.src=src||(k==="radio"&&streamUrl)||it.url;a._outro=false;a._finished=false;a._played=false;a._local=local;a._pausedAt=0;
   a.addEventListener('loadedmetadata',()=>{
     const intro=k==='pod'?podSet(it.pid).intro||0:0;
     if(it._at&&isFinite(a.duration)&&it._at<a.duration-5)a.currentTime=it._at;
@@ -329,7 +329,11 @@ function start(it,mode,src){
     a.defaultPlaybackRate=a.playbackRate=rate();onTime(a,true)},o);
   a.addEventListener('playing',()=>{a._played=true;retries=0;if(k==='radio')nowOnAir(a);lastProg=Date.now();a.playbackRate=rate();setState(true,k==='radio'?'En directo':local&&k==='pod'?'Descargado':'Reproduciendo');msg('')},o);
   a.addEventListener('waiting',()=>{$('#liveTx').textContent='Cargando…';setBusy(true)},o);
-  a.addEventListener('pause',()=>{if(a.ended||a._finished||a._outro)return;wantPlay=false;setState(false,'En pausa');if(k==='pod')saveCur()},o); // al terminar también llega «pause»: no es que el usuario haya parado
+  a.addEventListener('pause',()=>{if(a.ended||a._finished||a._outro)return;wantPlay=false;a._pausedAt=Date.now();setState(false,'En pausa');if(k==='pod')saveCur()},o);
+  a.addEventListener('play',()=>{
+    // una emisora pausada que se reanuda sin Onda (botón de la pantalla bloqueada, auriculares, coche): conectar de nuevo al directo
+    if(k==='radio'&&!wantPlay&&a._pausedAt&&Date.now()-a._pausedAt>1500&&cur===it){a._pausedAt=0;wantPlay=true;start(it,isIOS?'plain':'cors')}
+  },o); // al terminar también llega «pause»: no es que el usuario haya parado
   a.addEventListener('timeupdate',()=>{if(a.currentTime!==lastT){lastT=a.currentTime;lastProg=Date.now()}onTime(a);window.OndaProg?.tick()},o);
   a.addEventListener('ended',()=>{
     if(window.OndaProg?.onEnded(it)){a._finished=true;return}
@@ -1392,9 +1396,11 @@ const stage=$('.stage');
 let last=performance.now();
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
+  // en el modo coche, o con la app oculta, no se dibuja nada: ni efectos ni carátulas (no se ven y gastan batería)
+  if(carOn||document.hidden){setTimeout(()=>requestAnimationFrame(frame),250);return}
   if(window.OndaDeck?.open){tick(dt);OndaDeck.draw(dt);requestAnimationFrame(frame);return}
-  if(window.OndaClasica?.open){if(!document.hidden){tick(dt);OndaClasica.draw(dt)}requestAnimationFrame(frame);return}
-  if(carOn||document.hidden||settings.style==='minimal'){setTimeout(()=>requestAnimationFrame(frame),200);return}
+  if(window.OndaClasica?.open){tick(dt);OndaClasica.draw(dt);requestAnimationFrame(frame);return}
+  if(settings.style==='minimal'){setTimeout(()=>requestAnimationFrame(frame),200);return}
   tick(dt);
   if(fx==='ondas'||!window.OndaFX)drawOndas(now);
   else{const r=stage.getBoundingClientRect();OndaFX.draw(dt,{cx:r.left+r.width/2,cy:r.top+r.height/2,r:r.width*.26})}
