@@ -1,5 +1,3 @@
-@media(orientation:portrait) and (max-width:640px){.stage{width:min(78%,34dvh)}}
-#prefs{font-size:22px}
 #options{width:min(94vw,490px);max-height:88dvh;padding:0 20px 20px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:26px;overscroll-behavior:contain}
 #options::backdrop{background:#02081799}
 #options header,#slots div,#marks{display:flex;align-items:center;gap:8px}
@@ -7,8 +5,8 @@
 #options summary{cursor:pointer;font-weight:800;padding:15px 0}
 #options details{border-top:1px solid var(--line);padding-bottom:6px}
 #options label{display:block;margin:10px 0}
-#options button,#options select,#options input:not([type=checkbox]){background:var(--hi);border:1px solid var(--line);padding:10px 12px;border-radius:14px;margin:3px 0;min-height:44px;max-width:100%}
-#options select,#options input:not([type=checkbox]){width:100%}
+#options button,#options select,#options input:not([type=checkbox]):not([type=range]){background:var(--hi);border:1px solid var(--line);padding:10px 12px;border-radius:14px;margin:3px 0;min-height:44px;max-width:100%}
+#options select,#options input:not([type=checkbox]):not([type=range]){width:100%}
 #options button{font-weight:700}
 #options input{accent-color:var(--c1)}
 #options small,#options p{color:var(--mute)}
@@ -19,14 +17,16 @@ html[data-look=oled]{color-scheme:dark;--bg:black;--glass:black;--ink:white}
 [data-look=oled] .amb,[data-look=minimal] .amb,[data-look=minimal] #viz,.driving .amb{display:none}
 [data-look=cristal] .amb{background:var(--cover,linear-gradient(120deg,var(--c1),var(--c2))) center/cover;filter:blur(55px);opacity:.64;animation:none}
 [data-look=cristal] .card{border-color:#ffffff52;box-shadow:0 16px 42px #12102a18,inset 0 1px #ffffff42}
-.carFav{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(54px,1fr));gap:7px}
+.carFav{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(64px,auto);gap:8px}
 .carFav p{grid-column:1/-1}
-.carFav button{min-height:0;padding:6px 10px;font-size:clamp(1rem,2.4vw,1.3rem);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.car:not(.day) .carPlay,.car:not(.day) .carFav .cur{background:#ffc16b;color:#17100a}
+.carFav button{min-height:64px;padding:6px 10px;font-size:clamp(1rem,2.4vw,1.3rem);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.car:not(.day) .carPlay{background:#ffc16b;color:#17100a}
+.car:not(.day) .carFav .cur{background:#1b1e24;box-shadow:inset 0 0 0 3px #ffc16b;color:#ffd79c}
 .car.day{background:#f4f6fb;color:#101626;color-scheme:light}
 .day .carTop,.day .carNow span,.day .carFav p{color:#39455d}
 .day button:not(.carPlay,.cur){background:#dce4f1;color:#101626}
-.day .carPlay,.day .carFav .cur{background:#103db2;color:white}
+.day .carPlay{background:#103db2;color:white}
+.day .carFav .cur{background:#dce4f1;box-shadow:inset 0 0 0 3px #103db2;color:#103db2}
 #tunnel{border-radius:16px;min-height:48px;padding:5px 10px;background:#ffca76;color:#191510}
 #carSt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-height:420px) and (orientation:landscape){
@@ -34,3 +34,45 @@ html[data-look=oled]{color-scheme:dark;--bg:black;--glass:black;--ink:white}
  .carTop{font-size:1rem}.carFav button{border-radius:14px}.carCtl button{min-height:26vh}
 }
 @media(max-width:370px){.top{gap:4px}.live{max-width:94px}.brand{font-size:1rem}}
+
+/* ---- 1.7 ---- */
+/* el escenario sólo se reduce en pantallas bajas */
+@media(orientation:portrait) and (max-height:700px){.stage{width:min(100%,44dvh)}}
+/* móvil en vertical: el reproductor ocupa la primera pantalla; la biblioteca, al deslizar hacia arriba */
+.pull{display:none}
+@media(max-width:899px) and (orientation:portrait){
+  .player{min-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(24px,env(safe-area-inset-bottom)));justify-content:space-between}
+  .pull{display:flex;flex-direction:column;align-items:center;gap:0;margin-top:auto;padding:6px 14px 0;color:var(--mute);font-size:.8125rem;font-weight:600;min-height:44px}
+  .pull svg{width:22px;height:22px;animation:nudge 2.4s ease-in-out infinite}
+  @keyframes nudge{50%{transform:translateY(-4px)}}
+}
+/* Ajustes más compactos; siguen creciendo con la letra del sistema */
+#options{font-size:.9375rem;line-height:1.4}
+#options header strong{font-size:1.0625rem}
+#options summary{padding:11px 0;font-size:1rem}
+#options label{margin:8px 0;font-size:.875rem}
+#options p,#options small{font-size:.8125rem;margin:6px 0}
+#options button,#options select,#options input:not([type=checkbox]):not([type=range]){min-height:40px;padding:7px 12px;border-radius:12px;font-size:.875rem}
+#options input[type=range]{display:block;width:100%;height:32px;margin-top:2px}
+#options details[open]{padding-bottom:10px}
+.fxRow{display:flex!important;width:100%;justify-content:space-between;align-items:center;margin:4px 0 8px!important}
+.fxRow b{color:var(--c1)}
+.ios #eq{display:none}
+/* aviso de versión nueva */
+.news{position:fixed;z-index:35;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);width:min(92vw,460px);display:flex;gap:12px;align-items:center;
+  padding:12px 12px 12px 16px;border-radius:20px;background:var(--ink);color:var(--bg);box-shadow:0 12px 40px rgb(0 0 0/.35);font-size:.875rem;line-height:1.35}
+.news div{flex:1}.news b{display:block;font-size:.9375rem}
+.news button{min-height:40px;padding:0 14px;border-radius:20px;background:var(--bg);color:var(--ink);font-weight:800;font-size:.875rem;flex:none}
+/* minirreproductor con icono */
+#miniPlay{display:grid;place-items:center;width:44px;height:44px;padding:0!important;border-radius:50%!important}
+#miniPlay svg{width:22px;height:22px}
+/* cargando: el botón gira mientras conecta */
+.play,.carPlay,#miniPlay{position:relative}
+.busy .play::after,.busy #carPlay::after,.busy #miniPlay::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:3px solid transparent;border-top-color:var(--c1);border-right-color:var(--c1);animation:spin .85s linear infinite;pointer-events:none}
+.busy #carPlay::after{inset:6px;border-radius:24px;border-top-color:currentColor;border-right-color:currentColor;opacity:.7}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.busy .play::after,.busy #carPlay::after,.busy #miniPlay::after{animation-duration:2.4s}.pull svg{animation:none}}
+/* modo coche: las memorias libres se ven como huecos, sin estirar las demás */
+.carFav>span{border:2px dashed #ffffff26;border-radius:20px;min-height:64px}
+.day .carFav>span{border-color:#10162626}
+.fxg{margin:14px 6px 4px;font-size:.8125rem;font-weight:800;color:var(--mute)}

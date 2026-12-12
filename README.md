@@ -25,14 +25,27 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
-## Onda 1.6
+## Onda 1.7 (13-12-2026)
 
-En Android, abre la web en Chrome y elige «Instalar aplicación» o «Añadir a pantalla de inicio». Espera a que termine la primera carga con red antes de usarla sin conexión. Tras actualizar desde una versión anterior, cierra las ventanas de Onda y vuelve a abrirla.
+En Android, abre la web en Chrome y elige «Instalar aplicación» o «Añadir a pantalla de inicio». Abre Onda una vez con conexión antes de usarla sin ella.
 
-- **Ajustes** junto a los efectos. Elige Onda, Cristal, OLED o Minimal. Para ver el fondo de la carátula selecciona Cristal y Ondas. Los efectos a pantalla completa incluyen Horizonte, Océano, Espacio profundo y Radio analógica.
-- **Coche**. Antes de salir, elige seis favoritas, sus nombres cortos, el tema y un episodio de reserva descargado. Si se corta la radio, «Reserva» cambia a ese episodio. «Volver a radio» recupera la emisora. También puedes abrir [el modo coche directamente](https://kikomez.github.io/onda/?modo=coche). Los mandos externos dependen del sistema y del vehículo.
-- **Radio**. Añade enlaces HTTPS directos o listas M3U y PLS de señales alternativas. La calidad se elige entre señales conocidas de la misma emisora. El consumo es una estimación mensual a partir de los kbps publicados, también en wifi. La consulta opcional de títulos usa el estado público de servidores Icecast compatibles y conserva los últimos 20 títulos.
-- **Podcasts**. Admite RSS con audio HTTPS, capítulos integrados en el XML, marcadores y suscripciones OPML. Las lecturas externas requieren que el servidor permita el acceso desde el navegador. Si una descarga se interrumpe, vuelve a pulsar descargar para aprovechar los bloques guardados cuando el servidor admita rangos.
-- **Música**. Selección de canciones locales, reproducción aleatoria y repetición. El ecualizador y la compresión de picos solo se aplican si se puede procesar la señal mediante Web Audio. En iPhone se conserva el reproductor del sistema.
-- **Copias**. El JSON contiene datos personales y puede incluir direcciones privadas. Guarda el fichero en un lugar seguro y restaura solo copias propias. No contiene archivos de sonido. Importar OPML añade canales, mientras que restaurar JSON sustituye los ajustes y listas indicados.
-- **Actualizaciones**. Al cambiar los recursos, incrementa la versión de la caché en sw.js y usa los mismos identificadores de versión para los recursos en index.html y en SHELL. El nuevo servicio espera a que se cierren las ventanas o se pulse «Actualizar Onda» en Ajustes.
+- **Pantalla principal**. En el móvil en vertical el reproductor ocupa la pantalla; la biblioteca (favoritas, emisoras, podcasts y archivos) aparece al deslizar hacia arriba o tocando el asa inferior. Mientras conecta, el botón de reproducir gira.
+- **Ajustes** (rueda dentada, arriba). Efecto visual, estilo (Onda, Cristal, OLED, Minimal), calidad de señal y ecualizador (no aparece en iPhone: allí el sonido va por el reproductor del sistema para seguir sonando con la pantalla bloqueada).
+- **Efectos**, por grupos. Sobre la carátula: Ondas, Vinilo sobre el agua, Estanque y Radio analógica. Paisajes (dibujados con la tarjeta gráfica): Océano, Horizonte, Aurora boreal y Espacio profundo. Luz y color: Polvo de estrellas, Neón cromático y Lámpara de lava.
+- **Coche**. Seis memorias con nombre corto, tema de día o de noche y un episodio de reserva descargado: si se corta la radio, «Reserva» cambia a ese episodio y «Volver a radio» recupera la emisora. También se abre directamente con [?modo=coche](https://kikomez.github.io/onda/?modo=coche).
+- **Radio**. Enlaces HTTPS directos o listas M3U y PLS de señales alternativas; calidad elegida entre señales de la misma emisora; consumo mensual estimado; títulos opcionales de servidores Icecast compatibles.
+- **Podcasts**. RSS con audio HTTPS, capítulos, marcadores y suscripciones traídas de otra app con OPML. Las descargas se guardan por trozos: si se interrumpen, al volver a pulsar descargar siguen donde iban (si el servidor lo admite).
+- **Música**. Selección de canciones, aleatorio y repetición.
+
+## Publicar una versión
+
+Las actualizaciones llegan solas: al abrir Onda con conexión se carga lo publicado y la copia sin conexión se renueva. Al abrir una versión nueva por primera vez, la app muestra un aviso con la versión, la fecha y las novedades.
+
+**Cada actualización publicada lleva una versión y una fecha nuevas.** Antes de subir a `main`, cambia a la vez:
+
+1. `app.js` → `VERSION`, `FECHA` (AAAA-MM-DD) y `NOVEDADES` (una o dos frases para el aviso).
+2. `index.html` → el número `?v=` de `preferences.css`, `tags.js`, `fx.js` y `app.js`.
+3. `sw.js` → `APP` (`onda-app-vNN`) y los mismos `?v=` en `SHELL`.
+4. Este README → el apartado de la versión con su fecha.
+
+Si sólo cambias `app.js` sin subir los números, quien tenga la app abierta puede seguir unos minutos con la versión anterior.

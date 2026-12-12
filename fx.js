@@ -7,7 +7,8 @@ const hsl=(h,s,l,a=1)=>`hsla(${h},${s}%,${l}%,${a})`;
 function hslRgb(h,s,l){h=((h%360)+360)%360/360;s/=100;l/=100;const q=l<.5?l*(1+s):l+s-l*s,p=2*l-q;
   const f=t=>{t=(t+1)%1;return t<1/6?p+(q-p)*6*t:t<1/2?q:t<2/3?p+(q-p)*(2/3-t)*6:p};return [f(h+1/3)*255,f(h)*255,f(h-1/3)*255]}
 
-let cv,g,S,W=0,H=0,DPR=1,L={cx:0,cy:0,r:1},cur=null,needInit=true;
+let cv,g,S,W=0,H=0,DPR=1,L={cx:0,cy:0,r:1},cur=null,curId='',needInit=true;
+const hueOf=t=>{let h=0;for(const c of String(t))h=(h*31+c.charCodeAt(0))>>>0;return h};
 
 /* ---------- la carátula: logo de la emisora, portada del podcast o del disco ---------- */
 function art(x,y,r,rot=0){
@@ -142,9 +143,211 @@ function drawArm(R,ang,lift){
   g.fillStyle=pg;g.beginPath();g.arc(px,py,rb*.55,0,TAU);g.fill();
 }
 
+/* ---------- WebGL: paisajes con luz realista ----------
+   Los dibuja la tarjeta gráfica con sombreadores propios de Onda, a resolución reducida para no gastar batería.
+   Si el dispositivo no tiene WebGL, cada efecto usa su versión sencilla («fallback»). */
+let glc=null,gl=null,glBuf=null,glOK=null,glBroken=false,glTick=false;const glProgs={};
+function glSetup(){
+  if(glOK!==null)return glOK&&!glBroken;
+  try{
+    glc=document.createElement('canvas');glc.id='glbg';glc.setAttribute('aria-hidden','true');
+    glc.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:-1;display:none';
+    cv.before(glc);
+    const st=document.createElement('style');st.textContent='html:not(.fx) #glbg{display:none!important}';document.head.append(st);
+    gl=glc.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'});
+    if(!gl)throw 0;
+    glBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,glBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    glc.addEventListener('webglcontextlost',e=>{e.preventDefault();glBroken=true});
+    glOK=true;
+  }catch{glOK=false;glc?.remove();glc=null}
+  return glOK;
+}
+const VS='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+const HEAD=`precision highp float;
+uniform vec2 R;uniform float T,LV,K,DAY,SUN;uniform vec3 B,C1,C2,D;
+float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+vec2(1.,1.)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<5;i++){v+=a*n2(p);p=m*p;a*=.5;}return v;}
+float fbm3(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<3;i++){v+=a*n2(p);p=m*p;a*=.5;}return v;}
+vec3 tone(vec3 c){c=1.-exp(-c*1.25);return pow(c,vec3(.92));}
+float vig(vec2 uv){uv-=.5;return 1.-dot(uv,uv)*.9;}
+`;
+function glProg(id,fs){
+  if(glProgs[id])return glProgs[id];
+  const mk=(t,src)=>{const sh=gl.createShader(t);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh};
+  const pr=gl.createProgram();gl.attachShader(pr,mk(gl.VERTEX_SHADER,VS));gl.attachShader(pr,mk(gl.FRAGMENT_SHADER,HEAD+fs));
+  gl.bindAttribLocation(pr,0,'p');gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));
+  const u={};for(const n of ['R','T','LV','K','DAY','SUN','B','C1','C2','D'])u[n]=gl.getUniformLocation(pr,n);
+  return glProgs[id]={pr,u};
+}
+// altura del sol según la hora local: 1 a mediodía, 0 al amanecer y al anochecer, negativa de noche
+function sunNow(){const d=new Date(),h=d.getHours()+d.getMinutes()/60;return Math.sin((h-7)/12*Math.PI)}
+function glDraw(id,fs){
+  const k=Math.min(DPR,Math.sqrt(360000/(W*H))),w=Math.max(2,Math.round(W*k)),h=Math.max(2,Math.round(H*k));
+  if(glc.width!==w||glc.height!==h){glc.width=w;glc.height=h}
+  const P=glProg(id,fs),u=P.u;gl.useProgram(P.pr);gl.viewport(0,0,w,h);
+  gl.bindBuffer(gl.ARRAY_BUFFER,glBuf);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  const avg=(a,b)=>{let t=0;for(let i=a;i<b;i++)t+=S.bins[i];return t/(b-a)};
+  const c1=hslRgb(S.hue,78,60),c2=hslRgb(S.hue+48,70,58),sun=sunNow();
+  gl.uniform2f(u.R,w,h);gl.uniform1f(u.T,S.t);gl.uniform1f(u.LV,S.on?S.lv:S.lv*.4);gl.uniform1f(u.K,S.kick);
+  gl.uniform3f(u.B,avg(0,8),avg(8,28),avg(28,64));
+  gl.uniform3f(u.C1,c1[0]/255,c1[1]/255,c1[2]/255);gl.uniform3f(u.C2,c2[0]/255,c2[1]/255,c2[2]/255);
+  gl.uniform3f(u.D,L.cx*k,(H-L.cy)*k,L.r*k);
+  gl.uniform1f(u.SUN,sun);gl.uniform1f(u.DAY,Math.min(1,Math.max(0,sun*2.2+.25)));
+  gl.drawArrays(gl.TRIANGLES,0,3);
+}
+
+// Océano: el sol (o la luna) está detrás de la carátula; su reflejo cruza el mar
+const FS_OCEANO=`
+vec3 sky(vec3 r,float gold){
+  float y=max(r.y,0.);
+  vec3 top=mix(vec3(.01,.015,.05),vec3(.12,.3,.62),DAY),hor=mix(vec3(.05,.07,.15),vec3(.62,.74,.86),DAY);
+  hor=mix(hor,vec3(1.,.5,.27),gold);top=mix(top,vec3(.2,.16,.36),gold*.7);
+  return mix(hor,top,pow(y,.45));
+}
+void main(){
+  vec2 fc=gl_FragCoord.xy;float f=R.y*.95;
+  float hy=D.y-D.z*.35;                     // horizonte, un poco por debajo del centro de la carátula
+  float gold=smoothstep(-.15,.1,SUN)*(1.-smoothstep(.15,.55,SUN));
+  vec3 sunc=SUN>-.05?mix(vec3(1.,.55,.3),vec3(1.,.93,.8),smoothstep(.1,.6,SUN)):vec3(.78,.85,1.);
+  sunc=mix(sunc,C1*1.3+.15,.2);
+  vec3 sdir=normalize(vec3(0.,(D.y-hy)/f,1.));
+  vec3 col;
+  if(fc.y>hy){
+    vec3 r=normalize(vec3((fc.x-D.x)/f,(fc.y-hy)/f,1.));
+    col=sky(r,gold);
+    float d=length(fc-D.xy)/D.z;
+    col+=sunc*(exp(-d*1.6)*.9+exp(-d*.45)*.25)*(1.+K*.15);
+    // nubes en perspectiva, iluminadas por el sol
+    vec2 cp=vec2(r.x/(r.y+.06),1./(r.y+.06))*.9+vec2(T*.015,0.);
+    float c=smoothstep(.5,.85,fbm(cp*1.3));
+    vec3 cc=mix(vec3(.08,.08,.12),mix(vec3(.85,.85,.9),sunc,.6),DAY*.7+gold*.5+.15);
+    col=mix(col,cc*(.6+.5*exp(-d*.6)),c*.75*smoothstep(0.,.08,r.y));
+    // estrellas de noche
+    float st=step(.996,h2(floor(fc*.7)))*(1.-DAY)*smoothstep(.05,.3,r.y)*(.6+.4*sin(T*3.+h2(floor(fc*.7))*30.));
+    col+=st*.9;
+  }else{
+    float dy=(hy-fc.y)/f+1e-3;float z=1./dy;
+    vec2 P=vec2((fc.x-D.x)/f*z,z);
+    vec3 v=normalize(vec3((fc.x-D.x)/f,-dy,1.));
+    float amp=.55+LV*1.1+K*.25,t=T*.8;
+    #define W(q) (amp*(.34*sin(dot(q,vec2(.82,.57))*1.25+t*1.05)+.2*sin(dot(q,vec2(-.6,.8))*2.2+t*1.6)+.1*sin(dot(q,vec2(.3,-.95))*3.9+t*2.3)+.3*fbm3(q*1.4+vec2(t*.12,t*.31))))
+    float e=.03+.01*z,h=W(P);
+    float gx=(W(P+vec2(e,0.))-h)/e,gz=(W(P+vec2(0.,e))-h)/e;
+    vec3 n=normalize(vec3(-gx,1.+z*.22,-gz));
+    float fr=.02+.98*pow(1.-max(dot(-v,n),0.),5.);
+    vec3 r=reflect(v,n);r.y=abs(r.y);
+    vec3 refl=sky(r,gold);
+    float sp=max(dot(r,sdir),0.);
+    vec3 deep=mix(vec3(.0,.02,.05),vec3(.0,.12,.17),DAY);deep=mix(deep,C1*.18,.25);
+    col=mix(deep+vec3(.0,.06,.07)*max(h,0.)*DAY,refl,fr);
+    col+=sunc*(pow(sp,700.)*25.+pow(sp,60.)*.8+pow(sp,8.)*.06)*(SUN>-.05?1.:.6);
+    float foam=smoothstep(.55,.95,h/amp)*(.35+K*.6)*exp(-z*.05);
+    col=mix(col,vec3(.85,.9,.95)*(.4+DAY*.6),foam*.35);
+    col=mix(col,sky(vec3(0.,.02,1.),gold),smoothstep(4.,40.,z));
+  }
+  gl_FragColor=vec4(tone(col)*vig(fc/R),1.);
+}`;
+
+// Espacio profundo: nebulosa con volumen, polvo y estrellas en tres planos; el núcleo brilla detrás de la carátula
+const FS_ESPACIO=`
+void main(){
+  vec2 fc=gl_FragCoord.xy,uv=(fc-D.xy)/R.y;float t=T*.018;
+  vec2 q=vec2(fbm(uv*2.1+t),fbm(uv*2.1+vec2(5.2,1.3)-t));
+  vec2 r=vec2(fbm(uv*2.+3.6*q+vec2(1.7,9.2)+t*1.6),fbm(uv*2.+3.6*q+vec2(8.3,2.8)));
+  float f=fbm(uv*2.4+3.8*r);
+  vec3 col=mix(vec3(.01,.008,.03),C1*.95,clamp(f*f*1.7,0.,1.));
+  col=mix(col,C2*1.15,clamp(length(q)*.62,0.,1.)*.55);
+  col=mix(col,vec3(1.,.92,.85),clamp(pow(r.x,4.)*1.6,0.,1.)*.45);
+  float dust=smoothstep(.42,.78,fbm(uv*4.6-q*2.2+t*.6));
+  col*=mix(1.,.28,dust);
+  col*=.45+1.05*f*(.82+B.x*.55);
+  float d=length(fc-D.xy)/D.z;
+  col+=C1*.85*exp(-d*.75)*(.55+K*.45)+vec3(1.,.95,.9)*exp(-d*2.)*.32;
+  for(int i=0;i<3;i++){
+    float fi=float(i),sc=50.+fi*38.;
+    vec2 p=uv*sc+vec2(T*(.25+fi*.35),T*.05*fi);vec2 id=floor(p),fp=fract(p)-.5;float hh=h2(id+fi*17.);
+    if(hh>.982){float tw=.55+.45*sin(T*(1.5+hh*4.)+hh*50.)*(.55+B.z*.8);
+      col+=mix(vec3(.75,.82,1.),vec3(1.,.86,.72),h2(id*3.1))*smoothstep(.16,0.,length(fp))*tw*(1.3-fi*.3);}
+  }
+  gl_FragColor=vec4(tone(col)*vig(fc/R),1.);
+}`;
+
+// Horizonte: el cielo sigue la hora real; cordilleras con perspectiva atmosférica, luz en las crestas y bruma
+const FS_HORIZONTE=`
+void main(){
+  vec2 fc=gl_FragCoord.xy,uv=fc/R;float asp=R.x/R.y,x=uv.x*asp;
+  float gold=smoothstep(-.15,.1,SUN)*(1.-smoothstep(.15,.55,SUN));
+  vec3 top=mix(vec3(.015,.02,.06),vec3(.12,.3,.64),DAY),hor=mix(vec3(.06,.06,.15),vec3(.7,.8,.9),DAY);
+  hor=mix(hor,vec3(1.,.52,.3),gold);top=mix(top,vec3(.24,.18,.42),gold*.65);
+  vec3 col=mix(hor,top,pow(uv.y,.65));
+  vec2 sp=vec2(.74*asp,.5+.36*SUN);float sd=length(vec2(x,uv.y)-sp);
+  vec3 sc=SUN>-.05?mix(vec3(1.,.58,.32),vec3(1.,.95,.86),smoothstep(.1,.6,SUN)):vec3(.84,.9,1.);
+  col+=sc*(exp(-sd*70.)*2.2+exp(-sd*7.)*.3*(SUN>-.05?1.:.45));
+  float st=step(.996,h2(floor(fc*.6)))*(1.-DAY)*smoothstep(.45,.8,uv.y)*(.6+.4*sin(T*2.+h2(floor(fc*.6))*40.));
+  col+=st;
+  float cl=fbm(vec2(x*2.2+T*.012,uv.y*5.5));
+  col=mix(col,mix(vec3(.3,.28,.38),sc,.55)*(.35+.65*DAY+gold*.4),smoothstep(.55,.85,cl)*smoothstep(.55,.85,uv.y)*.65);
+  for(int i=0;i<5;i++){
+    float fi=float(i),base=.5-fi*.07,amp=.1+fi*.025;
+    float hgt=base+amp*(fbm(vec2(x*(1.1+fi*.55)+fi*13.+T*.003*(fi+1.),fi*3.7))-.5)*2.2;
+    float far=1.-fi/4.5;
+    vec3 mc=mix(vec3(.05,.055,.09),vec3(.16,.2,.26),DAY);
+    mc=mix(mc,hor,far*.72);
+    float rim=smoothstep(.014,0.,hgt-uv.y);mc+=sc*rim*.22*(1.-far*.5)*(.35+DAY+gold);
+    mc*=.88+.24*fbm3(vec2(x*14.,uv.y*30.)+fi);
+    col=uv.y<hgt?mc:col;
+    col=mix(col,hor*(1.+C1*.15),smoothstep(.07,0.,abs(uv.y-(hgt-.035)))*.16*(1.-fi/6.));
+  }
+  col+=C1*.06*LV;
+  gl_FragColor=vec4(tone(col)*vig(uv),1.);
+}`;
+
+// Aurora boreal: cortinas de luz con rayos sobre un lago que las refleja
+const FS_AURORA=`
+void main(){
+  vec2 fc=gl_FragCoord.xy,uv=fc/R;float asp=R.x/R.y,hz=.3;
+  bool lake=uv.y<hz;vec2 q=vec2(uv.x*asp,uv.y);
+  if(lake){q.y=2.*hz-uv.y;q.x+=.006*sin(uv.y*260.+T*1.7)*(hz-uv.y)*6.;}
+  vec3 col=mix(vec3(.004,.012,.04),vec3(.015,.04,.1),1.-q.y);
+  float st=step(.995,h2(floor(vec2(q.x*R.y,q.y*R.y)*.7)))*smoothstep(.35,.7,q.y)*(.5+.5*sin(T*2.+q.x*90.));
+  col+=st*.8;
+  vec3 acc=vec3(0.);
+  for(int i=0;i<3;i++){
+    float fi=float(i),cx=q.x*1.25+fi*.9;
+    float base=.6+fi*.07+.07*sin(cx*1.9+T*.12+fi*2.)+.06*(fbm3(vec2(cx*1.4,T*.04+fi))-.5);
+    float d=q.y-base;
+    float band=smoothstep(-.025,.0,d)*exp(-max(d,0.)*(3.2+fi*1.8));
+    float rays=fbm(vec2(cx*16.+T*.25*(1.+LV*1.5),q.y*1.2-T*.15+fi));rays=pow(rays,2.2)*2.2;
+    vec3 c=mix(vec3(.12,1.,.52),vec3(.6,.22,1.),smoothstep(.0,.22,d));c=mix(c,C1,.22);
+    acc+=c*band*rays*(.5+LV*1.1+K*.45)*(1.-fi*.22);
+  }
+  col+=acc;
+  float hill=hz+.035+.045*fbm3(vec2(q.x*3.2,2.));
+  if(!lake&&uv.y<hill)col=vec3(.004,.008,.016)+acc*.04;
+  if(lake)col=col*.55+vec3(0.,.005,.015);
+  gl_FragColor=vec4(tone(col)*vig(uv),1.);
+}`;
+
+/* ---------- Radio analógica: dial de una radio antigua alrededor de la carátula ---------- */
+function woodCloth(){
+  const o=document.createElement('canvas');o.width=Math.round(W*DPR);o.height=Math.round(H*DPR);const c=o.getContext('2d');c.scale(DPR,DPR);
+  const wd=c.createLinearGradient(0,0,W,H);wd.addColorStop(0,'#5a3218');wd.addColorStop(.5,'#3e2110');wd.addColorStop(1,'#2a160a');c.fillStyle=wd;c.fillRect(0,0,W,H);
+  for(let i=0;i<220;i++){const y=rnd()*H,a=.03+rnd()*.06;c.strokeStyle=rnd()<.5?`rgba(255,210,160,${a})`:`rgba(0,0,0,${a*1.6})`;c.lineWidth=.6+rnd()*1.6;c.beginPath();
+    for(let x=-10;x<=W+10;x+=12)c.lineTo(x,y+Math.sin(x*.012+i)*6+Math.sin(x*.05+i*3)*1.5);c.stroke()}
+  // tela del altavoz con su trama
+  const m=Math.min(W,H)*.06,x0=m,y0=m*1.4,w=W-2*m,h=H-m*2.6,t=document.createElement('canvas');t.width=t.height=6;const tc=t.getContext('2d');
+  tc.fillStyle='#5b4a38';tc.fillRect(0,0,6,6);tc.fillStyle='rgba(20,12,6,.5)';tc.fillRect(0,0,6,1);tc.fillRect(0,3,6,1);tc.fillStyle='rgba(255,230,190,.14)';tc.fillRect(0,0,1,6);tc.fillRect(3,0,1,6);
+  c.save();c.beginPath();c.roundRect?c.roundRect(x0,y0,w,h,m*.9):c.rect(x0,y0,w,h);c.clip();c.fillStyle=c.createPattern(t,'repeat');c.fillRect(x0,y0,w,h);
+  const sh=c.createRadialGradient(W/2,H/2,Math.min(W,H)*.2,W/2,H/2,Math.max(W,H)*.7);sh.addColorStop(0,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(0,0,0,.55)');c.fillStyle=sh;c.fillRect(x0,y0,w,h);c.restore();
+  c.strokeStyle='rgba(0,0,0,.6)';c.lineWidth=6;c.beginPath();c.roundRect?c.roundRect(x0,y0,w,h,m*.9):c.rect(x0,y0,w,h);c.stroke();
+  c.strokeStyle='rgba(255,220,170,.18)';c.lineWidth=1.5;c.beginPath();c.roundRect?c.roundRect(x0-2,y0-2,w+4,h+4,m*.9):c.rect(x0-2,y0-2,w+4,h+4);c.stroke();
+  return o;
+}
+
 /* ---------- los efectos ---------- */
 const FX={
-horizonte:{name:'Horizonte',desc:'Montañas y un cielo que cambia según la hora local.',init(){},draw(){
+horizonte:{name:'Horizonte',desc:'Cordilleras con bruma bajo un cielo que sigue la hora real: amanecer, día, atardecer y noche estrellada.',fs:FS_HORIZONTE,init(){},over(){floatShadow(L.cx,L.cy,L.r);art(L.cx,L.cy,L.r)},fallback(){
   const hour=new Date().getHours(),day=hour>=7&&hour<20;
   const sky=g.createLinearGradient(0,0,0,H*.68);
   sky.addColorStop(0,day?'#233966':'#090e25');sky.addColorStop(.71,day?'#aa6784':'#313061');sky.addColorStop(1,day?'#ffbf81':'#976083');
@@ -161,7 +364,7 @@ horizonte:{name:'Horizonte',desc:'Montañas y un cielo que cambia según la hora
   }
   art(L.cx,L.cy,L.r);
 }},
-oceano:{name:'Océano',desc:'Crestas turquesa que acompañan el ritmo.',init(){},draw(){
+oceano:{name:'Océano',desc:'Mar abierto con el sol (o la luna) tras la carátula y su reflejo en el agua; el oleaje crece con la música.',fs:FS_OCEANO,init(){},over(){art(L.cx,L.cy,L.r)},fallback(){
   g.fillStyle='#06162b';g.fillRect(0,0,W,H);
   for(let i=0;i<32;i++){
     g.beginPath();g.moveTo(0,H);
@@ -173,18 +376,57 @@ oceano:{name:'Océano',desc:'Crestas turquesa que acompañan el ritmo.',init(){}
   }
   art(L.cx,L.cy,L.r);
 }},
-espacio:{name:'Espacio profundo',desc:'Tres planos de estrellas en movimiento lento.',init(){this.stars=Array.from({length:220},()=>[rnd()*W,rnd()*H,1+Math.floor(rnd()*3)])},draw(){
+espacio:{name:'Espacio profundo',desc:'Una nebulosa con volumen y polvo estelar; su núcleo late con los graves y las estrellas titilan con los agudos.',fs:FS_ESPACIO,init(){this.stars=Array.from({length:220},()=>[rnd()*W,rnd()*H,1+Math.floor(rnd()*3)])},over(){g.beginPath();g.arc(L.cx,L.cy,L.r+2,0,TAU);g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=1.5;g.stroke();art(L.cx,L.cy,L.r)},fallback(){
   g.fillStyle='#080919';g.fillRect(0,0,W,H);glow(L.cx,L.cy,L.r*2,.24);
   for(const [x,y,d] of this.stars){g.fillStyle=hsl(215+d*12,60,90,.25*d);g.fillRect((x+S.t*d*2)%W,y,d*.6,d*.6)}
   art(L.cx,L.cy,L.r);
 }},
-dial:{name:'Radio analógica',desc:'Escala de sintonía ámbar e indicador de nivel.',init(){},draw(){
-  g.fillStyle='#17120f';g.fillRect(0,0,W,H);
-  const y=L.cy+L.r*1.35;
-  for(let i=-30;i<=30;i++){g.fillStyle='#dfad69';g.fillRect(L.cx+i*L.r/11,y,1,i%5?7:16)}
-  g.fillStyle='#ff6235';g.fillRect(L.cx+L.r*(S.lv*2-1),y-6,3,28);
-  art(L.cx,L.cy,L.r);
-}},
+dial:{name:'Radio analógica',desc:'El frente de una radio antigua: madera, tela de altavoz, escala iluminada con aguja y un «ojo mágico» que se abre con el volumen.',
+  init(){this.bg=null;this.ang=null},
+  draw(){
+    const {r}=L,cx=L.cx,cy=L.cy,hue=S.hue;
+    if(!this.bg||this.bg.width!==Math.round(W*DPR))this.bg=woodCloth();
+    g.drawImage(this.bg,0,0,W,H);
+    const r0=r*1.08,r1=r*1.62,a0=Math.PI*.78,a1=Math.PI*2.22;
+    // luz ámbar de la escala, que respira con la música
+    const lit=.75+.25*S.lv+.08*Math.sin(S.t*7)*S.lv;
+    const gl=g.createRadialGradient(cx,cy,r0,cx,cy,r1*1.25);gl.addColorStop(0,`rgba(255,184,92,${.9*lit})`);gl.addColorStop(.55,`rgba(255,140,50,${.55*lit})`);gl.addColorStop(1,'rgba(255,120,40,0)');
+    g.fillStyle=gl;g.beginPath();g.arc(cx,cy,r1*1.25,0,TAU);g.fill();
+    g.beginPath();g.arc(cx,cy,r1,0,TAU);g.arc(cx,cy,r0,0,TAU,true);g.fillStyle=`rgba(255,226,170,${.55*lit})`;g.fill('evenodd');
+    // escala FM 88–108 y AM
+    g.save();g.translate(cx,cy);
+    for(let i=0;i<=40;i++){const a=a0+(a1-a0)*i/40,maj=i%4===0;g.strokeStyle='rgba(60,30,10,.85)';g.lineWidth=maj?2:1;
+      g.beginPath();g.moveTo(Math.cos(a)*(r1-2),Math.sin(a)*(r1-2));g.lineTo(Math.cos(a)*(r1-(maj?r*.17:r*.09)),Math.sin(a)*(r1-(maj?r*.17:r*.09)));g.stroke();
+      if(maj){g.fillStyle='rgba(55,25,8,.92)';g.font=`700 ${Math.max(9,r*.13)}px Manrope,system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';
+        g.fillText(String(88+i/2),Math.cos(a)*(r1-r*.3),Math.sin(a)*(r1-r*.3))}}
+    g.fillStyle='rgba(55,25,8,.8)';g.font=`800 ${Math.max(8,r*.1)}px Manrope,system-ui,sans-serif`;g.textAlign='center';
+    g.fillText('FM · MHz',0,-r1+r*.42);
+    g.restore();
+    // aguja: la frecuencia sale del nombre de la emisora; tiembla un poco con el sonido
+    const fq=((hueOf(S.art.initials+S.hue))%40)/40,target=a0+(a1-a0)*fq+Math.sin(S.t*9)*S.lv*.012;
+    this.ang=this.ang==null?target:this.ang+(target-this.ang)*.06;
+    g.strokeStyle='#d8261b';g.lineWidth=2.5;g.lineCap='round';g.shadowColor='rgba(255,60,30,.7)';g.shadowBlur=8;
+    g.beginPath();g.moveTo(cx+Math.cos(this.ang)*r0,cy+Math.sin(this.ang)*r0);g.lineTo(cx+Math.cos(this.ang)*(r1+r*.05),cy+Math.sin(this.ang)*(r1+r*.05));g.stroke();g.shadowBlur=0;
+    // cristal: reflejo
+    g.save();g.beginPath();g.arc(cx,cy,r1,0,TAU);g.arc(cx,cy,r0,0,TAU,true);g.clip('evenodd');
+    const rf=g.createLinearGradient(cx-r1,cy-r1,cx+r1*.2,cy+r1*.2);rf.addColorStop(0,'rgba(255,255,255,.35)');rf.addColorStop(.35,'rgba(255,255,255,.06)');rf.addColorStop(.36,'rgba(255,255,255,0)');
+    g.fillStyle=rf;g.fillRect(cx-r1,cy-r1,2*r1,2*r1);g.restore();
+    // bisel cromado
+    const bz=g.createLinearGradient(cx-r1,cy-r1,cx+r1,cy+r1);bz.addColorStop(0,'#f4f5f7');bz.addColorStop(.3,'#8a8f98');bz.addColorStop(.55,'#e9ebef');bz.addColorStop(1,'#4b4f57');
+    g.strokeStyle=bz;g.lineWidth=r*.09;g.beginPath();g.arc(cx,cy,r1+r*.045,0,TAU);g.stroke();
+    g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=2;g.beginPath();g.arc(cx,cy,r0,0,TAU);g.stroke();
+    // «ojo mágico»: abanico verde que se cierra con el volumen
+    const ex=cx,ey=cy+(r0+r1)/2+r*.04,er=(r1-r0)*.36; // en el hueco inferior de la escala
+    {
+      g.fillStyle='#0b120c';g.beginPath();g.arc(ex,ey,er,0,TAU);g.fill();
+      const open=Math.PI*(.9-.75*Math.min(1,S.lv*1.4+S.kick*.2));
+      const eg=g.createRadialGradient(ex,ey,er*.15,ex,ey,er);eg.addColorStop(0,'#c8ffb8');eg.addColorStop(.5,'#4dff6a');eg.addColorStop(1,'#0f7a2a');
+      g.fillStyle=eg;g.beginPath();g.moveTo(ex,ey);g.arc(ex,ey,er*.92,-Math.PI/2+open/2,-Math.PI/2+TAU-open/2);g.closePath();g.fill();
+      g.fillStyle='#0b120c';g.beginPath();g.arc(ex,ey,er*.28,0,TAU);g.fill();
+      g.strokeStyle=bz;g.lineWidth=r*.04;g.beginPath();g.arc(ex,ey,er+r*.02,0,TAU);g.stroke();
+    }
+    floatShadow(cx,cy,r*.98);art(cx,cy,r);
+  }},
 vinilo:{name:'Vinilo sobre el agua',desc:'Un disco que gira posado en un lago. La música lo hace vibrar y las ondas recorren el agua; la aguja avanza del borde al centro como en un disco de verdad.',
   init(){this.wt=new Water();this.ang=null;this.lift=1},
   draw(dt){
@@ -242,9 +484,10 @@ estanque:{name:'Estanque',desc:'La carátula flota en el agua. Cada golpe de la 
     art(L.cx,L.cy,r);
   }},
 
-aurora:{name:'Aurora boreal',desc:'Cortinas de luz del color de la emisora que ondulan y suben con los graves, sobre un cielo estrellado.',
+aurora:{name:'Aurora boreal',desc:'Cortinas de luz con rayos que se mueven con la música, reflejadas en un lago en calma.',fs:FS_AURORA,
   init(){this.st=Array.from({length:90},()=>[rnd(),rnd()*.7,rnd()*TAU])},
-  draw(){
+  over(){art(L.cx,L.cy,L.r)},
+  fallback(){
     const {t,hue,lv}=S;g.globalCompositeOperation='source-over';
     const sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#03040a');sky.addColorStop(1,hsl(hue+200,40,7));g.fillStyle=sky;g.fillRect(0,0,W,H);
     for(const [x,y,p] of this.st){g.fillStyle=`rgba(255,255,255,${.25+.35*Math.sin(t*1.5+p)**2})`;g.fillRect(x*W,y*H,1.4,1.4)}
@@ -329,13 +572,19 @@ function size(){
 window.OndaFX={
   list:Object.entries(FX).map(([id,f])=>({id,name:f.name,desc:f.desc})),
   init(canvas,state){cv=canvas;g=cv.getContext('2d');S=state;size();addEventListener('resize',size)},
-  set(id){if(FX[id]&&cur!==FX[id]){cur=FX[id];needInit=true}},
+  set(id){if(FX[id]&&cur!==FX[id]){cur=FX[id];curId=id;needInit=true}},
   tap(x,y){cur?.tap?.(x,y)},
   draw(dt,l){
     if(!cur)return;L=l;
     g.setTransform(DPR,0,0,DPR,0,0);g.globalCompositeOperation='source-over';
     if(needInit){needInit=false;g.clearRect(0,0,W,H);cur.init()}
-    cur.draw(dt);
+    const useGL=!!cur.fs&&glSetup();
+    if(glc)glc.style.display=useGL?'block':'none';
+    if(useGL){
+      glTick=!glTick;
+      if(glTick)try{glDraw(curId,cur.fs)}catch(e){glBroken=true;console.warn('Onda: efecto sin WebGL',e)}
+      g.clearRect(0,0,W,H);cur.over(dt);
+    }else (cur.fallback||cur.draw).call(cur,dt);
     g.globalCompositeOperation='source-over';
   }
 };
