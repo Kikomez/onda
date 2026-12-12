@@ -30,6 +30,7 @@
 }
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
@@ -89,6 +90,12 @@ input[type=range]::-moz-range-track{height:6px;border-radius:6px;background:line
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;margin-top:-7px;box-shadow:0 2px 8px rgb(0 0 0/.3)}
 input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgb(0 0 0/.3)}
 .msg{color:var(--mute);font-size:13px;min-height:20px;margin:8px 0 0}
+.meta{width:100%;display:flex;flex-direction:column;align-items:center}
+.volBox{flex:1;display:flex;align-items:center;gap:10px}
+.hint{flex:1;color:var(--mute);font-size:13px;text-align:start;line-height:1.3}
+.row button.lit{color:var(--ink);background:var(--line)}
+.count{color:var(--mute);font-size:13px;margin:0 6px 6px}
+.more{display:block;margin:10px auto 0;height:44px;padding:0 18px;border-radius:22px;background:var(--line);font-weight:700;font-size:14px}
 
 /* Biblioteca */
 .lib{padding:clamp(14px,2.5vw,22px)}
@@ -121,6 +128,27 @@ li .fav svg{width:20px;height:20px}
 .btn{display:inline-flex;align-items:center;justify-content:center;height:46px;padding:0 20px;border-radius:23px;background:var(--ink);color:var(--bg);font-weight:700;margin-top:10px;cursor:pointer}
 .foot{color:var(--mute);font-size:13px;margin:14px 4px 2px}
 .foot a{color:inherit}
+/* Móvil tumbado: el reproductor llena la pantalla y la lista sale como panel lateral */
+#libBtn{display:none}
+@media (orientation:landscape) and (max-height:540px){
+  .app{height:100dvh;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;
+    padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  .card{border-radius:26px}
+  .player{position:static;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:clamp(16px,4vw,48px);padding:12px 22px;align-items:center}
+  .top{grid-column:1/-1}
+  .stage{height:min(300px,calc(100dvh - 90px));width:auto;margin:0}
+  .meta{align-items:flex-start;text-align:start;max-width:460px}
+  h1{font-size:clamp(22px,3.6vw,32px);margin:0 0 2px}
+  .ctl{margin:12px 0 4px;justify-content:flex-start;gap:14px}
+  .ctl .play{width:66px;height:66px}
+  .row{max-width:none}
+  #libBtn{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;margin:-8px -8px -8px 6px;color:var(--ink)}
+  .top>span:last-child{display:flex;align-items:center}
+  .lib{position:fixed;z-index:5;top:max(10px,env(safe-area-inset-top));bottom:max(10px,env(safe-area-inset-bottom));right:max(10px,env(safe-area-inset-right));
+    width:min(440px,60vw);overflow-y:auto;overscroll-behavior:contain;padding:12px;background:color-mix(in oklab,var(--bg) 86%,transparent);
+    transform:translateX(calc(100% + 40px));visibility:hidden;transition:transform .35s cubic-bezier(.2,.8,.2,1),visibility .35s}
+  .libOpen .lib{transform:none;visibility:visible}
+}
 @media(prefers-reduced-motion:reduce){.amb{animation:none}*{transition:none!important}}
 </style>
 </head>
@@ -130,12 +158,14 @@ li .fav svg{width:20px;height:20px}
   <section class="card player paused" id="player" aria-label="Reproductor">
     <div class="top">
       <span class="brand"><i></i>Onda</span>
-      <span class="live" id="live"><b></b><span id="liveTx">Listo</span></span>
+      <span><span class="live" id="live"><b></b><span id="liveTx">Listo</span></span>
+      <button id="libBtn" aria-label="Lista de emisoras" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 6h14v2H3zm0 5h14v2H3zm0 5h10v2H3zm16-3v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/></svg></button></span>
     </div>
     <div class="stage">
       <canvas id="viz" aria-hidden="true"></canvas>
       <div class="art" id="art">♪</div>
     </div>
+    <div class="meta">
     <h1 id="title">Elige una emisora</h1>
     <p class="sub" id="sub">Radio de todo el mundo, sin cuentas ni suscripciones</p>
     <div class="ctl">
@@ -145,11 +175,17 @@ li .fav svg{width:20px;height:20px}
     </div>
     <div class="row">
       <button id="favCur" aria-label="Añadir a favoritas"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.5 1.2 4.3 2.4h2c.8-1.2 2.2-2.4 4.3-2.4 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg></button>
-      <svg viewBox="0 0 24 24" style="width:20px;color:var(--mute);flex:none"><path d="M3 9v6h4l5 5V4L7 9z"/></svg>
-      <input type="range" id="vol" min="0" max="100" value="70" aria-label="Volumen">
+      <div class="volBox" id="volBox">
+        <svg viewBox="0 0 24 24" style="width:20px;color:var(--mute);flex:none"><path d="M3 9v6h4l5 5V4L7 9z"/></svg>
+        <input type="range" id="vol" min="0" max="100" value="70" aria-label="Volumen">
+      </div>
+      <span class="hint" id="volHint" hidden>Volumen con los botones del iPhone</span>
+      <button id="route" aria-label="AirPlay y salida de audio" title="AirPlay" hidden><svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2.5l-1.6-2H20V6H4v10h4.1l-1.6 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm8 9 6 8H6z"/></svg></button>
+      <button id="wake" aria-label="Mantener la pantalla encendida" title="Mantener la pantalla encendida"><svg viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0-6 1.5 3h-3zm0 22-1.5-3h3zM1 12l3-1.5v3zm22 0-3 1.5v-3zM4.2 4.2l3.2 1.1-2.1 2.1zm15.6 15.6-3.2-1.1 2.1-2.1zM4.2 19.8l1.1-3.2 2.1 2.1zM19.8 4.2l-1.1 3.2-2.1-2.1z"/></svg></button>
       <button id="sleep" aria-label="Temporizador de apagado" title="Temporizador de apagado"><svg viewBox="0 0 24 24"><path d="M12.3 3a9 9 0 1 0 8.7 11.3A7 7 0 0 1 12.3 3z"/></svg><small id="sleepTx"></small></button>
     </div>
     <p class="msg" id="msg" role="status"></p>
+    </div>
   </section>
 
   <section class="card lib" aria-label="Biblioteca">
@@ -170,7 +206,9 @@ li .fav svg{width:20px;height:20px}
         </select>
       </form>
       <div class="chips" id="chips"></div>
+      <p class="count" id="count"></p>
       <ul id="list"></ul>
+      <div id="more"></div>
     </div>
 
     <div id="pFav" hidden><ul id="favList"></ul></div>
@@ -184,7 +222,7 @@ li .fav svg{width:20px;height:20px}
       <ul id="fileList"></ul>
     </div>
 
-    <p class="foot">Emisoras del directorio abierto <a href="https://www.radio-browser.info" target="_blank" rel="noopener">radio-browser.info</a>. Tus canciones no salen de este dispositivo.</p>
+    <p class="foot">Emisoras del directorio abierto <a href="https://www.radio-browser.info" target="_blank" rel="noopener">radio-browser.info</a>. Tus canciones no salen de este dispositivo. Versión 2026-12-12.</p>
   </section>
 </main>
 
@@ -207,7 +245,7 @@ let genre='',sleepIdx=0,sleepT=null,level=0;
 /* ---------- color por emisora ---------- */
 function hue(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return h%360}
 function grad(s){const h=hue(s);return [`hsl(${h} 78% 60%)`,`hsl(${(h+48)%360} 70% 58%)`]}
-let colors=grad('onda');setColors('onda');
+let colors=['hsl(212 80% 62%)','hsl(258 70% 64%)'];
 function setColors(s){colors=grad(s);document.documentElement.style.setProperty('--c1',colors[0]);document.documentElement.style.setProperty('--c2',colors[1])}
 const initials=n=>String(n||'?').replace(/[^\p{L}\p{N} ]/gu,'').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'♪';
 const safeImg=u=>/^https?:\/\//i.test(u||'')?u:'';
@@ -224,8 +262,8 @@ function row(it,i,kind){
   return `<li data-k="${kind}" data-i="${i}" class="${cur&&cur.id===it.id?'cur':''}">${thumb(it)}<div class="tx"><b>${esc(it.name)}</b><span>${esc(meta)}</span></div>${it.local?'':`<button class="fav ${isFav(it.id)?'on':''}" data-fav="${i}" aria-label="Favorita">${heart}</button>`}</li>`;
 }
 function render(){
-  $('#list').innerHTML=lists.radio.map((it,i)=>row(it,i,'radio')).join('')||'';
-  $('#favList').innerHTML=favs.length?favs.map((it,i)=>row(it,i,'fav')).join(''):'<p class="empty">Pulsa el corazón de una emisora para tenerla aquí.</p>';
+  $('#list').innerHTML=lists.radio.map((it,i)=>row(it,i,'radio')).join('');
+  $('#favList').innerHTML=favs.length?favs.map((it,i)=>row(it,i,'fav')).join(''):'<p class="empty">Aún no tienes favoritas. Busca en «Emisoras» y pulsa el corazón de las que quieras tener aquí.</p>';
   $('#fileList').innerHTML=lists.files.map((it,i)=>row(it,i,'files')).join('');
   $('#favCur').classList.toggle('on',!!cur&&isFav(cur.id));
 }
@@ -239,25 +277,61 @@ async function api(path){
 }
 const norm=s=>({id:s.stationuuid,name:(s.name||'').trim()||'Sin nombre',url:s.url_resolved||s.url,favicon:s.favicon,
   tags:(s.tags||'').split(',').slice(0,3).join(', '),country:s.countrycode,bitrate:s.bitrate,codec:s.codec});
-let reqN=0;
-async function load(){
-  const n=++reqN,q=$('#q').value.trim(),cc=$('#country').value;
-  $('#list').innerHTML='<p class="empty">Buscando emisoras…</p>';
-  const p=new URLSearchParams({limit:'60',hidebroken:'true',order:'clickcount',reverse:'true'});
-  if(q)p.set('name',q);if(genre)p.set('tag',genre);if(cc)p.set('countrycode',cc);
-  if(location.protocol==='https:')p.set('is_https','true');
-  try{
-    let res=await api('/json/stations/search?'+p);
-    if(n!==reqN)return;
-    if(!res.length&&q){p.delete('name');p.set('tag',q.toLowerCase());res=await api('/json/stations/search?'+p)}
-    const seen=new Set();
-    lists.radio=res.map(norm).filter(s=>s.url&&!seen.has(s.name.toLowerCase())&&seen.add(s.name.toLowerCase()));
-    render();
-    if(!lists.radio.length)$('#list').innerHTML='<p class="empty">No hay emisoras con esa búsqueda. Prueba otro país o estilo.</p>';
-  }catch{
-    if(n===reqN)$('#list').innerHTML='<p class="empty">No se pudo llegar al directorio de emisoras. Revisa la conexión y vuelve a buscar.</p>';
-  }
+/* Búsqueda por páginas: por nombre y, a la vez, por etiqueta (estilo). Se va cargando al bajar. */
+const PAGE=100;
+let reqN=0,srch=null,busy=false;
+function streams(q,cc){
+  const base={hidebroken:'true',order:'clickcount',reverse:'true'};
+  if(cc)base.countrycode=cc;
+  if(location.protocol==='https:')base.is_https='true';
+  const out=[];
+  if(q){
+    out.push({p:{...base,name:q,...(genre?{tag:genre}:{})},off:0,done:false});
+    if(!genre)out.push({p:{...base,tag:q.toLowerCase()},off:0,done:false});
+  }else out.push({p:{...base,...(genre?{tag:genre}:{})},off:0,done:false});
+  return out;
 }
+const allDone=()=>!srch||srch.st.every(x=>x.done);
+async function load(reset=true){
+  if(reset){
+    const q=$('#q').value.trim(),cc=$('#country').value;
+    srch={n:++reqN,q,cc,st:streams(q,cc),seen:new Set()};
+    lists.radio=[];busy=false;
+    $('#list').innerHTML='';$('#count').textContent='';
+    $('#more').innerHTML='<p class="empty">Buscando emisoras…</p>';
+  }
+  if(busy||allDone())return;
+  busy=true;const S=srch;
+  try{
+    const pages=await Promise.all(S.st.map(x=>x.done?[]:api('/json/stations/search?'+new URLSearchParams({...x.p,limit:PAGE,offset:x.off})).then(r=>{x.off+=r.length;if(r.length<PAGE)x.done=true;return r})));
+    if(S!==srch)return;
+    for(const s of pages.flat().map(norm)){
+      const k=s.name.toLowerCase();
+      if(s.url&&!S.seen.has(k)){S.seen.add(k);lists.radio.push(s)}
+    }
+    render();
+  }catch{
+    if(S===srch)$('#more').innerHTML='<p class="empty">No se pudo llegar al directorio de emisoras. Revisa la conexión y <button class="more" data-act="retry">vuelve a intentarlo</button></p>';
+    return;
+  }finally{if(S===srch)busy=false}
+  moreBox();
+}
+function moreBox(){
+  const n=lists.radio.length,m=$('#more');
+  $('#count').textContent=n?`${n} emisora${n>1?'s':''}${allDone()?'':' · baja para ver más'}`:'';
+  if(!allDone()){m.innerHTML='<button class="more" data-act="more">Cargar más</button>';
+    const r=m.getBoundingClientRect();if(r.top<innerHeight+600&&r.bottom>-600)setTimeout(()=>load(false),50);return}
+  const world=srch.cc?' <button class="more" data-act="world">Buscar en todo el mundo</button>':'';
+  m.innerHTML=n?(world?`<p class="empty">¿No está la que buscas?${world}</p>`:''):`<p class="empty">No hay emisoras con esa búsqueda.${world}</p>`;
+}
+$('#more').addEventListener('click',e=>{
+  const act=e.target.closest('[data-act]')?.dataset.act;
+  if(act==='more')load(false);
+  else if(act==='retry')load(srch&&srch.st.some(x=>x.off)?false:true);
+  else if(act==='world'){$('#country').value='';store.set('cc','');load()}
+});
+const moreWatch=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&lists.radio.length)load(false)},{rootMargin:'600px'});
+moreWatch.observe($('#more'));
 $('#chips').innerHTML=GENRES.map(([t,l])=>`<button data-g="${t}" class="${t===''?'on':''}">${l}</button>`).join('');
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;genre=b.dataset.g;
   $('#chips').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));load()});
@@ -294,7 +368,7 @@ function stop(){if(audio){audio.pause();audio.removeAttribute('src');audio.load(
 
 function start(it,mode){
   stop();
-  const a=new Audio();audio=a;
+  const a=new Audio();audio=a;a.setAttribute('x-webkit-airplay','allow');
   const analyse=!isIOS&&(mode==='cors'||mode==='blob');
   if(mode==='cors')a.crossOrigin='anonymous';
   a.preload='none';a.volume=$('#vol').value/100;a.src=it.url;
@@ -341,7 +415,33 @@ $('#next').addEventListener('click',()=>step(1));
 function setVol(v){$('#vol').style.setProperty('--v',v+'%');if(audio)audio.volume=v/100;store.set('vol',+v)}
 $('#vol').addEventListener('input',e=>setVol(e.target.value));
 $('#vol').value=store.get('vol',70);setVol($('#vol').value);
-if(isIOS)$('#vol').closest('.row').querySelector('input').title='En iPhone el volumen se controla con los botones del teléfono';
+/* iOS no deja a una web cambiar el volumen de un <audio> (siempre es el del sistema): se quita el control y se ofrece AirPlay */
+if(isIOS){$('#volBox').hidden=true;$('#volHint').hidden=false}
+if(window.WebKitPlaybackTargetAvailabilityEvent){
+  $('#route').hidden=false;
+  $('#route').addEventListener('click',()=>{
+    if(audio?.webkitShowPlaybackTargetPicker)audio.webkitShowPlaybackTargetPicker();
+    else msg('Pon algo a sonar y vuelve a pulsar para elegir el altavoz.');
+  });
+}
+
+/* Mantener la pantalla encendida mientras la app está abierta (Wake Lock) */
+let wakeOn=store.get('wake',true),wl=null;
+async function holdWake(){
+  if(!wakeOn||wl||document.visibilityState!=='visible'||!navigator.wakeLock)return;
+  try{wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null;showWake()});showWake()}catch{}
+}
+function showWake(){$('#wake').classList.toggle('lit',wakeOn);$('#wake').setAttribute('aria-pressed',wakeOn)}
+$('#wake').addEventListener('click',async()=>{
+  if(!navigator.wakeLock){msg('Este navegador no permite mantener la pantalla encendida. En iPhone hace falta iOS 18.4 o posterior.');return}
+  wakeOn=!wakeOn;store.set('wake',wakeOn);
+  if(wakeOn){await holdWake();msg(wl?'La pantalla no se apagará mientras Onda esté abierta.':'El sistema no ha dejado mantener la pantalla encendida.')}
+  else{wl?.release();wl=null;msg('La pantalla se apagará como siempre.')}
+  showWake();
+});
+document.addEventListener('visibilitychange',holdWake);
+document.addEventListener('pointerdown',holdWake);
+showWake();holdWake();
 
 const SLEEP=[0,15,30,60];
 $('#sleep').addEventListener('click',()=>{
@@ -365,6 +465,12 @@ function onList(e){
   playAt(l,i);
 }
 ['#list','#favList','#fileList'].forEach(s=>$(s).addEventListener('click',onList));
+
+/* panel de la lista en horizontal */
+function libOpen(o){document.body.classList.toggle('libOpen',o);$('#libBtn').setAttribute('aria-expanded',o)}
+$('#libBtn').addEventListener('click',e=>{e.stopPropagation();libOpen(!document.body.classList.contains('libOpen'))});
+$('#player').addEventListener('click',e=>{if(document.body.classList.contains('libOpen')&&!e.target.closest('button,input'))libOpen(false)});
+addEventListener('keydown',e=>{if(e.key==='Escape')libOpen(false)});
 
 /* pestañas */
 const tabs={tRadio:'pRadio',tFav:'pFav',tFiles:'pFiles'};
@@ -444,7 +550,7 @@ requestAnimationFrame(frame);
 /* ---------- arranque ---------- */
 const last=store.get('last',null);
 if(last){cur=last;queue=favs.length&&isFav(last.id)?favs:[last];qi=Math.max(0,queue.findIndex(f=>f.id===last.id));showNow(last);setState(false,'En pausa');document.title='Onda'}
-if(favs.length&&!last)$('#tFav').click();
+$('#tFav').click(); // se abre siempre en Favoritas
 render();load();
 }
 </script>
