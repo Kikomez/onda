@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='1.7.1',FECHA='2026-12-13';
-const NOVEDADES='Los efectos ya no se ven estirados en iPhone, la aurora es más tranquila y el modo coche recupera sus memorias grandes.';
+const VERSION='1.7.2',FECHA='2026-12-13';
+const NOVEDADES='El estado de la reproducción aparece centrado sobre el título, los botones de coche y ajustes son más grandes y el logo de cada emisora se ve mayor sobre un disco claro.';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null?d:JSON.parse(v)}catch{return d}},
@@ -87,7 +87,7 @@ function loadArt(it){
   S.art={img:null,ok:false,cover,initials:ini};
   const box=$('#art');box.className='art'+(cover?' cover':'');box.textContent=ini;
   if(!url)return;
-  const use=im=>{if(tok!==artTok)return;S.art={img:im,ok:true,cover,initials:ini};$('.amb').style.setProperty('--cover','url('+JSON.stringify(im.src)+')');im.alt='';box.textContent='';box.append(im);const h=imageHue(im);if(h!=null)setHue(h)};
+  const use=im=>{if(tok!==artTok)return;S.art={img:im,ok:true,cover,initials:ini};if(!cover){box.classList.add('logo');im.style.maxWidth=im.style.maxHeight=Math.max(48,Math.min(im.naturalWidth,im.naturalHeight)*4)+'px'}$('.amb').style.setProperty('--cover','url('+JSON.stringify(im.src)+')');im.alt='';box.textContent='';box.append(im);const h=imageHue(im);if(h!=null)setHue(h)};
   const im=new Image();im.crossOrigin='anonymous';im.referrerPolicy='no-referrer';
   im.onload=()=>use(im);
   im.onerror=()=>{if(tok!==artTok)return;const i2=new Image();i2.referrerPolicy='no-referrer';i2.onload=()=>use(i2);i2.src=url};
@@ -1148,7 +1148,7 @@ function paintCar(){
   $('#carPrev').innerHTML=pod?svgOf('b15')+'<small>15 s</small>':svgOf('prev');$('#carPrev').setAttribute('aria-label',pod?'Retroceder 15 segundos':'Anterior');
   $('#carNext').innerHTML=pod?svgOf('f30')+'<small>30 s</small>':svgOf('next');$('#carNext').setAttribute('aria-label',pod?'Avanzar 30 segundos':'Siguiente');
   const list=presets();
-  $('#carFav').innerHTML=list.length?list.map((it,i)=>it?`<button data-i="${i}" class="${cur?.id===it.id?'cur':''}">${esc(settings.names?.[i]||it.name)}</button>`:'<span></span>').join(''):'<p>Marca emisoras como favoritas para tenerlas aquí.</p>';
+  $('#carFav').innerHTML=list.length?list.map((it,i)=>it?`<button data-i="${i}" class="${cur?.id===it.id?'cur':''}"><span>${esc(settings.names?.[i]||it.name)}</span></button>`:'<span></span>').join(''):'<p>Marca emisoras como favoritas para tenerlas aquí.</p>';
 }
 async function carHold(){try{if(carOn&&!carWl&&navigator.wakeLock){carWl=await navigator.wakeLock.request('screen');carWl.addEventListener('release',()=>carWl=null)}}catch{}}
 function carOpen(o){

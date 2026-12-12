@@ -65,7 +65,7 @@ button{cursor:pointer;border:0;background:none}
 .stage{position:relative;width:min(100%,400px);aspect-ratio:1;margin:8px 0 6px}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%}
 .art{position:absolute;inset:24%;border-radius:50%;overflow:hidden;display:grid;place-items:center;
-  background:linear-gradient(140deg,var(--c1),var(--c2));color:#fff;font-weight:800;font-size:clamp(1.9rem,8vw,3.5rem);
+  background:linear-gradient(140deg,color-mix(in oklab,var(--c1) 72%,#eef0f4),color-mix(in oklab,var(--c2) 68%,#2f3440));color:#fff;font-weight:800;font-size:clamp(1.9rem,8vw,3.5rem);
   box-shadow:0 18px 40px -12px color-mix(in oklab,var(--c2) 70%,black),inset 0 1px 0 rgb(255 255 255/.35);transition:transform .6s cubic-bezier(.2,.8,.2,1)}
 .art img{width:62%;height:62%;object-fit:contain;border-radius:18%;background:rgb(255 255 255/.92);padding:6%}
 .paused .art{transform:scale(.92)}
@@ -286,7 +286,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 @media(min-width:900px),(orientation:landscape){#mini{display:none}}
 @media(prefers-reduced-motion:no-preference){.art img{animation:appear .32s ease-out}@keyframes appear{from{opacity:0;transform:scale(.94)}}}
 </style>
-<link rel="stylesheet" href="preferences.css?v=171">
+<link rel="stylesheet" href="preferences.css?v=172">
 </head>
 <body>
 <div class="amb" aria-hidden="true"></div>
@@ -295,7 +295,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
   <section class="card player paused" id="player" aria-label="Reproductor">
     <div class="top">
       <span class="brand"><i></i>Onda</span>
-      <span><span class="live" id="live"><b></b><span id="liveTx">Listo</span></span>
+      <span>
       
       <button class="tb" id="carBtn" aria-label="Modo coche" title="Modo coche"><svg viewBox="0 0 24 24"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zm2.2 0h9.6l-1-3H8.2zM7.5 12.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm9 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg></button>
       <button class="tb" id="prefs" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm-1.6-6.3h3.2l.5 2.6 1.6.7 2.2-1.5 2.3 2.3-1.5 2.2.7 1.6 2.6.5v3.2l-2.6.5-.7 1.6 1.5 2.2-2.3 2.3-2.2-1.5-1.6.7-.5 2.6h-3.2l-.5-2.6-1.6-.7-2.2 1.5-2.3-2.3 1.5-2.2-.7-1.6-2.6-.5v-3.2l2.6-.5.7-1.6-1.5-2.2 2.3-2.3 2.2 1.5 1.6-.7z"/></svg></button>
@@ -306,6 +306,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
       <div class="art" id="art">♪</div>
     </div>
     <div class="meta">
+    <p class="live" id="live"><b></b><span id="liveTx">Listo</span></p>
     <h1 id="title">Elige una emisora</h1>
     <p class="sub" id="sub">Radio, podcasts y tu música</p>
     <div class="prog" id="prog" hidden>
@@ -453,9 +454,9 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <details><summary>Qué está sonando</summary><label><input type="checkbox" data-key="metadata"> Consultar los títulos en emisoras Icecast compatibles</label><ol id="tracks"></ol></details><p id="usage"></p><small id="verTx">Onda</small> <small>Datos de radio estimados solo para señales con tasa conocida. Incluye wifi.</small>
 <output id="feedback" aria-live="polite"></output>
 </dialog>
-<script src="tags.js?v=171"></script>
-<script src="fx.js?v=171"></script>
-<script src="app.js?v=171"></script>
+<script src="tags.js?v=172"></script>
+<script src="fx.js?v=172"></script>
+<script src="app.js?v=172"></script>
 </body>
 </html>
 

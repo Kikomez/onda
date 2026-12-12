@@ -14,22 +14,21 @@ const hueOf=t=>{let h=0;for(const c of String(t))h=(h*31+c.charCodeAt(0))>>>0;re
 function art(x,y,r,rot=0){
   const A=S.art;
   g.save();g.translate(x,y);g.rotate(rot);g.beginPath();g.arc(0,0,r,0,TAU);g.clip();
-  const lg=g.createLinearGradient(-r,-r,r,r);lg.addColorStop(0,hsl(S.hue,78,62));lg.addColorStop(1,hsl(S.hue+48,72,56));
-  g.fillStyle=lg;g.fillRect(-r,-r,2*r,2*r);
   const im=A.ok&&A.img;
+  let lg=g.createLinearGradient(-r,-r,r,r);lg.addColorStop(0,hsl(S.hue,48,68));lg.addColorStop(1,hsl(S.hue+48,38,40));
+  if(im&&!A.cover){lg=g.createRadialGradient(-r*.32,-r*.48,0,0,0,r*1.05);lg.addColorStop(0,'#fff');lg.addColorStop(.62,'#f1f3f7');lg.addColorStop(1,'#dde2ea')}
+  g.fillStyle=lg;g.fillRect(-r,-r,2*r,2*r);
   if(im&&A.cover){
     const s=Math.max(2*r/im.naturalWidth,2*r/im.naturalHeight),w=im.naturalWidth*s,h=im.naturalHeight*s;g.drawImage(im,-w/2,-h/2,w,h);
   }else if(im){
-    const q=r*1.24*.62/2;g.fillStyle='rgba(255,255,255,.94)';g.beginPath();
-    if(g.roundRect)g.roundRect(-q,-q,2*q,2*q,q*.36);else g.rect(-q,-q,2*q,2*q);g.fill();
-    const k=q*.86,s=Math.min(2*k/im.naturalWidth,2*k/im.naturalHeight),w=im.naturalWidth*s,h=im.naturalHeight*s;g.drawImage(im,-w/2,-h/2,w,h);
+    const k=Math.min(r*.76,Math.max(24,Math.min(im.naturalWidth,im.naturalHeight)*2)),s=Math.min(2*k/im.naturalWidth,2*k/im.naturalHeight),w=im.naturalWidth*s,h=im.naturalHeight*s;g.drawImage(im,-w/2,-h/2,w,h);
   }else{
     g.fillStyle='#fff';g.font=`800 ${r*.6}px Manrope,system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(A.initials||'♪',0,r*.04);
   }
   const sh=g.createRadialGradient(-r*.4,-r*.5,0,-r*.4,-r*.5,r*1.4);sh.addColorStop(0,'rgba(255,255,255,.22)');sh.addColorStop(1,'rgba(255,255,255,0)');
   g.fillStyle=sh;g.fillRect(-r,-r,2*r,2*r);
   g.restore();
-  g.beginPath();g.arc(x,y,r,0,TAU);g.strokeStyle='rgba(255,255,255,.3)';g.lineWidth=1.2;g.stroke();
+  g.beginPath();g.arc(x,y,r,0,TAU);g.strokeStyle=A.ok&&!A.cover?hsl(S.hue,70,60,.85):'rgba(255,255,255,.3)';g.lineWidth=A.ok&&!A.cover?3:1.2;g.stroke();
 }
 function glow(x,y,r,a){const rg=g.createRadialGradient(x,y,r*.6,x,y,r*2.4);rg.addColorStop(0,hsl(S.hue,90,62,a));rg.addColorStop(1,hsl(S.hue,90,62,0));
   g.fillStyle=rg;g.beginPath();g.arc(x,y,r*2.4,0,TAU);g.fill()}

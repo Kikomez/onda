@@ -25,6 +25,13 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 1.7.2 (13-12-2026)
+
+- El estado («En directo», «En pausa», «Cargando…») es una etiqueta centrada sobre el nombre de lo que suena.
+- Botones de coche y ajustes más grandes, para pulsarlos con facilidad.
+- El logo de la emisora se ve mayor, sobre un disco claro con un aro de su color.
+- Modo coche: nombres centrados. El aviso de versión nueva aparece en el centro de la pantalla.
+
 ## Onda 1.7.1 (13-12-2026)
 
 - Los efectos a pantalla completa miden su lienzo en pantalla: en iPhone ya no se ven estirados.
