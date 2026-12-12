@@ -550,7 +550,7 @@ requestAnimationFrame(frame);
 /* ---------- arranque ---------- */
 const last=store.get('last',null);
 if(last){cur=last;queue=favs.length&&isFav(last.id)?favs:[last];qi=Math.max(0,queue.findIndex(f=>f.id===last.id));showNow(last);setState(false,'En pausa');document.title='Onda'}
-$('#tFav').click(); // se abre siempre en Favoritas
+if(favs.length)$('#tFav').click(); // se abre en Favoritas si hay alguna; si no, en Emisoras
 render();load();
 }
 </script>
