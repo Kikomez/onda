@@ -480,3 +480,8 @@ html.fx #adsBtn.on{background:#f3f5f9;color:#0b0d12}
 #reloj.night .rjUi button{color:#ff6b5f}
 #reloj.night .rjUi button.on,#reloj.night .rjPlay{background:#5a0f0a!important;color:#ffb0a8!important}
 html.driving #reloj{visibility:hidden}
+/* 2.5.2 · reloj: esferas, colores y lo que suena, apilados (si una fila ocupa dos líneas, las de arriba suben) */
+.rjBottom{position:absolute;left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 10px}
+.rjBottom .rjFaces,.rjBottom .rjColors{position:static;padding:0}
+.rjBottom .rjBar{position:static;transform:none}
+.rjColors button{min-height:36px;padding:0 11px;font-size:.8rem}

@@ -32,6 +32,10 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.5.2 (13-12-2026)
+
+- Reloj de mesilla: en vertical, los botones de color (con nombres largos como «Esfera blanca» o «Verde inglés») se montaban sobre los de las esferas. Ahora esferas, colores y lo que suena van apilados, así que si una fila ocupa dos líneas las demás suben; y los botones de color son más compactos. Comprobado sin solapes en 375 × 667, 390 × 844 y en horizontal.
+
 ## Onda 2.5.1 (12-12-2026)
 
 - **Reloj de mesilla y escritorio** (en Mi Onda, o con `?modo=reloj`): un reloj a pantalla completa con la pantalla siempre encendida (en el iPhone, desde iOS 18.4, en la app instalada). Seis esferas inspiradas en los estilos más usados en los relojes inteligentes, dibujadas de nuevo sin marcas ni diseños registrados, cada una en **tres colores**:

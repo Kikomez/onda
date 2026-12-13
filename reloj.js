@@ -177,9 +177,11 @@ function build(){
   <div class="rjUi">
     <div class="rjTop"><button class="rjX" aria-label="Volver"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg><span>Volver</span></button>
       <div class="rjNight" role="radiogroup" aria-label="Modo noche">${[['auto','Auto'],['on','Noche'],['off','Día']].map(([v,l])=>`<button role="radio" data-n="${v}">${l}</button>`).join('')}</div></div>
-    <div class="rjFaces">${FACES.map(([id,l])=>`<button data-f="${id}">${l}</button>`).join('')}</div>
-    <div class="rjColors"></div>
-    <div class="rjBar"><span class="rjNow"></span><button class="rjSleep" aria-label="Temporizador de apagado">⏾ <b></b></button><button class="rjPlay" aria-label="Reproducir o pausar"></button></div>
+    <div class="rjBottom">
+      <div class="rjFaces">${FACES.map(([id,l])=>`<button data-f="${id}">${l}</button>`).join('')}</div>
+      <div class="rjColors"></div>
+      <div class="rjBar"><span class="rjNow"></span><button class="rjSleep" aria-label="Temporizador de apagado">⏾ <b></b></button><button class="rjPlay" aria-label="Reproducir o pausar"></button></div>
+    </div>
   </div>`;
   document.body.append(root);
   cv=root.querySelector('canvas');g=cv.getContext('2d');
