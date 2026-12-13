@@ -2,14 +2,24 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.5.8',FECHA='2026-12-13';
-const NOVEDADES='Más espacio en la pantalla principal: los botones bajo el título van en una línea, la barra del viaje también, y la carátula se encoge sola si hace falta para que siempre se vean los mandos y la fila de abajo. En el modo coche, «Volver…» ocupa siempre dos líneas.';
+const VERSION='2.5.9',FECHA='2026-12-13';
+const NOVEDADES='Arreglado: tras la 2.5.8 el botón de reproducir podía no hacer nada si el teléfono abría una pantalla guardada de una versión anterior. Ahora Onda se recarga sola cuando no coinciden, y si algo falla lo dice en pantalla.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null?d:JSON.parse(v)}catch{return d}},
   set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
+// La pantalla (index.html) y este código tienen que ser de la misma versión. Si no lo son (p. ej. la pantalla salió de la copia
+// guardada porque internet tardó), se quita la pantalla vieja de la copia y se recarga una vez.
+const BUILD='2509';
+(()=>{const m=document.querySelector('meta[name="onda-build"]')?.content;
+  if(m===BUILD){sessionStorage.removeItem('onda.rl');return}
+  if(sessionStorage.getItem('onda.rl'))return;sessionStorage.setItem('onda.rl','1');
+  const drop=window.caches?caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('onda-app')).map(k=>caches.open(k).then(c=>Promise.all(['index.html','./'].map(u=>c.delete(u,{ignoreSearch:true}))))))):Promise.resolve();
+  Promise.race([Promise.all([drop,navigator.serviceWorker?.getRegistration().then(r=>r?.update())]).catch(()=>{}),wait0(3000)]).finally(()=>location.reload());
+  function wait0(ms){return new Promise(r=>setTimeout(r,ms))}
+})();
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -222,7 +232,7 @@ function moreBox(){
   const world=srch.cc?' <button class="more" data-act="world">Buscar en todo el mundo</button>':'';
   m.innerHTML=n?(world?`<p class="empty">¿No está la que buscas?${world}</p>`:''):`<p class="empty">No hay emisoras con esa búsqueda.${world}</p>`;
 }
-$('#more').addEventListener('click',e=>{
+$('#more')?.addEventListener('click',e=>{
   const act=e.target.closest('[data-act]')?.dataset.act;
   if(act==='more')load(false);
   else if(act==='retry')load(!(srch&&srch.st.some(x=>x.off)));
@@ -231,7 +241,7 @@ $('#more').addEventListener('click',e=>{
 const moreWatch=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&lists.radio.length)load(false)},{rootMargin:'600px'});
 moreWatch.observe($('#more'));
 $('#chips').innerHTML=GENRES.map(([t,l])=>`<button data-g="${t}" class="${t===''?'on':''}">${l}</button>`).join('');
-$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+$('#chips')?.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   $('#chips').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
   if(b.dataset.g==='@cerca'){genre='';nearby();return}
   genre=b.dataset.g;load()});
@@ -258,8 +268,8 @@ async function nearby(){
     $('#more').innerHTML=lists.radio.length?'<p class="empty">Sólo aparecen las emisoras que publican su ubicación.</p>':'<p class="empty">No hay emisoras con ubicación conocida cerca de ti. Prueba a elegir otro país arriba.</p>';
   }catch{if(n===reqN)$('#more').innerHTML='<p class="empty">No se pudo buscar. Revisa la conexión.</p>'}
 }
-$('#search').addEventListener('submit',e=>{e.preventDefault();$('#q').blur();load()});
-$('#country').addEventListener('change',()=>{store.set('cc',$('#country').value);load()});
+$('#search')?.addEventListener('submit',e=>{e.preventDefault();$('#q').blur();load()});
+$('#country')?.addEventListener('change',()=>{store.set('cc',$('#country').value);load()});
 $('#country').value=store.get('cc','ES');
 
 /* ================= REPRODUCTOR ================= */
@@ -336,6 +346,8 @@ function showNow(it){
 // En iPhone se reutiliza siempre el mismo reproductor: una vez desbloqueado con un toque, puede volver a sonar solo (reconexiones, siguiente episodio, audio descargado).
 let el1=null,evc=null,objUrl=null;
 let wantPlay=false,reconT=null,retries=0,lastProg=0,lastT=0;
+// Lo que usa el reproductor al pulsar play se declara aquí arriba: si algo de más abajo fallara al abrir, el botón seguiría funcionando.
+let cancelMusic=null,radioTrack=null,pendingCover=null,pendTrack=null,adBackT=null;
 let adReturn=null,adWatch=null;   // publicidad: {station, until (0: al acabar la canción)} y el vigilante de la emisora
 function stop(){
   stopMusic();
@@ -512,23 +524,23 @@ function posState(){
   try{if(audio&&isFinite(audio.duration)&&'setPositionState' in navigator.mediaSession)
     navigator.mediaSession.setPositionState({duration:audio.duration,playbackRate:audio.playbackRate||1,position:Math.min(audio.currentTime,audio.duration)})}catch{}
 }
-$('#seek').addEventListener('input',e=>{
+$('#seek')?.addEventListener('input',e=>{
   dragging=true;const v=e.target.value/1000,d=audio?.duration;e.target.style.setProperty('--v',v*100+'%');
   if(isFinite(d)){$('#tCur').textContent=fmtT(v*d);$('#tLeft').textContent='-'+fmtT(d-v*d)}
 });
-$('#seek').addEventListener('change',e=>{dragging=false;const d=audio?.duration;if(isFinite(d)){audio.currentTime=e.target.value/1000*d;onTime(audio,true)}});
+$('#seek')?.addEventListener('change',e=>{dragging=false;const d=audio?.duration;if(isFinite(d)){audio.currentTime=e.target.value/1000*d;onTime(audio,true)}});
 
-$('#play').addEventListener('click',toggle);
-$('#prev').addEventListener('click',()=>step(-1));
-$('#next').addEventListener('click',()=>step(1));
-$('#b15').addEventListener('click',()=>skip(-15));
-$('#f30').addEventListener('click',()=>skip(30));
+$('#play')?.addEventListener('click',toggle);
+$('#prev')?.addEventListener('click',()=>step(-1));
+$('#next')?.addEventListener('click',()=>step(1));
+$('#b15')?.addEventListener('click',()=>skip(-15));
+$('#f30')?.addEventListener('click',()=>skip(30));
 function paintSpeed(){
   const own=kindOf(cur)==='pod'&&!!podSet(cur.pid).speed;
   $('#speed').textContent=String(rate()).replace('.',',')+'×';$('#speed').classList.toggle('own',own);
   $('#speed').title=own?'Velocidad propia de este podcast':'Velocidad';
 }
-$('#speed').addEventListener('click',()=>{
+$('#speed')?.addEventListener('click',()=>{
   const nx=SPEEDS[(SPEEDS.indexOf(rate())+1)%SPEEDS.length];
   if(kindOf(cur)==='pod'&&podSet(cur.pid).speed){pset[cur.pid]={...podSet(cur.pid),speed:nx};store.set('pset',pset)}
   else{speed=nx;store.set('speed',speed)}
@@ -536,18 +548,18 @@ $('#speed').addEventListener('click',()=>{
 });
 paintSpeed();
 function setVol(v){$('#vol').style.setProperty('--v',v+'%');if(audio)audio.volume=v/100;store.set('vol',+v)}
-$('#vol').addEventListener('input',e=>setVol(e.target.value));
+$('#vol')?.addEventListener('input',e=>setVol(e.target.value));
 $('#vol').value=store.get('vol',70);setVol($('#vol').value);
 if(isIOS){$('#volBox').hidden=true;$('#volHint').hidden=false}
 if(window.WebKitPlaybackTargetAvailabilityEvent){
   $('#route').hidden=false;
-  $('#route').addEventListener('click',()=>{if(audio?.webkitShowPlaybackTargetPicker)audio.webkitShowPlaybackTargetPicker();else msg('Pon algo a sonar y vuelve a pulsar para elegir el altavoz.')});
+  $('#route')?.addEventListener('click',()=>{if(audio?.webkitShowPlaybackTargetPicker)audio.webkitShowPlaybackTargetPicker();else msg('Pon algo a sonar y vuelve a pulsar para elegir el altavoz.')});
 }
 
 /* temporizador: minutos o «al terminar» el episodio o la canción */
 const SLEEP=[0,15,30,60,'fin'];let fadeTimer,sleepIdx=0,sleepT=null,sleepEnd=false,sleepAt=0,sleepTotal=0;
 function sleepFire(){sleepAt=0;clearInterval(fadeTimer);fadeTimer=null;wantPlay=false;audio?.pause();if(audio)audio.volume=$('#vol').value/100;sleepIdx=0;sleepEnd=false;clearTimeout(sleepT);$('#sleep').classList.remove('on');$('#sleepTx').textContent='';msg('Apagado por el temporizador.')}
-$('#sleep').addEventListener('click',()=>{
+$('#sleep')?.addEventListener('click',()=>{
   if(fadeTimer){clearInterval(fadeTimer);fadeTimer=null;if(audio)audio.volume=$('#vol').value/100}
   sleepIdx=(sleepIdx+1)%SLEEP.length;
   if(SLEEP[sleepIdx]==='fin'&&kindOf(cur)==='radio')sleepIdx=0;
@@ -566,7 +578,7 @@ function toggleFav(it){
   favs=isFav(it.id)?favs.filter(f=>f.id!==it.id):[...favs,it];
   lists.fav=favs;store.set('favs',favs);imageSpace();render();
 }
-$('#favCur').addEventListener('click',()=>toggleFav(cur));
+$('#favCur')?.addEventListener('click',()=>toggleFav(cur));
 function moveFav(i,d){const j=i+d;if(j<0||j>=favs.length)return;[favs[i],favs[j]]=[favs[j],favs[i]];lists.fav=favs;store.set('favs',favs);imageSpace();render()}
 function onList(e){
   const li=e.target.closest('li');if(!li)return;
@@ -586,7 +598,7 @@ function playRecent(r){
   const st=recents.filter(x=>kindOf(x)==='radio');playAt(st,st.indexOf(r));
 }
 ['#list','#favList','#fileList','#recList'].forEach(s=>$(s).addEventListener('click',onList));
-$('#pFav').addEventListener('click',e=>{
+$('#pFav')?.addEventListener('click',e=>{
   const b=e.target.closest('[data-rec],[data-ord]');if(!b)return;
   if(b.dataset.ord){favOrder=!favOrder;render();return}
   if(b.dataset.rec==='all'){recAll=!recAll;render();return}
@@ -645,7 +657,7 @@ document.addEventListener('click',e=>{
   clearTimeout(clearT);clearArm=false;
   DB.clear('files').catch(()=>{});lists.files=[];render();msg('Biblioteca de canciones vaciada.');
 });
-$('#files').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
+$('#files')?.addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
 const drop=$('#drop');
 ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
 ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
@@ -1123,7 +1135,7 @@ function playEp(e){
   begin(e,resumeAt(e));
 }
 
-$('#podBox').addEventListener('click',e=>{
+$('#podBox')?.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');if(!t)return;
   const act=t.dataset.act,id=t.dataset.id,ep=id&&(epMap.get(id)||pq.find(x=>x.id===id)||prog[id]?.ep||dls[id]?.ep||dlRun.get(id)?.ep);
   if(t.tagName==='LI'&&e.target.closest('button'))return;
@@ -1166,9 +1178,9 @@ $('#podBox').addEventListener('click',e=>{
     case 'reshow':delete shows[pv.pid];openShow(pv.pid);pv.stack.pop();break;
   }
 });
-$('#podBox').addEventListener('submit',e=>{if(e.target.id==='podSearch'){e.preventDefault();const q=$('#podQ').value.trim();$('#podQ').blur();if(q)doSearch(q)}});
-$('#podBox').addEventListener('input',e=>{if(e.target.id==='epQ'){pv.eq=e.target.value;pv.n=60;$('#epList').innerHTML=epListHtml()}});
-$('#sub').addEventListener('click',()=>{
+$('#podBox')?.addEventListener('submit',e=>{if(e.target.id==='podSearch'){e.preventDefault();const q=$('#podQ').value.trim();$('#podQ').blur();if(q)doSearch(q)}});
+$('#podBox')?.addEventListener('input',e=>{if(e.target.id==='epQ'){pv.eq=e.target.value;pv.n=60;$('#epList').innerHTML=epListHtml()}});
+$('#sub')?.addEventListener('click',()=>{
   if(kindOf(cur)!=='pod')return;
   showTab('tPod');epMap.set(cur.id,epMap.get(cur.id)||cur);pv.id=cur.id;go({view:'ep'});
   if(document.body.classList.contains('libOpen')===false&&matchMedia('(orientation:landscape) and (max-height:540px)').matches)libOpen(true);
@@ -1194,7 +1206,7 @@ async function share(it,title){
   }catch(e){if(e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(url);msg('Enlace copiado. Pégalo donde quieras.')}catch{msg('Enlace: '+url)}
 }
-$('#share').addEventListener('click',()=>share(cur));
+$('#share')?.addEventListener('click',()=>share(cur));
 async function openLink(){
   const h=new URLSearchParams(location.hash.slice(1));if(!h.has('r')&&!h.has('p'))return;
   history.replaceState(null,'',base());
@@ -1217,9 +1229,9 @@ addEventListener('hashchange',openLink);
 
 /* ================= PESTAÑAS, PANEL Y MANDOS ================= */
 function libOpen(o){document.body.classList.toggle('libOpen',o);$('#libBtn').setAttribute('aria-expanded',o)}
-$('#pull').addEventListener('click',()=>$('.lib').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'}));
-$('#libBtn').addEventListener('click',e=>{e.stopPropagation();libOpen(!document.body.classList.contains('libOpen'))});
-$('#player').addEventListener('click',e=>{if(document.body.classList.contains('libOpen')&&!e.target.closest('button,input'))libOpen(false)});
+$('#pull')?.addEventListener('click',()=>$('.lib').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'}));
+$('#libBtn')?.addEventListener('click',e=>{e.stopPropagation();libOpen(!document.body.classList.contains('libOpen'))});
+$('#player')?.addEventListener('click',e=>{if(document.body.classList.contains('libOpen')&&!e.target.closest('button,input'))libOpen(false)});
 const tabs={tFav:'pFav',tRadio:'pRadio',tPod:'pPod',tFiles:'pFiles',tMine:'pMine'};
 function showTab(t){
   for(const k in tabs){$('#'+k).setAttribute('aria-selected',k===t);$('#'+tabs[k]).hidden=k!==t}
@@ -1246,7 +1258,7 @@ async function holdWake(){
   try{wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null;showWake()});showWake()}catch{}
 }
 function showWake(){$('#wake').classList.toggle('lit',wakeOn);$('#wake').setAttribute('aria-pressed',wakeOn)}
-$('#wake').addEventListener('click',async()=>{
+$('#wake')?.addEventListener('click',async()=>{
   if(!navigator.wakeLock){msg('Este navegador no permite mantener la pantalla encendida. En iPhone hace falta iOS 18.4 o posterior.');return}
   wakeOn=!wakeOn;store.set('wake',wakeOn);
   if(wakeOn){await holdWake();msg(wl?'La pantalla no se apagará mientras Onda esté abierta.':'El sistema no ha dejado mantener la pantalla encendida.')}
@@ -1304,14 +1316,14 @@ function carOpen(o){
   if(o){paintCar();carHold();$('#carPlay').focus()}else{carWl?.release();carWl=null;$('#carBtn').focus()}
   paintTheme();
 }
-$('#carBtn').addEventListener('click',e=>{e.stopPropagation();carOpen(true)});
-$('#rjBtn').addEventListener('click',e=>{e.stopPropagation();window.OndaReloj?.show()});
-$('#carX').addEventListener('click',()=>carOpen(false));
-$('#carPlay').addEventListener('click',()=>{toggle();setTimeout(paintCar,50)});
-$('#carPrev').addEventListener('click',()=>kindOf(cur)==='pod'?skip(-15):step(-1));
-$('#carNext').addEventListener('click',()=>kindOf(cur)==='pod'?skip(30):step(1));
-$('#carAd').addEventListener('click',()=>adBreak('botón'));
-$('#carFav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.volver)return;if(b.dataset.adback){adBack();return}
+$('#carBtn')?.addEventListener('click',e=>{e.stopPropagation();carOpen(true)});
+$('#rjBtn')?.addEventListener('click',e=>{e.stopPropagation();window.OndaReloj?.show()});
+$('#carX')?.addEventListener('click',()=>carOpen(false));
+$('#carPlay')?.addEventListener('click',()=>{toggle();setTimeout(paintCar,50)});
+$('#carPrev')?.addEventListener('click',()=>kindOf(cur)==='pod'?skip(-15):step(-1));
+$('#carNext')?.addEventListener('click',()=>kindOf(cur)==='pod'?skip(30):step(1));
+$('#carAd')?.addEventListener('click',()=>adBreak('botón'));
+$('#carFav')?.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.volver)return;if(b.dataset.adback){adBack();return}
   const list=presets();playAt(list.filter(Boolean),list.filter(Boolean).indexOf(list[+b.dataset.i]))});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')carHold()});
 new MutationObserver(paintCar).observe($('#liveTx'),{childList:true,characterData:true,subtree:true});
@@ -1344,9 +1356,9 @@ const fxSwatch=id=>({horizonte:'linear-gradient(#2a4f8f 0 45%,#ffb27a 46% 52%,#3
   polvo:'radial-gradient(circle,#fff 0 6%,#7aa8ff 8%,#04050a 60%)',neon:'conic-gradient(#ff2d6f,#2dffb0,#3d6bff,#ff2d6f)',lava:'radial-gradient(circle at 30% 70%,var(--c1) 0 30%,transparent 32%),radial-gradient(circle at 70% 30%,var(--c2) 0 26%,#12101e 28%)'}[id]||'var(--line)');
 function openFx(){if($('#options').open)$('#options').close();paintFxList();$('#fxSheet').hidden=false;$('#fxList [aria-pressed=true]')?.focus()}
 function closeFx(){$('#fxSheet').hidden=true}
-$('#fxBtn').addEventListener('click',e=>{e.stopPropagation();openFx()});
-$('#fxClose').addEventListener('click',closeFx);
-$('#fxSheet').addEventListener('click',e=>{
+$('#fxBtn')?.addEventListener('click',e=>{e.stopPropagation();openFx()});
+$('#fxClose')?.addEventListener('click',closeFx);
+$('#fxSheet')?.addEventListener('click',e=>{
   if(e.target===e.currentTarget){closeFx();return}
   if(e.target.closest('[data-deck]')){closeFx();window.OndaDeck?.show();return}
   if(e.target.closest('[data-clasica]')){closeFx();window.OndaClasica?.show();return}
@@ -1483,10 +1495,8 @@ function fitStage(){
   const w=over>0?Math.max(Math.min(natural,160),natural*.45,natural-over):0;
   if(w&&w<natural-1)stage.style.maxWidth=Math.floor(w)+'px';
 }
-let fitT=0;const fitSoon=()=>{cancelAnimationFrame(fitT);fitT=requestAnimationFrame(fitStage)};
-new ResizeObserver(fitSoon).observe($('.player .meta'));
-addEventListener('resize',fitSoon);window.visualViewport?.addEventListener('resize',fitSoon);
-fitSoon();
+let fitT=0;const fitSoon=()=>{cancelAnimationFrame(fitT);fitT=requestAnimationFrame(()=>{try{fitStage()}catch{}})};
+try{new ResizeObserver(fitSoon).observe($('.player .meta'));addEventListener('resize',fitSoon);window.visualViewport?.addEventListener('resize',fitSoon);fitSoon()}catch{}
 let last=performance.now();
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
@@ -1528,19 +1538,19 @@ function paintWelcome(){
   [...$('#wDots').children].forEach((d,j)=>d.classList.toggle('on',j===i));
   $('#wNext').textContent=last?'Empezar':'Siguiente';$('#wSkip').style.visibility=last?'hidden':'visible';
 }
-$('#wTrack').addEventListener('scroll',paintWelcome,{passive:true});
-$('#wNext').addEventListener('click',()=>{
+$('#wTrack')?.addEventListener('scroll',paintWelcome,{passive:true});
+$('#wNext')?.addEventListener('click',()=>{
   const tr=$('#wTrack'),i=Math.round(tr.scrollLeft/tr.clientWidth);
   if(i>=tr.children.length-1)closeWelcome();else tr.scrollTo({left:(i+1)*tr.clientWidth,behavior:reduce?'auto':'smooth'});
 });
-$('#wSkip').addEventListener('click',closeWelcome);
-$('#welcome').addEventListener('keydown',e=>{
+$('#wSkip')?.addEventListener('click',closeWelcome);
+$('#welcome')?.addEventListener('keydown',e=>{
   const tr=$('#wTrack'),i=Math.round(tr.scrollLeft/tr.clientWidth);
   if(e.key==='Escape')closeWelcome();
   else if(e.key==='ArrowRight')tr.scrollTo({left:(i+1)*tr.clientWidth});
   else if(e.key==='ArrowLeft')tr.scrollTo({left:Math.max(0,i-1)*tr.clientWidth});
 });
-$('#aboutBtn').addEventListener('click',()=>{$('#options').close();openWelcome()});
+$('#aboutBtn')?.addEventListener('click',()=>{$('#options').close();openWelcome()});
 
 /* ================= PROGRAMACIÓN (Mi emisora) ================= */
 window.OndaProg?.init(S,{
@@ -1673,7 +1683,6 @@ async function adBreak(why){
   progFlag=true;begin(alt,altAt);paintActs();
 }
 function adBack(){const r=adReturn;adReturn=null;stopAdWatch();if(!r)return;msg('');progFlag=true;begin(r.station);paintActs()}
-let adBackT=null;
 // el episodio reservado para los anuncios: tiene que estar descargado (suena al instante)
 function adEpisode(){const d=dls[settings.adEp];if(!d)return null;return light(epMap.get(d.ep.id)||d.ep)}
 function adEpStart(ep){
@@ -1709,16 +1718,16 @@ function paintAdOpts(){
   const warn=mode==='podcast'&&!ok?(settings.adEp?'El episodio elegido ya no está descargado: mientras tanto suena el sonido de fondo. ':pods.length?'Elige un episodio. Mientras tanto suena el sonido de fondo. ':'Descarga algún episodio para poder elegirlo. Mientras tanto suena el sonido de fondo. '):'';
   $('#adPodMsg').textContent=warn+'También se elige desde la pantalla de un episodio descargado, con «Usar en los anuncios desde aquí». El episodio elegido no se borra solo, no cuenta como escuchado y no entra en Onda Viaje ni en Mi emisora.';
 }
-$('#adPod').addEventListener('change',e=>{settings.adPod=e.target.value;saveOptions();paintAdOpts()});
-$('#adEp').addEventListener('change',e=>{settings.adEp=e.target.value;settings.adPod=$('#adPod').value;store.set('adPos',null);saveOptions();paintAdOpts()});
+$('#adPod')?.addEventListener('change',e=>{settings.adPod=e.target.value;saveOptions();paintAdOpts()});
+$('#adEp')?.addEventListener('change',e=>{settings.adEp=e.target.value;settings.adPod=$('#adPod').value;store.set('adPos',null);saveOptions();paintAdOpts()});
 function adAtSet(){
   const m=Math.max(0,Math.floor(+$('#adAtM').value||0)),sec=Math.min(59,Math.max(0,Math.floor(+$('#adAtS').value||0)));
   let t=m*60+sec;const d=adEpisode()?.dur;if(d&&t>d-5){t=Math.max(0,Math.floor(d-5));msg('El episodio dura '+fmtT(d)+': el inicio queda en '+fmtT(t)+'.')}
   settings.adEpAt=t;store.set('adPos',null);saveOptions();paintAdOpts();
 }
-$('#adAtM').addEventListener('change',adAtSet);$('#adAtS').addEventListener('change',adAtSet);
+$('#adAtM')?.addEventListener('change',adAtSet);$('#adAtS')?.addEventListener('change',adAtSet);
 // probarlo: suena desde ese punto sin tocar su progreso
-$('#adTry').addEventListener('click',()=>{const ep=adEpisode();if(!ep)return;unlock();begin({...ep,_ad:true,_try:true},+settings.adEpAt||0)});
+$('#adTry')?.addEventListener('click',()=>{const ep=adEpisode();if(!ep)return;unlock();begin({...ep,_ad:true,_try:true},+settings.adEpAt||0)});
 // los botones bajo el título: la letra, los programas de la emisora y los anuncios (o volver a la emisora)
 function paintActs(){
   const radio=kindOf(cur)==='radio'&&!cur?._ad;
@@ -1728,8 +1737,8 @@ function paintActs(){
   else{ad.hidden=!radio||settings.adMode==='off';ad.querySelector('span').textContent='Evitar anuncios';ad.classList.remove('on')}
   if(carOn)paintCar();
 }
-$('#adsBtn').addEventListener('click',()=>adReturn?adBack():adBreak('botón'));
-$('#progsBtn').addEventListener('click',()=>{if(!cur)return;libOpen(true);showTab('tPod');doSearch(cur.name.replace(/\b(fm|am|radio|online|en directo)\b/gi,'').trim()||cur.name)});
+$('#adsBtn')?.addEventListener('click',()=>adReturn?adBack():adBreak('botón'));
+$('#progsBtn')?.addEventListener('click',()=>{if(!cur)return;libOpen(true);showTab('tPod');doSearch(cur.name.replace(/\b(fm|am|radio|online|en directo)\b/gi,'').trim()||cur.name)});
 /* los sonidos, en Mi Onda */
 function paintSounds(){
   const box=$('#sndCard');if(!box||!window.OndaSonidos)return;
@@ -1738,7 +1747,7 @@ function paintSounds(){
     <details class="sndCred"><summary>Créditos de las grabaciones</summary><ul>${OndaSonidos.credits.map(c=>`<li>${esc(c.name)}: ${esc(c.author)} · ${esc(c.license)} · <a href="${esc(c.url)}" target="_blank" rel="noopener">origen</a></li>`).join('')}</ul>
     <small>Del proyecto abierto Blanket; convertidas a AAC y preparadas como bucles. Los ruidos rosa y marrón los genera Onda.</small></details></div>`;
 }
-$('#pMine').addEventListener('click',e=>{const b=e.target.closest('[data-snd]');if(!b)return;
+$('#pMine')?.addEventListener('click',e=>{const b=e.target.closest('[data-snd]');if(!b)return;
   const id=b.dataset.snd;window.OndaSonidos.saved(id).then(ok=>{if(!ok&&!['rosa','marron'].includes(id))b.textContent='Descargando…'});
   window.OndaSonidos.get(id).then(it=>{begin(it);paintSounds()}).catch(()=>{paintSounds();msg(online()?'No se ha podido descargar el sonido. Prueba otra vez.':'Sin conexión: este sonido aún no está guardado en el teléfono.')})});
 paintSounds();
@@ -1778,7 +1787,7 @@ function paintClockCard(){
   const box=$('#rjCard');if(!box||!window.OndaReloj)return;
   box.innerHTML=`<div class="pcard"><i class="plogo" style="width:52px;height:52px;background:linear-gradient(140deg,#2a3148,#0e1220);font-size:24px">🕰</i><div><b>Reloj de mesilla</b><span>Seis relojes a pantalla completa, con la pantalla siempre encendida.</span></div><div class="pbtns"><button class="pill on" data-rj="1">Abrir el reloj</button></div></div>`;
 }
-$('#pMine').addEventListener('click',e=>{if(e.target.closest('[data-rj]'))window.OndaReloj?.show()});
+$('#pMine')?.addEventListener('click',e=>{if(e.target.closest('[data-rj]'))window.OndaReloj?.show()});
 paintClockCard();
 
 /* ================= LA LETRA DE LAS CANCIONES ================= */
@@ -1800,7 +1809,7 @@ function paintLyrOff(){
   const l=Object.entries(o);$('#lyrOff').textContent=l.length?'Desfases aprendidos: '+l.map(([id,v])=>`${names(id)} ${Math.round(v)} s`).join(' · '):'';
   $('#lyrForget').hidden=!l.length;
 }
-$('#lyrForget').addEventListener('click',()=>{window.OndaLetra?.forget();paintLyrOff();msg('Desfases olvidados.')});
+$('#lyrForget')?.addEventListener('click',()=>{window.OndaLetra?.forget();paintLyrOff();msg('Desfases olvidados.')});
 
 /* ================= ARRANQUE ================= */
 // Sólo se recortan fichas de catálogo regenerables. El progreso se guarda por separado.
@@ -1932,7 +1941,6 @@ async function subscribe(url){
   await readFeed(pod);follow(pod);renderPod();
 }
 // Icecast publica el título en su estado JSON cuando el servidor lo permite.
-let cancelMusic=null,radioTrack=null,pendingCover=null,pendTrack=null;
 /* La emisora anuncia la canción cuando la lanza, pero el audio llega unos segundos después (lo que el reproductor guarda
    por delante y lo que tarda la emisora en servirlo). Onda mide lo que tiene guardado por delante, lo recuerda por emisora
    y espera ese tiempo para cambiar el título, la carátula y la letra. Si la emisora dice a qué hora empezó la canción
@@ -2251,15 +2259,15 @@ function initOptions(){
   matchMedia('(prefers-color-scheme:light)').addEventListener('change',saveOptions);
   // barra rellena hasta el valor (de -9 a +9) en los deslizadores del ecualizador
   const fillEq=()=>document.querySelectorAll('#eq input[type=range]').forEach(r=>r.style.setProperty('--v',(+r.value+9)/18*100+'%'));
-  $('#eq').addEventListener('input',fillEq);$('#prefs').addEventListener('click',()=>setTimeout(fillEq));
+  $('#eq')?.addEventListener('input',fillEq);$('#prefs')?.addEventListener('click',()=>setTimeout(fillEq));
   const paintLog=()=>{const on=evOn(),t=+localStorage.getItem('onda.evlogOn')||0,l=JSON.parse(localStorage.getItem('onda.evlog')||'[]');
     $('#evOn').checked=on;$('#evState').textContent=on?`Activo hasta las ${new Date(t+EV_HOURS*36e5).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})}. Guarda como mucho los últimos ${EV_MAX} sucesos.`:'Apagado: no se guarda nada.';
     $('#evLogBox').hidden=!on&&!l.length;const f=t=>{const d=new Date(t);return d.toLocaleDateString('es',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('es',{hour12:false})};
     $('#evLog').textContent=l.length?l.slice().reverse().map(([t,m,v])=>`${f(t)} ${v==='h'?'🔒':'  '} ${m}`).join('\n'):'Vacío.'};
-  $('#evPanel').addEventListener('toggle',()=>{if($('#evPanel').open)paintLog()});
-  $('#evCopy').addEventListener('click',()=>{navigator.clipboard?.writeText($('#evLog').textContent).then(()=>msg('Registro copiado.'),()=>msg('No se ha podido copiar.'))});
-  $('#evClear').addEventListener('click',()=>{localStorage.removeItem('onda.evlog');evlog=[];paintLog()});
-  $('#evOn').addEventListener('change',e=>{evSet(e.target.checked);if(e.target.checked)logEv('registro activado');paintLog()});fillEq();
+  $('#evPanel')?.addEventListener('toggle',()=>{if($('#evPanel').open)paintLog()});
+  $('#evCopy')?.addEventListener('click',()=>{navigator.clipboard?.writeText($('#evLog').textContent).then(()=>msg('Registro copiado.'),()=>msg('No se ha podido copiar.'))});
+  $('#evClear')?.addEventListener('click',()=>{localStorage.removeItem('onda.evlog');evlog=[];paintLog()});
+  $('#evOn')?.addEventListener('change',e=>{evSet(e.target.checked);if(e.target.checked)logEv('registro activado');paintLog()});fillEq();
   saveOptions();
   let stats=store.get('usage',{}),ticks=0;
   const saveUsage=()=>{if(ticks){store.set('usage',stats);ticks=0}};

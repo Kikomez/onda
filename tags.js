@@ -1,3 +1,14 @@
+// Si algo de Onda falla, se dice en pantalla con su fichero y línea (y se guardan los últimos), para poder arreglarlo.
+(function(){
+  function show(text){
+    try{const l=JSON.parse(localStorage.getItem('onda.errores')||'[]');l.unshift({at:new Date().toISOString(),text});localStorage.setItem('onda.errores',JSON.stringify(l.slice(0,10)))}catch{}
+    const put=()=>{const msg=document.getElementById('msg');if(!msg)return;let box=document.getElementById('errBox');
+      if(!box){box=document.createElement('p');box.id='errBox';box.className='errBox';box.setAttribute('role','alert');box.addEventListener('click',()=>box.remove());msg.before(box)}
+      box.textContent='Algo ha fallado en Onda: '+text+' (toca para cerrar)'};
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',put);else put();
+  }
+  window.addEventListener('error',e=>{if(!e.message)return;const f=(e.filename||'').split('/').pop().split('?')[0];show(e.message+(f?' · '+f+':'+e.lineno:''))});
+})();
 // Lee título, artista, álbum y carátula de un fichero de audio local (MP3 con ID3v2, M4A/MP4 y FLAC).
 // Todo ocurre en el navegador: el fichero no sale del dispositivo.
 (function(){

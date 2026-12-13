@@ -32,6 +32,13 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.5.9 (13-12-2026)
+
+- **Arreglado: el botón de reproducir no hacía nada** (tampoco «Evitar anuncios») en algunos iPhone tras la 2.5.8. Si al abrir internet tardaba más de 4 s, el teléfono usaba la pantalla guardada de una versión anterior con el código nuevo; al faltarle botones nuevos, el código fallaba al arrancar y el reproductor quedaba inutilizado, también al reiniciar.
+- Ahora la pantalla y el código llevan su número de versión: si no coinciden, Onda quita la pantalla vieja de la copia y se recarga una vez sola.
+- Un botón que falte ya no detiene el arranque, y lo que usa el reproductor se prepara antes que lo demás.
+- Si algo falla, Onda lo dice en pantalla (aviso rojo con el fichero y la línea; se cierra tocándolo) y guarda los últimos errores en el teléfono.
+
 ## Onda 2.5.8 (13-12-2026)
 
 - **Botones bajo el título en una línea**: «Letra», «Programas» y «Evitar anuncios», más compactos. Si en una pantalla estrecha no caben, la fila se desliza de lado; nunca ocupa dos líneas. «Volver a {emisora}» recorta el nombre si es largo.
