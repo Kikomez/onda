@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.5.6',FECHA='2026-12-13';
-const NOVEDADES='Modo coche: botón «Saltar anuncios» y vuelta a la emisora con su canción y carátula. La canción que suena se muestra cuando de verdad empieza a sonar. En Onda Viaje y Mi emisora, el siguiente podcast se descarga un minuto antes para empezar sin esperas.';
+const VERSION='2.5.7',FECHA='2026-12-13';
+const NOVEDADES='«Evitar anuncios» (antes «Saltar anuncios»): Onda no quita la publicidad, pone otra cosa mientras dura. Nueva alternativa: un episodio descargado que tú eliges, desde el minuto y segundo que quieras. Se elige en Ajustes o con «Usar en los anuncios desde aquí» en la pantalla del episodio.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -49,7 +49,7 @@ evOn();if(!localStorage.getItem('onda.evlogOn'))try{localStorage.removeItem('ond
 document.addEventListener('visibilitychange',()=>logEv('pantalla',document.visibilityState==='visible'?'visible':'oculta'));
 
 /* ---------- estado que comparten el reproductor y los efectos ---------- */
-const settings={metadata:true,adMode:'music',adMin:'3',adSound:'lluvia',adAuto:true,radioCatalog:true,radioIcy:true,profile:'auto',artQuality:'high',clean:true,imgMB:150,podMB:500,fileMB:0,episodes:15,trackCount:50,recentCount:20,...store.get('options',{})};
+const settings={metadata:true,adMode:'music',adMin:'3',adSound:'lluvia',adAuto:true,adEpFrom:'fixed',adEpAt:0,radioCatalog:true,radioIcy:true,profile:'auto',artQuality:'high',clean:true,imgMB:150,podMB:500,fileMB:0,episodes:15,trackCount:50,recentCount:20,...store.get('options',{})};
 if(isIOS)document.documentElement.classList.add('ios');
 let streamUrl='',streamsFor=[],bands=[],eq10=[],preGain,panner,compressor,returnRadio;
 const S={hue:212,on:false,t:0,ph:0,kick:0,lv:0,bins:new Float32Array(64),beat:false,real:false,spin:0,spinV:0,
@@ -354,7 +354,7 @@ function start(it,mode,src){
   a.addEventListener('loadedmetadata',()=>{
     const intro=k==='pod'?podSet(it.pid).intro||0:0;
     if(it._at&&isFinite(a.duration)&&it._at<a.duration-5)a.currentTime=it._at;
-    else if(intro&&isFinite(a.duration)&&intro<a.duration*.5)a.currentTime=intro; // saltar la sintonía de entrada
+    else if(intro&&!it._ad&&isFinite(a.duration)&&intro<a.duration*.5)a.currentTime=intro; // saltar la sintonía de entrada
     a.defaultPlaybackRate=a.playbackRate=rate();onTime(a,true)},o);
   a.addEventListener('playing',()=>{a._played=true;a._reloading=false;retries=0;if(k==='radio')nowOnAir(a);lastProg=Date.now();a.playbackRate=rate();setState(true,k==='radio'?'En directo':local&&k==='pod'?'Descargado':'Reproduciendo');msg('')},o);
   a.addEventListener('waiting',()=>{$('#liveTx').textContent='Cargando…';setBusy(true)},o);
@@ -451,7 +451,7 @@ function begin(it,at){
   clearTimeout(reconT);reconT=null;retries=0;
   cur=it;it._at=at||0;S.listen=0;
   const k=kindOf(it);setMode(k);
-  store.set('last',k==='file'?null:k==='pod'?lightCh(it):unprog(it));
+  if(!it._ad)store.set('last',k==='file'?null:k==='pod'?lightCh(it):unprog(it));
   addRecent(it);paintSpeed();loadEnv(it);
   showNow(it);render();msg('');
   wantPlay=true;
@@ -468,7 +468,7 @@ function begin(it,at){
     msg(k==='pod'?'Sin conexión: este episodio no está descargado.':'Sin conexión: la radio necesita internet.');
   }else start(it,k==='file'?'blob':(isIOS?'plain':'cors'));
   if(k==='radio'&&it.id&&!it.manual)fetch(API[0]+'/json/url/'+encodeURIComponent(it.id)).catch(()=>{});
-  if(k==='pod'){const i=pq.findIndex(e=>e.id===it.id);if(i>=0){pq.splice(i,1);store.set('pq',pq)}if(prog[it.id]?.done)setProg(it,0,it.dur,false);renderPod()}
+  if(k==='pod'&&!it._ad){const i=pq.findIndex(e=>e.id===it.id);if(i>=0){pq.splice(i,1);store.set('pq',pq)}if(prog[it.id]?.done)setProg(it,0,it.dur,false);renderPod()}
 }
 function playAt(list,i){const it=list[i];if(!it)return;queue=list;qi=i;begin(it)}
 function toggle(){
@@ -897,10 +897,21 @@ function dlBtn(e){
 }
 function dlLine(e){
   const st=dlRun.get(e.id),d=dls[e.id];
-  if(d)return `<div class="dlx" data-dlx="${e.id}"><span>Descargado · ${fmtMB(d.size)}</span><button class="pill" data-act="dldel" data-id="${e.id}">Borrar descarga</button></div>`;
+  if(d)return `<div class="dlx" data-dlx="${e.id}"><span>Descargado · ${fmtMB(d.size)}</span><button class="pill" data-act="dldel" data-id="${e.id}">Borrar descarga</button></div>`+adLine(e);
   if(st){const p=dlPct(st);return `<div class="dlx" data-dlx="${e.id}"><span>${st.wait?'En espera de descarga…':`Descargando${p!=null?' '+p+' %':''} · ${fmtMB(st.got)}`}</span><button class="pill" data-act="dlcancel" data-id="${e.id}">Cancelar</button></div>`}
   const est=e.dur?` (unos ${fmtMB(e.dur*16000)})`:'';
   return `<div class="dlx" data-dlx="${e.id}"><span>${noDl[e.pid]?'Este podcast no dejó descargar otro episodio; se puede intentar.':'Para escucharlo sin cobertura.'}</span><button class="pill" data-act="dl" data-id="${e.id}">Descargar${est}</button></div>`;
+}
+// reservar un episodio descargado para los anuncios, desde el punto que se está escuchando
+function adLine(e){
+  if(settings.adEp===e.id&&settings.adMode==='podcast')return `<div class="dlx adx"><span>Suena durante los anuncios${settings.adEpFrom==='resume'?' (sigue donde se quedó, desde '+fmtT(+settings.adEpAt||0)+' la primera vez)':' · siempre desde '+fmtT(+settings.adEpAt||0)}</span><button class="pill" data-act="adepoff" data-id="${e.id}">Dejar de usar</button></div>`;
+  const here=cur?.id===e.id&&!cur._ad,t=here?null:prog[e.id]?.t||0;
+  return `<div class="dlx adx"><span>Para los momentos de publicidad en la radio.</span><button class="pill" data-act="adep" data-id="${e.id}">Usar en los anuncios desde ${here?'aquí':t?fmtT(t):'el principio'}</button></div>`;
+}
+function useForAds(e){
+  const t=Math.floor(cur?.id===e.id&&!cur._ad&&audio&&isFinite(audio.currentTime)?audio.currentTime:prog[e.id]?.t||0);
+  Object.assign(settings,{adMode:'podcast',adPod:String(e.pid),adEp:e.id,adEpAt:t});store.set('adPos',null);saveOptions();
+  msg(`Durante los anuncios sonará «${e.name}» desde ${fmtT(t)}.`);renderPod();
 }
 function paintDl(id){
   const e=epMap.get(id)||dls[id]?.ep||dlRun.get(id)?.ep;if(!e)return;
@@ -924,6 +935,8 @@ function autoDownload(){
 
 /* progreso de cada episodio, en este dispositivo */
 function setProg(ep,t,d,done){
+  if(ep._try)return;
+  if(ep._ad){if(!done)store.set('adPos',{id:ep.id,t:Math.round(t)});return}   // en los anuncios: posición aparte, no cuenta como escucha
   prog[ep.id]={t:Math.round(t),d:Math.round(d||ep.dur||0),done:!!done,at:Date.now(),ep:light(ep)};
   const k=Object.keys(prog);
   if(k.length>400)k.sort((a,b)=>prog[a].at-prog[b].at).slice(0,k.length-400).forEach(x=>delete prog[x]);
@@ -933,9 +946,10 @@ const resumeAt=ep=>{const p=prog[ep.id];return p&&!p.done&&p.t>15&&(!p.d||p.t<p.
 function saveCur(){if(kindOf(cur)==='pod'&&audio&&!audio._finished&&isFinite(audio.duration)&&audio.currentTime>1)setProg(cur,audio.currentTime,audio.duration,false)}
 function epEnded(){
   audio._finished=true;
+  if(cur?._ad){if(adReturn)adBack();else{wantPlay=false;setState(false,'Terminado')}return}
   const duration=cur.dur||(isFinite(audio.duration)?audio.duration:0);
   setProg(cur,duration,duration,true);badge();
-  if(dlOpts.autoDel&&isDl(cur.id))delDl(cur.id,true);
+  if(dlOpts.autoDel&&isDl(cur.id)&&cur.id!==settings.adEp)delDl(cur.id,true);
   if(sleepEnd){sleepFire();renderPod();return}
   if(pq.length){const n=pq[0];begin(epMap.get(n.id)||n,resumeAt(n));return}
   wantPlay=false;setState(false,'Terminado');renderPod();
@@ -1135,9 +1149,11 @@ $('#podBox').addEventListener('click',e=>{
       const open=t.closest('details')?.open;renderPod();if(open)$('#podBox details.pset')?.setAttribute('open','');break}
     case 'dlcancel':cancelDl(id);break;
     case 'dldel':delDl(id);break;
+    case 'adep':{const e=ep||dls[id]?.ep;if(e)useForAds(e);break}
+    case 'adepoff':settings.adMode='music';saveOptions();msg('El episodio ya no suena en los anuncios: vuelve a sonar una canción de Mi música.');renderPod();break;
     case 'dlview':go({view:'dl'});break;
     case 'autodel':dlOpts.autoDel=!dlOpts.autoDel;store.set('dlopts',dlOpts);renderPod();break;
-    case 'deldone':Object.keys(dls).filter(k=>prog[k]?.done).forEach(k=>delDl(k,true));msg('Borrados los episodios ya escuchados.');break;
+    case 'deldone':Object.keys(dls).filter(k=>prog[k]?.done&&k!==settings.adEp).forEach(k=>delDl(k,true));msg('Borrados los episodios ya escuchados.');break;
     case 'delall':if(!delAllArm){delAllArm=true;renderPod();setTimeout(()=>{delAllArm=false;if(pv.view==='dl')renderPod()},4000);break}
       delAllArm=false;dlQueue.length=0;[...dlRun.keys()].forEach(cancelDl);dls={};store.set('dl',dls);DB.clear('audio').catch(()=>{});msg('Todas las descargas borradas.');renderPod();break;
     case 'auto':{const sb=subs.find(x=>x.pid==t.dataset.pid);if(sb){sb.auto=!sb.auto;
@@ -1278,7 +1294,7 @@ function paintCar(){
   $('#carPrev').innerHTML=pod?svgOf('b15')+'<small>15 s</small>':svgOf('prev');$('#carPrev').setAttribute('aria-label',pod?'Retroceder 15 segundos':'Anterior');
   $('#carNext').innerHTML=pod?svgOf('f30')+'<small>30 s</small>':svgOf('next');$('#carNext').setAttribute('aria-label',pod?'Avanzar 30 segundos':'Siguiente');
   const list=presets();
-  const adTile=adReturn?`<button class="carVolver" data-adback="1" style="--ph:${hueOf(adReturn.station.name)}"><span>↩ Volver a ${esc(adReturn.station.name)}</span><small>Saltando anuncios${cur?._ad?' con '+esc(cur.name):''} · vuelve sola con la próxima canción</small></button>`:'';
+  const adTile=adReturn?`<button class="carVolver" data-adback="1" style="--ph:${hueOf(adReturn.station.name)}"><span>↩ Volver a ${esc(adReturn.station.name)}</span><small>Evitando anuncios${cur?._ad?' con '+esc(cur.name):''} · vuelve sola con la próxima canción</small></button>`:'';
   $('#carFav').innerHTML=adTile+(window.OndaProg?.carChip()||'')+(list.length?list.map((it,i)=>it?`<button data-i="${i}" class="${cur?.id===it.id?'cur':''}"><span>${esc(settings.names?.[i]||it.name)}</span></button>`:'<span></span>').join(''):'<p>Marca emisoras como favoritas para tenerlas aquí.</p>');
 }
 async function carHold(){try{if(carOn&&!carWl&&navigator.wakeLock){carWl=await navigator.wakeLock.request('screen');carWl.addEventListener('release',()=>carWl=null)}}catch{}}
@@ -1523,7 +1539,7 @@ window.OndaProg?.init(S,{
   subs:()=>subs,
   // el episodio pendiente: el empezado más reciente; si no, el más nuevo sin escuchar de los que sigues (sin conexión, sólo lo descargado)
   pending:pid=>{
-    const ok=e=>e&&e.url&&(pid==null||e.pid==pid)&&!prog[e.id]?.done&&(online()||isDl(e.id));
+    const ok=e=>e&&e.url&&e.id!==settings.adEp&&(pid==null||e.pid==pid)&&!prog[e.id]?.done&&(online()||isDl(e.id));
     const started=Object.values(prog).filter(p=>!p.done&&p.t>15&&ok(p.ep)).sort((a,b)=>b.at-a.at)[0]?.ep;
     if(started)return epMap.get(started.id)||started;
     const fresh=subs.filter(s=>pid==null||s.pid==pid).flatMap(s=>pcache[s.pid]?.eps||[]).filter(ok).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
@@ -1539,7 +1555,7 @@ window.OndaProg?.init(S,{
   dlState:id=>isDl(id)?'ok':dlRun.has(id)?'run':null,
   online:()=>online(),
   resumeAt:ep=>resumeAt(ep),
-  markDone:ep=>{const d=ep.dur||(audio&&isFinite(audio.duration)?audio.duration:0);setProg(ep,d,d,true);badge();if(dlOpts.autoDel&&isDl(ep.id))delDl(ep.id,true)},
+  markDone:ep=>{const d=ep.dur||(audio&&isFinite(audio.duration)?audio.duration:0);setProg(ep,d,d,true);badge();if(dlOpts.autoDel&&isDl(ep.id)&&ep.id!==settings.adEp)delDl(ep.id,true)},
   stationByTag:async tag=>{
     try{const p={tag,hidebroken:'true',order:'clickcount',reverse:'true',limit:'8'};const cc=$('#country').value;if(cc)p.countrycode=cc;if(location.protocol==='https:')p.is_https='true';
       const r=await api('/json/stations/search?'+new URLSearchParams(p));const s=r.map(norm).find(x=>x.url);return s||null}catch{return null}
@@ -1554,7 +1570,7 @@ window.OndaProg?.init(S,{
 
 /* los pendientes de los podcasts que sigues: los empezados y, de cada uno, los dos más nuevos sin escuchar */
 function pendingList(){
-    const ok=e=>e&&e.url&&isSub(e.pid)&&!prog[e.id]?.done,seen=new Set(),out=[];
+    const ok=e=>e&&e.url&&e.id!==settings.adEp&&isSub(e.pid)&&!prog[e.id]?.done,seen=new Set(),out=[];
     const add=(e,started)=>{if(seen.has(e.id))return;seen.add(e.id);const at=started?resumeAt(e):0;out.push({ep:light(e),started,left:Math.max(0,Math.round((e.dur||0)-at)),dl:isDl(e.id)})};
     Object.values(prog).filter(p=>!p.done&&p.t>15&&ok(p.ep)).sort((a,b)=>b.at-a.at).forEach(p=>add(epMap.get(p.ep.id)||p.ep,true));
     subs.flatMap(s=>(pcache[s.pid]?.eps||[]).filter(ok).slice(0,2)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).forEach(e=>add(epMap.get(e.id)||e,false));
@@ -1621,13 +1637,16 @@ window.OndaClasica?.init(S,{
 });
 
 /* ================= PUBLICIDAD EN LA RADIO =================
-   Durante los anuncios suena una alternativa (una canción tuya, otra emisora o un sonido de fondo) y después se vuelve a la
-   emisora: al acabar la canción, o pasados unos minutos. Se lanza con el botón «Anuncios» o sola, si la emisora los marca. */
+   La publicidad de la emisora no se quita: mientras dura suena una alternativa (una canción tuya, un episodio descargado
+   elegido, otra emisora o un sonido de fondo) y después se vuelve a la emisora. Se lanza con «Evitar anuncios» o sola, si la
+   emisora los marca. */
 async function adBreak(why){
   if(kindOf(cur)!=='radio'||adReturn||cur?._ad)return;
   const station=cur,min=Math.max(1,+settings.adMin||3);let mode=settings.adMode||'music',alt=null;
   if(mode==='off')return;
   if(mode==='music'){const f=lists.files.filter(x=>x.dur>0);if(f.length)alt={...f[Math.floor(Math.random()*f.length)],_ad:true};else mode='sound'}
+  let altAt=0;
+  if(mode==='podcast'){const ep=adEpisode();if(ep){alt={...ep,_ad:true};altAt=adEpStart(ep)}else mode='sound'}
   if(mode==='station'){const s=[...favs,...recents].find(x=>x&&kindOf(x)==='radio'&&x.id===settings.adStation&&x.id!==station.id);if(s)alt={...unprog(s),_ad:true};else mode='sound'}
   if(mode==='sound'){const ids=(window.OndaSonidos?.list||[]).map(x=>x[0]),sid=ids.includes(settings.adSound)?settings.adSound:'lluvia';try{alt={...await window.OndaSonidos.get(sid),_ad:true}}catch{return}}
   if(!alt||cur!==station)return;
@@ -1635,11 +1654,18 @@ async function adBreak(why){
   // mientras suena la alternativa, se sigue la información de la emisora (sin su audio): en cuanto anuncia una canción
   // distinta de la que había, se vuelve. Sólo las emisoras que la publican aparte del audio; con las demás, el tiempo.
   startAdWatch(station,streamUrl||station.url,radioTrack&&!radioTrack.ad?trackText(radioTrack):null);
-  msg(`Saltando los anuncios con ${alt.name}. Vuelvo a ${station.name} cuando anuncie otra canción.`);
-  progFlag=true;begin(alt);paintActs();
+  msg(`Mientras hay anuncios en ${station.name}, suena ${alt.name}. Vuelvo cuando anuncie otra canción.`);
+  progFlag=true;begin(alt,altAt);paintActs();
 }
 function adBack(){const r=adReturn;adReturn=null;stopAdWatch();if(!r)return;msg('');progFlag=true;begin(r.station);paintActs()}
 let adBackT=null;
+// el episodio reservado para los anuncios: tiene que estar descargado (suena al instante)
+function adEpisode(){const d=dls[settings.adEp];if(!d)return null;return light(epMap.get(d.ep.id)||d.ep)}
+function adEpStart(ep){
+  const fixed=Math.max(0,+settings.adEpAt||0),pos=store.get('adPos',null),d=ep.dur||0;
+  if(settings.adEpFrom==='resume'&&pos?.id===ep.id&&pos.t>fixed&&(!d||pos.t<d-20))return Math.max(fixed,pos.t-3);   // retoma unos segundos antes
+  return d&&fixed>=d-5?0:fixed;
+}
 function stopAdWatch(){try{adWatch?.()}catch{}adWatch=null;clearTimeout(adBackT);adBackT=null}
 function startAdWatch(station,url,before){
   stopAdWatch();let base=before;const t0=Date.now();
@@ -1652,13 +1678,39 @@ function startAdWatch(station,url,before){
       const w=trackWait(t,station,false);if(w<300)back();else adBackT=setTimeout(back,w)}
   })||null}catch{adWatch=null}
 }
+/* Ajustes: el episodio de los anuncios. Sólo los descargados; el punto de inicio en minutos y segundos. */
+function paintAdOpts(){
+  const mode=settings.adMode||'music';
+  document.querySelectorAll('[data-adm]').forEach(el=>el.hidden=!el.dataset.adm.split(' ').includes(mode));
+  const eps=Object.values(dls).map(d=>epMap.get(d.ep.id)||d.ep).filter(e=>e?.url);
+  const pods=[...new Map(eps.map(e=>[String(e.pid),e.pname||'Podcast'])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'es'));
+  const chosen=dls[settings.adEp]?.ep;
+  let pid=settings.adPod||(chosen?String(chosen.pid):'');if(!pods.some(x=>x[0]===pid))pid=pods[0]?.[0]||'';
+  $('#adPod').innerHTML=pods.length?pods.map(([id,n])=>`<option value="${esc(id)}" ${id===pid?'selected':''}>${esc(n)}</option>`).join(''):'<option value="">No hay episodios descargados</option>';
+  const list=eps.filter(e=>String(e.pid)===pid).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  $('#adEp').innerHTML=(list.some(e=>e.id===settings.adEp)?'':'<option value="">Elige un episodio</option>')+list.map(e=>`<option value="${esc(e.id)}" ${e.id===settings.adEp?'selected':''}>${esc(e.name)}${e.dur?' · '+fmtDur(e.dur):''}</option>`).join('');
+  const at=Math.max(0,+settings.adEpAt||0);$('#adAtM').value=Math.floor(at/60);$('#adAtS').value=at%60;
+  const ok=!!adEpisode();$('#adTry').disabled=!ok;
+  const warn=mode==='podcast'&&!ok?(settings.adEp?'El episodio elegido ya no está descargado: mientras tanto suena el sonido de fondo. ':pods.length?'Elige un episodio. Mientras tanto suena el sonido de fondo. ':'Descarga algún episodio para poder elegirlo. Mientras tanto suena el sonido de fondo. '):'';
+  $('#adPodMsg').textContent=warn+'También se elige desde la pantalla de un episodio descargado, con «Usar en los anuncios desde aquí». El episodio elegido no se borra solo, no cuenta como escuchado y no entra en Onda Viaje ni en Mi emisora.';
+}
+$('#adPod').addEventListener('change',e=>{settings.adPod=e.target.value;saveOptions();paintAdOpts()});
+$('#adEp').addEventListener('change',e=>{settings.adEp=e.target.value;settings.adPod=$('#adPod').value;store.set('adPos',null);saveOptions();paintAdOpts()});
+function adAtSet(){
+  const m=Math.max(0,Math.floor(+$('#adAtM').value||0)),sec=Math.min(59,Math.max(0,Math.floor(+$('#adAtS').value||0)));
+  let t=m*60+sec;const d=adEpisode()?.dur;if(d&&t>d-5){t=Math.max(0,Math.floor(d-5));msg('El episodio dura '+fmtT(d)+': el inicio queda en '+fmtT(t)+'.')}
+  settings.adEpAt=t;store.set('adPos',null);saveOptions();paintAdOpts();
+}
+$('#adAtM').addEventListener('change',adAtSet);$('#adAtS').addEventListener('change',adAtSet);
+// probarlo: suena desde ese punto sin tocar su progreso
+$('#adTry').addEventListener('click',()=>{const ep=adEpisode();if(!ep)return;unlock();begin({...ep,_ad:true,_try:true},+settings.adEpAt||0)});
 // los botones bajo el título: la letra, los programas de la emisora y los anuncios (o volver a la emisora)
 function paintActs(){
   const radio=kindOf(cur)==='radio'&&!cur?._ad;
   $('#progsBtn').hidden=!radio||!online();
   const ad=$('#adsBtn');
   if(adReturn){ad.hidden=false;ad.querySelector('span').textContent='Volver a '+adReturn.station.name;ad.classList.add('on')}
-  else{ad.hidden=!radio||settings.adMode==='off';ad.querySelector('span').textContent='Saltar anuncios';ad.classList.remove('on')}
+  else{ad.hidden=!radio||settings.adMode==='off';ad.querySelector('span').textContent='Evitar anuncios';ad.classList.remove('on')}
   if(carOn)paintCar();
 }
 $('#adsBtn').addEventListener('click',()=>adReturn?adBack():adBreak('botón'));
@@ -2107,7 +2159,7 @@ function initOptions(){
     paintLyrOff();
     { const seen=new Set(),rs=[...favs,...recents].filter(x=>x&&kindOf(x)==='radio'&&!seen.has(x.id)&&seen.add(x.id));
       $('#adStation').innerHTML='<option value="">Elige una emisora</option>'+rs.map(x=>`<option value="${esc(x.id)}" ${x.id===settings.adStation?'selected':''}>${esc(x.name)}</option>`).join('');
-      $('#adSound').innerHTML=(window.OndaSonidos?.list||[]).map(([id,n])=>`<option value="${id}" ${id===settings.adSound?'selected':''}>${esc(n)}</option>`).join('') }
+      $('#adSound').innerHTML=(window.OndaSonidos?.list||[]).map(([id,n])=>`<option value="${id}" ${id===settings.adSound?'selected':''}>${esc(n)}</option>`).join('');paintAdOpts() }
     status.textContent='';paintMarks();dialog.showModal();
   };
   $('#slots').onchange=()=>{
@@ -2118,6 +2170,7 @@ function initOptions(){
   dialog.onchange=e=>{
     const k=e.target.dataset.key;if(!k)return;
     settings[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;saveOptions();
+    if(k==='adMode'||k==='adEpFrom')paintAdOpts();
     if(k==='profile'){
       settings.quality=settings.profile;
       $('[data-key="quality"]').value=settings.quality;

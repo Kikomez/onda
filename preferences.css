@@ -513,3 +513,10 @@ html.driving #reloj{visibility:hidden}
 #carAd{border-radius:16px;min-height:48px;padding:5px 14px;background:#2b3346;color:#fff;font-weight:700;margin-left:auto}
 .day #carAd{background:#dfe5f0;color:#191d29}
 #carAd+.carX{margin-left:0}
+/* 2.5.7 · episodio para los anuncios */
+.adPodBox{display:grid;gap:0}
+#options .adAt{display:flex!important;align-items:center;flex-wrap:wrap;gap:8px;margin:6px 0 10px;font-size:.875rem}
+#options .adAt span{display:inline!important;margin:0}
+#options .adAt input:not([type=checkbox]){width:4.6em;flex:0 0 4.6em;text-align:center;padding-inline:6px}
+#options .adAt #adTry{margin-left:auto;width:auto}
+.dlx.adx{margin-top:-6px}

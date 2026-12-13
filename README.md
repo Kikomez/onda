@@ -32,6 +32,13 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.5.7 (13-12-2026)
+
+- **«Evitar anuncios»** (antes «Saltar anuncios»), también en el modo coche: Onda no quita la publicidad de la emisora, pone otra cosa mientras dura y después vuelve. Los textos de Ajustes y los avisos lo dicen así.
+- **Un episodio descargado como alternativa**: en Ajustes, «Publicidad en la radio», se eligen el podcast, el episodio (sólo descargados, porque suenan al instante) y el punto de inicio en minutos y segundos, con «Escuchar desde aquí» para comprobarlo. De fábrica empieza siempre en ese punto; también puede seguir donde se quedó la vez anterior (retomando unos segundos antes). Atajo: «Usar en los anuncios desde aquí» en la pantalla de un episodio descargado fija ese episodio y el segundo que se está escuchando.
+- El episodio reservado no se borra solo (ni al acabarlo ni con «Borrar los escuchados»), no cuenta como escuchado, no cambia su progreso, no entra en la cola ni en Onda Viaje ni en Mi emisora, y no salta su sintonía de entrada. Si se acaba antes de que vuelva la emisora, se vuelve a la emisora. Si falta (borrado a mano), suena el sonido de fondo y Ajustes lo avisa.
+- Ajustes enseña sólo las opciones de la alternativa elegida.
+
 ## Onda 2.5.6 (13-12-2026)
 
 - **Modo coche y anuncios**: botón «Saltar anuncios» arriba, junto a «Salir». Mientras se saltan, un botón grande «Volver a {emisora}» encabeza las presintonías. El coche se repinta en cada cambio (al saltar, al volver y con cada canción). Si al volver a la emisora no ha arrancado la lectura de lo que suena, se arranca sola, así que vuelven la canción y la carátula.

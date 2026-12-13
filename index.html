@@ -289,7 +289,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 @media(min-width:900px),(orientation:landscape){#mini{display:none}}
 @media(prefers-reduced-motion:no-preference){.art img{animation:appear .32s ease-out}@keyframes appear{from{opacity:0;transform:scale(.94)}}}
 </style>
-<link rel="stylesheet" href="preferences.css?v=2506">
+<link rel="stylesheet" href="preferences.css?v=2507">
 </head>
 <body>
 <div class="amb" aria-hidden="true"></div>
@@ -313,7 +313,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
     <div class="stRow"><p class="live" id="live"><b></b><span id="liveTx">Listo</span></p><span id="stationBadge" hidden></span><button class="pchip" id="pChip" hidden></button></div>
     <h1 id="title">Elige una emisora</h1>
     <p class="sub" id="sub">Radio, podcasts y tu música</p>
-    <div class="nowActs"><button class="lyrBtn" data-letra hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg>Letra</button><button class="lyrBtn" id="progsBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17a9 9 0 1 1 12 0M9 14a5 5 0 1 1 6 0M11 17h2v5h-2z"/></svg>Programas</button><button class="lyrBtn" id="adsBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l9 7-9 7zm10 0h3v14h-3z"/></svg><span>Saltar anuncios</span></button></div>
+    <div class="nowActs"><button class="lyrBtn" data-letra hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg>Letra</button><button class="lyrBtn" id="progsBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17a9 9 0 1 1 12 0M9 14a5 5 0 1 1 6 0M11 17h2v5h-2z"/></svg>Programas</button><button class="lyrBtn" id="adsBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l9 7-9 7zm10 0h3v14h-3z"/></svg><span>Evitar anuncios</span></button></div>
     <div class="tripBar" id="tripBar" hidden></div>
     <div class="prog" id="prog" hidden>
       <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Posición">
@@ -393,7 +393,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 </main>
 
 <div class="car" id="car" hidden role="dialog" aria-label="Modo coche">
-  <div class="carTop"><span id="carSt">Listo</span><button id="tunnel" hidden>Reserva</button><button id="carAd" hidden>Saltar anuncios</button><button class="carX" id="carX">Salir</button></div>
+  <div class="carTop"><span id="carSt">Listo</span><button id="tunnel" hidden>Reserva</button><button id="carAd" hidden>Evitar anuncios</button><button class="carX" id="carX">Salir</button></div>
   <div class="carNow"><div class="carVisual"><div id="carArt" hidden></div><i id="carLogo"></i></div><div class="carText"><b id="carTitle">Elige una emisora</b><span id="carSub"></span></div></div>
   <div class="carCtl">
     <button id="carPrev" aria-label="Anterior"></button>
@@ -541,30 +541,38 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <small>Si faltan datos, lee un fragmento extra de radio como máximo una vez por minuto. Consume más datos. Ambas opciones requieren activar la primera.</small>
 <small>En Aspecto y sonido puedes elegir la calidad de las portadas. En Almacenamiento puedes limitar el historial y la caché.</small><h4>Últimas canciones</h4><ol id="tracks"></ol></details>
 <details name="onda-settings"><summary>Publicidad en la radio</summary>
-<label>Durante los anuncios, poner<select data-key="adMode"><option value="music">Una canción de Mi música</option><option value="station">Otra emisora</option><option value="sound">Un sonido de fondo</option><option value="off">Nada (seguir con la emisora)</option></select></label>
-<label>Emisora<select data-key="adStation" id="adStation"></select></label>
-<label>Sonido<select data-key="adSound" id="adSound"></select></label>
-<label>Volver como mucho pasados<select data-key="adMin"><option value="2">2 minutos</option><option value="3">3 minutos</option><option value="4">4 minutos</option><option value="5">5 minutos</option></select></label>
-<small>Mientras suena la alternativa, Onda sigue la información de la emisora (sin descargar su audio) y vuelve en cuanto anuncia otra canción. Si la emisora no informa de lo que suena, se vuelve a este tiempo (o al acabar tu canción). Si no hay canciones o falta la emisora elegida, suena el sonido.</small>
-<label><input type="checkbox" data-key="adAuto"> Saltar solos los anuncios que marca la emisora</label>
-<small>Sólo algunas emisoras marcan su publicidad, y no se sabe cuáles hasta oírlas. Con cualquiera, el botón «Saltar anuncios» bajo el título lo hace al momento, y «Volver a…» regresa antes.</small></details>
+<small>Onda no quita la publicidad de la emisora: pone otra cosa mientras dura y después vuelve a la emisora.</small>
+<label>Durante los anuncios, poner<select data-key="adMode"><option value="music">Una canción de Mi música</option><option value="podcast">Un episodio de podcast descargado</option><option value="station">Otra emisora</option><option value="sound">Un sonido de fondo</option><option value="off">Nada (seguir con la emisora)</option></select></label>
+<div class="adPodBox" data-adm="podcast">
+<label>Podcast<select id="adPod"></select></label>
+<label>Episodio<select id="adEp"></select></label>
+<div class="adAt"><span>Empezar en</span><input id="adAtM" type="number" min="0" max="999" inputmode="numeric" aria-label="Minutos"><span>min</span><input id="adAtS" type="number" min="0" max="59" inputmode="numeric" aria-label="Segundos"><span>s</span><button class="pill" id="adTry" type="button">Escuchar desde aquí</button></div>
+<label>Cada vez<select data-key="adEpFrom"><option value="fixed">Empieza siempre en ese punto</option><option value="resume">Sigue donde se quedó la vez anterior</option></select></label>
+<small id="adPodMsg">Sólo episodios descargados: suenan al instante. También se elige desde la pantalla de un episodio descargado, con «Usar en los anuncios desde aquí». El episodio elegido no se borra solo, no cuenta como escuchado y no entra en Onda Viaje ni en Mi emisora.</small>
+</div>
+<label data-adm="station">Emisora<select data-key="adStation" id="adStation"></select></label>
+<label data-adm="sound music podcast station">Sonido de fondo<select data-key="adSound" id="adSound"></select></label>
+<label data-adm="sound music podcast station">Volver como mucho pasados<select data-key="adMin"><option value="2">2 minutos</option><option value="3">3 minutos</option><option value="4">4 minutos</option><option value="5">5 minutos</option></select></label>
+<small data-adm="sound music podcast station">Mientras suena la alternativa, Onda sigue la información de la emisora (sin descargar su audio) y vuelve en cuanto anuncia otra canción. Si la emisora no informa de lo que suena, se vuelve a este tiempo, o antes si termina tu canción o el episodio. Si falta lo elegido (no hay canciones, la emisora o el episodio), suena el sonido de fondo.</small>
+<label><input type="checkbox" data-key="adAuto"> Evitar solos los anuncios que marca la emisora</label>
+<small>Sólo algunas emisoras marcan su publicidad, y no se sabe cuáles hasta oírlas. Con cualquiera, el botón «Evitar anuncios» bajo el título (y en el modo coche) lo hace al momento, y «Volver a…» regresa antes.</small></details>
 <details name="onda-settings" id="evPanel"><summary>Registro de reproducción</summary><small>Para entender fallos que sólo ocurren en el teléfono: anota lo que hace el reproductor (🔒: con la pantalla bloqueada u Onda en segundo plano). Sólo se guarda en este dispositivo.</small>
 <label><input type="checkbox" id="evOn"> Guardar el registro (se apaga y se borra solo a las 24 horas)</label><small id="evState"></small>
 <div id="evLogBox"><pre id="evLog"></pre><button id="evCopy">Copiar</button> <button id="evClear">Borrar</button></div></details><p id="usage"></p><small id="verTx">Onda</small> <small>Datos de radio estimados solo para señales con tasa conocida. Incluye wifi.</small>
 <output id="feedback" aria-live="polite"></output>
 </dialog>
 <button type="button" id="returnNotice" data-volver="1" hidden><span></span><b>Reanudar</b></button>
-<script src="tags.js?v=2506"></script>
-<script src="fx.js?v=2506"></script>
-<script src="deck.js?v=2506"></script>
-<script src="clasica.js?v=2506"></script>
-<script src="casete.js?v=2506"></script>
-<script src="letra.js?v=2506"></script>
-<script src="sonidos.js?v=2506"></script>
-<script src="reloj.js?v=2506"></script>
-<script src="programa.js?v=2506"></script>
-<script src="music.js?v=2506"></script>
-<script src="app.js?v=2506"></script>
+<script src="tags.js?v=2507"></script>
+<script src="fx.js?v=2507"></script>
+<script src="deck.js?v=2507"></script>
+<script src="clasica.js?v=2507"></script>
+<script src="casete.js?v=2507"></script>
+<script src="letra.js?v=2507"></script>
+<script src="sonidos.js?v=2507"></script>
+<script src="reloj.js?v=2507"></script>
+<script src="programa.js?v=2507"></script>
+<script src="music.js?v=2507"></script>
+<script src="app.js?v=2507"></script>
 </body>
 </html>
 
