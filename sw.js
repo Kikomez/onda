@@ -5,8 +5,8 @@
 //
 // CADA ACTUALIZACIÓN PUBLICADA lleva versión y fecha nuevas (ver README, «Publicar una versión»):
 //   app.js → VERSION y FECHA · index.html → ?v= de los recursos · aquí → APP y los ?v= de SHELL.
-const APP='onda-app-v2503',IMG='onda-img-v2';
-const SHELL=['./','icons/monochrome-512.png','index.html','music.js?v=2503','app.js?v=2503','fx.js?v=2503','tags.js?v=2503','deck.js?v=2503','clasica.js?v=2503','casete.js?v=2503','letra.js?v=2503','sonidos.js?v=2503','reloj.js?v=2503','programa.js?v=2503','preferences.css?v=2503','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const APP='onda-app-v2504',IMG='onda-img-v2';
+const SHELL=['./','icons/monochrome-512.png','index.html','music.js?v=2504','app.js?v=2504','fx.js?v=2504','tags.js?v=2504','deck.js?v=2504','clasica.js?v=2504','casete.js?v=2504','letra.js?v=2504','sonidos.js?v=2504','reloj.js?v=2504','programa.js?v=2504','preferences.css?v=2504','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 for(const id of ['original','claro','oscuro','oled','glass','retro']){
   for(const size of [32,192])SHELL.push('icons/'+id+'/logo-'+size+'.png');
   if(id!=='original')SHELL.push('manifest-'+id+'.webmanifest');
@@ -17,7 +17,7 @@ self.addEventListener('install',e=>{
   e.waitUntil(caches.open(APP).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()));
 });
 self.addEventListener('activate',e=>{
-  e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('onda-')&&k!==APP&&k!==IMG).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('onda-')&&k!==APP&&k!==IMG&&k!=='onda-sonidos').map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
 });
 self.addEventListener('message',e=>{if(e.data==='activar')e.waitUntil(self.skipWaiting())});
 
@@ -108,6 +108,7 @@ self.addEventListener('fetch',e=>{
   const u=new URL(req.url);
   if(u.origin===location.origin){
     if(u.pathname.endsWith('sw.js'))return;
+    if(u.pathname.includes('/sonidos/'))return;   // los sonidos los guarda la página en su propia caché, que no se borra al actualizar
     e.respondWith(appFirst(req));
   }else if(u.hostname==='fonts.googleapis.com'||u.hostname==='fonts.gstatic.com'){
     e.respondWith(cacheFirst(req,APP));

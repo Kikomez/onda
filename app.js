@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.5.3',FECHA='2026-12-13';
-const NOVEDADES='Reloj de mesilla, esfera modular: toca la tarjeta del temporizador para ponerlo o cambiarlo, y la de lo que suena para pausar o seguir.';
+const VERSION='2.5.4',FECHA='2026-12-13';
+const NOVEDADES='Los sonidos de Mi Onda son ahora grabaciones reales en alta calidad (lluvia, tormenta, olas, arroyo, pájaros…). El reloj tiene su botón arriba, junto al del coche, y muestra la portada de lo que suena.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -1280,6 +1280,7 @@ function carOpen(o){
   paintTheme();
 }
 $('#carBtn').addEventListener('click',e=>{e.stopPropagation();carOpen(true)});
+$('#rjBtn').addEventListener('click',e=>{e.stopPropagation();window.OndaReloj?.show()});
 $('#carX').addEventListener('click',()=>carOpen(false));
 $('#carPlay').addEventListener('click',()=>{toggle();setTimeout(paintCar,50)});
 $('#carPrev').addEventListener('click',()=>kindOf(cur)==='pod'?skip(-15):step(-1));
@@ -1614,7 +1615,7 @@ async function adBreak(why){
   if(mode==='off')return;
   if(mode==='music'){const f=lists.files.filter(x=>x.dur>0);if(f.length)alt={...f[Math.floor(Math.random()*f.length)],_ad:true};else mode='sound'}
   if(mode==='station'){const s=[...favs,...recents].find(x=>x&&kindOf(x)==='radio'&&x.id===settings.adStation&&x.id!==station.id);if(s)alt={...unprog(s),_ad:true};else mode='sound'}
-  if(mode==='sound'){try{alt={...await window.OndaSonidos.get(settings.adSound||'lluvia'),_ad:true}}catch{return}}
+  if(mode==='sound'){const ids=(window.OndaSonidos?.list||[]).map(x=>x[0]),sid=ids.includes(settings.adSound)?settings.adSound:'lluvia';try{alt={...await window.OndaSonidos.get(sid),_ad:true}}catch{return}}
   if(!alt||cur!==station)return;
   adReturn={station,until:alt.kind==='file'&&!alt.sound?0:Date.now()+min*60e3};
   msg(`Anuncios: ${alt.name}. Luego vuelvo a ${station.name}.`);
@@ -1634,11 +1635,14 @@ $('#progsBtn').addEventListener('click',()=>{if(!cur)return;libOpen(true);showTa
 /* los sonidos, en Mi Onda */
 function paintSounds(){
   const box=$('#sndCard');if(!box||!window.OndaSonidos)return;
-  box.innerHTML=`<div class="pcard sndc"><div><b>Sonidos para dormir o concentrarte</b><span>Se generan en el teléfono, sin datos. Con el temporizador, se apagan solos.</span></div>
-    <div class="chips wrap">${OndaSonidos.list.map(([id,n,e])=>`<button data-snd="${id}" class="${cur?.id==='snd-'+id?'on':''}">${e} ${esc(n)}</button>`).join('')}</div></div>`;
+  box.innerHTML=`<div class="pcard sndc"><div><b>Sonidos para dormir o concentrarte</b><span>Grabaciones reales, en alta calidad. Cada una se descarga la primera vez (unos 2,5 MB) y queda en el teléfono. Con el temporizador, se apagan solos.</span></div>
+    <div class="chips wrap">${OndaSonidos.list.map(([id,n,e])=>`<button data-snd="${id}" class="${cur?.id==='snd-'+id?'on':''}">${e} ${esc(n)}</button>`).join('')}</div>
+    <details class="sndCred"><summary>Créditos de las grabaciones</summary><ul>${OndaSonidos.credits.map(c=>`<li>${esc(c.name)}: ${esc(c.author)} · ${esc(c.license)} · <a href="${esc(c.url)}" target="_blank" rel="noopener">origen</a></li>`).join('')}</ul>
+    <small>Del proyecto abierto Blanket; convertidas a AAC y preparadas como bucles. Los ruidos rosa y marrón los genera Onda.</small></details></div>`;
 }
-$('#pMine').addEventListener('click',e=>{const b=e.target.closest('[data-snd]');if(!b)return;b.textContent='Preparando…';
-  window.OndaSonidos.get(b.dataset.snd).then(it=>{begin(it);paintSounds()}).catch(()=>msg('No se ha podido preparar el sonido.'))});
+$('#pMine').addEventListener('click',e=>{const b=e.target.closest('[data-snd]');if(!b)return;
+  const id=b.dataset.snd;window.OndaSonidos.saved(id).then(ok=>{if(!ok&&!['rosa','marron'].includes(id))b.textContent='Descargando…'});
+  window.OndaSonidos.get(id).then(it=>{begin(it);paintSounds()}).catch(()=>{paintSounds();msg(online()?'No se ha podido descargar el sonido. Prueba otra vez.':'Sin conexión: este sonido aún no está guardado en el teléfono.')})});
 paintSounds();
 
 /* ================= «CASETE PORTÁTIL» ================= */
@@ -1670,6 +1674,7 @@ window.OndaReloj?.init({
   upcoming:()=>window.OndaProg?.upcoming?.()||null,
   monthHours:()=>{const sec=store.get('usage',{}).seconds||0,h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);return h?`${h} h ${String(m).padStart(2,'0')} min`:`${m} min`},
   listenMin:()=>Math.floor((S.listen||0)/60),
+  cover:()=>S.art?.ok&&S.art.img?.src||'',
 });
 function paintClockCard(){
   const box=$('#rjCard');if(!box||!window.OndaReloj)return;

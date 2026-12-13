@@ -485,3 +485,27 @@ html.driving #reloj{visibility:hidden}
 .rjBottom .rjFaces,.rjBottom .rjColors{position:static;padding:0}
 .rjBottom .rjBar{position:static;transform:none}
 .rjColors button{min-height:36px;padding:0 11px;font-size:.8rem}
+.sndCred{margin-top:8px;font-size:.78rem;color:var(--mute)}
+.sndCred summary{cursor:pointer;font-weight:700}
+.sndCred ul{margin:6px 0;padding-left:18px}
+.sndCred a{color:var(--c1)}
+/* 2.5.4 · reloj: la tarjeta de lo que suena (portada, título y artista), sin tocar el tamaño del reloj */
+.rjNp{position:absolute;left:50%;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 4px);margin-left:calc(-1 * min(43vw,180px));width:min(86vw,360px);display:flex;align-items:center;gap:14px;padding:10px 14px 10px 10px;border-radius:22px;
+  background:rgb(255 255 255/.07);box-shadow:inset 0 0 0 1px rgb(255 255 255/.08),0 18px 40px -18px rgb(0 0 0/.8);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);
+  overflow:hidden;transition:opacity .45s;pointer-events:none;color:#eef1f6}
+.rjNp[hidden]{display:none}
+.rjGlow{position:absolute;inset:-30%;background:center/cover;filter:blur(30px) saturate(1.4);opacity:.35;z-index:-1}
+.rjNp img{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none;box-shadow:0 8px 20px -6px rgb(0 0 0/.7);background:rgb(255 255 255/.1)}
+.rjNp div{min-width:0;flex:1}
+.rjNp .rjT{display:block;font-weight:800;font-size:.98rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rjNp .rjS{display:block;font-size:.8rem;color:rgb(238 241 246/.65);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.rjEq{display:flex;align-items:flex-end;gap:3px;height:18px;flex:none;opacity:.8}
+.rjEq b{width:3px;height:4px;border-radius:2px;background:#eef1f6}
+.rjNp.playing .rjEq b{animation:rjEq 1.1s ease-in-out infinite}
+.rjNp.playing .rjEq b:nth-child(2){animation-delay:-.4s}.rjNp.playing .rjEq b:nth-child(3){animation-delay:-.8s}.rjNp.playing .rjEq b:nth-child(4){animation-delay:-.2s}
+@keyframes rjEq{0%,100%{height:4px}50%{height:18px}}
+@media (prefers-reduced-motion:reduce){.rjNp.playing .rjEq b{animation:none;height:10px}}
+#reloj.ui .rjNp{opacity:0}
+@media (orientation:landscape){.rjNp{left:max(14px,env(safe-area-inset-left));margin-left:0;width:min(30vw,260px);bottom:max(10px,env(safe-area-inset-bottom))}}
+/* de noche: tenue y en rojo, como el reloj */
+#reloj.night .rjNp{filter:grayscale(1) sepia(1) hue-rotate(-40deg) saturate(5) brightness(.42)}

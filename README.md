@@ -22,7 +22,7 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 - `clasica.js` — carátulas «Clásica» y «Clásica metal».
 - `letra.js` — la letra de las canciones (LRCLIB).
 - `casete.js` — carátula «Casete portátil».
-- `sonidos.js` — sonidos de fondo generados en el teléfono.
+- `sonidos.js` — sonidos de fondo (grabaciones en `sonidos/`, créditos en `CREDITS.md`).
 - `reloj.js` — reloj de mesilla y escritorio.
 - `tags.js` — lectura de etiquetas y carátulas de los ficheros locales.
 - `sw.js` — copia de la app para abrirla sin conexión.
@@ -31,6 +31,12 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 ## Instalar en el iPhone
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
+
+## Onda 2.5.4 (13-12-2026)
+
+- **Sonidos de alta calidad**: once grabaciones reales (lluvia, tormenta, olas, arroyo, viento, chimenea, pájaros, noche de verano, cafetería, ciudad y barco) del proyecto abierto Blanket, de dominio público o con licencias CC0 y CC BY (créditos en `CREDITS.md` y en Mi Onda). En AAC, 44,1 kHz, estéreo, 160 kbps, como bucles de unos 2 minutos con el empalme suavizado. Cada una se descarga la primera vez (unos 2,5 MB) y se guarda en el teléfono en una caché propia que no se borra al actualizar; luego suena también sin conexión. Los ruidos rosa y marrón se generan en el teléfono, ahora a 44,1 kHz y en estéreo.
+- **Botón del reloj** en la cabecera, a la izquierda del coche y con la misma separación que entre el coche y Ajustes. Sigue también en Mi Onda.
+- **El reloj muestra lo que suena**: una tarjeta de cristal con la portada (y un halo de sus colores), el título, el artista y unas barritas mientras suena; abajo en vertical, en la esquina en horizontal, sin cambiar el tamaño del reloj. De noche, tenue y en rojo; en la esfera modular no sale (ya tiene «Ahora suena»).
 
 ## Onda 2.5.3 (13-12-2026)
 

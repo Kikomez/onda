@@ -126,7 +126,7 @@ function numeros(g,W,H,now,n){
   if(land){g.fillStyle=n?n.ink:grad(H*.1,H*.9,p.h);g.fillText(hh,W*.27,H*.5);g.fillStyle=n?n.dim:grad(H*.1,H*.9,p.m);g.fillText(mm,W*.75,H*.5)}
   else{g.fillStyle=n?n.ink:grad(H*.1,H*.5,p.h);g.fillText(hh,W/2,H*.3);g.fillStyle=n?n.dim:grad(H*.5,H*.9,p.m);g.fillText(mm,W/2,H*.68)}
   if(secs){const cx=land?W*.51:W/2,cy=land?H*.5:H*.49,r=land?H*.02:W*.03;for(let i=0;i<60;i++){g.fillStyle=i<=t.S?(n?n.ink:p.dot):(n?n.off:p.off);g.beginPath();const a=i/60*TAU-TAU/4;g.arc(cx+Math.cos(a)*r*3,cy+Math.sin(a)*r*3,r*.18,0,TAU);g.fill()}}
-  g.fillStyle=n?n.dim:p.dim;g.font=`600 ${(land?H:W)*.045}px ${FONT}`;g.fillText(`${DAYS[now.getDay()]} ${now.getDate()} de ${MONTHS[now.getMonth()]}`,W/2,land?H*.92:H*.9);
+  g.fillStyle=n?n.dim:p.dim;g.font=`600 ${(land?H:W)*.045}px ${FONT}`;g.fillText(`${DAYS[now.getDay()]} ${now.getDate()} de ${MONTHS[now.getMonth()]}`,W/2,land?H*.92:npOn()?H*.83:H*.9);
 }
 /* ---------- 5 · reloj de paletas ---------- */
 const flip={last:'',t0:0,prev:''};
@@ -148,7 +148,7 @@ function paletas(g,W,H,now,n){
     g.fillStyle='rgba(0,0,0,.55)';g.fillRect(x,y+ch/2-cw*.012,cw,cw*.024);
     for(const sx of [x-cw*.03,x+cw]){g.fillStyle=n?'#200':p.hinge;g.fillRect(sx,y+ch/2-cw*.05,cw*.03,cw*.1)}};
   const old=flip.prev||txt;group.forEach(([x,y],k)=>{card(x,y,txt[k*2],old[k*2]);card(x+cw+gap,y,txt[k*2+1],old[k*2+1])});
-  g.fillStyle=n?n.dim:p.dim;g.font=`600 ${(land?H:W)*.045}px ${FONT}`;g.textAlign='center';g.textBaseline='middle';g.fillText(`${DAYS[now.getDay()]} ${now.getDate()} de ${MONTHS[now.getMonth()]}`,W/2,land?H*.9:H*.88);
+  g.fillStyle=n?n.dim:p.dim;g.font=`600 ${(land?H:W)*.045}px ${FONT}`;g.textAlign='center';g.textBaseline='middle';g.fillText(`${DAYS[now.getDay()]} ${now.getDate()} de ${MONTHS[now.getMonth()]}`,W/2,land?H*.9:npOn()?H*.83:H*.88);
   return pr<1;   // mientras cae una paleta, hace falta animar
 }
 /* ---------- 6 · reloj de palabras ---------- */
@@ -168,12 +168,14 @@ function palabras(g,W,H,now,n){
     g.fillStyle=lit?(n?n.ink:p.on):(n?n.off:p.off);g.fillText(GRID[r][c],x0+c*cell+cell/2,y0+r*cell+cell/2);g.restore()}
   const extra=t.M%5;[[x0-cell*.4,y0-cell*.4],[x0+cell*cols+cell*.4,y0-cell*.4],[x0+cell*cols+cell*.4,y0+cell*rows+cell*.4],[x0-cell*.4,y0+cell*rows+cell*.4]].forEach(([x,y],i)=>{g.fillStyle=i<extra?(n?n.ink:p.on):(n?n.off:p.off);g.beginPath();g.arc(x,y,cell*.08,0,TAU);g.fill()});
 }
+const npOn=()=>!!app.nowPlaying().title&&face!=='modular';
 const FACES=[['clasica','Analógica',clasica],['crono','Cronógrafo',crono],['modular','Modular',modular],['numeros','Números',numeros],['paletas','Paletas',paletas],['palabras','Palabras',palabras]];
 
 /* ---------- pantalla ---------- */
 function build(){
   root=document.createElement('div');root.id='reloj';root.hidden=true;root.setAttribute('role','dialog');root.setAttribute('aria-label','Reloj de mesilla');
   root.innerHTML=`<canvas aria-hidden="true"></canvas><p class="rjSr" aria-live="polite"></p>
+  <div class="rjNp" hidden><span class="rjGlow" aria-hidden="true"></span><img alt=""><div><b class="rjT"></b><span class="rjS"></span></div><i class="rjEq" aria-hidden="true"><b></b><b></b><b></b><b></b></i></div>
   <div class="rjUi">
     <div class="rjTop"><button class="rjX" aria-label="Volver"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg><span>Volver</span></button>
       <div class="rjNight" role="radiogroup" aria-label="Modo noche">${[['auto','Auto'],['on','Noche'],['off','Día']].map(([v,l])=>`<button role="radio" data-n="${v}">${l}</button>`).join('')}</div></div>
@@ -203,10 +205,21 @@ function build(){
 function paintUi(){
   root.querySelectorAll('[data-f]').forEach(b=>b.classList.toggle('on',b.dataset.f===face));
   root.querySelectorAll('[data-n]').forEach(b=>{b.classList.toggle('on',b.dataset.n===nightMode);b.setAttribute('aria-checked',String(b.dataset.n===nightMode))});
+  paintNp();
   root.querySelector('.rjColors').innerHTML=PAL[face].map(([l,p],i)=>{const sw=p.d0||p.h?.[0]||p.c0||p.on||p.a?.[0]||p.ink;return `<button data-c="${i}" class="${i===color?'on':''}" aria-label="${l}"><i style="background:${sw}"></i>${l}</button>`}).join('');
   const np=app.nowPlaying();root.querySelector('.rjNow').textContent=np.title?[np.title,np.sub].filter(Boolean).join(' · '):'Nada sonando';
   root.querySelector('.rjPlay').innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${app.playing()?'M6 5h4v14H6zM14 5h4v14h-4z':'M8 5v14l11-7z'}"/></svg>`;
   const sl=app.sleep();root.querySelector('.rjSleep b').textContent=sl?(sl.fin?'Fin':Math.max(1,Math.ceil((sl.at-Date.now())/60000))+' min'):'';
+}
+let npKey='';
+function paintNp(){
+  const np=app.nowPlaying(),el=root.querySelector('.rjNp'),show=!!np.title&&face!=='modular';
+  el.hidden=!show;if(!show){npKey='';return}
+  const cov=app.cover()||'icons/original/logo-192.png',key=[np.title,np.sub,cov,app.playing()].join('|');
+  el.classList.toggle('playing',app.playing());
+  if(key===npKey)return;npKey=key;
+  const img=el.querySelector('img');if(img.getAttribute('src')!==cov){img.src=cov;el.querySelector('.rjGlow').style.backgroundImage=`url(${JSON.stringify(cov)})`}
+  el.querySelector('.rjT').textContent=np.title;el.querySelector('.rjS').textContent=np.sub||'';
 }
 function size(){
   if(!root||root.hidden)return;const r=root.getBoundingClientRect();W=r.width;H=r.height;if(!W)return;
@@ -215,7 +228,7 @@ function size(){
 // pantalla siempre encendida mientras está abierto (iPhone: desde iOS 18.4, en la app instalada)
 async function wake(){try{if(!lock&&navigator.wakeLock&&!document.hidden){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}}catch{lock=null}}
 document.addEventListener('visibilitychange',()=>{if(window.OndaReloj?.open&&!document.hidden)wake()});
-let lastMin=-1,animate=false;
+let lastMin=-1,animate=false,npT=0;
 function draw(){
   if(!W)size();if(!W)return;
   const now=new Date(),n=isNight(now)?NIGHT:null;
@@ -225,6 +238,8 @@ function draw(){
   g.setTransform(DPR,0,0,DPR,DPR*ox,DPR*oy);g.fillStyle='#000';g.fillRect(-20,-20,W+40,H+40);
   const fn=FACES.find(f=>f[0]===face)[2];animate=!!fn(g,W,H,now,n);
   root.classList.toggle('night',!!n);
+  root.querySelector('.rjNp').style.transform=`translate(${ox}px,${oy}px)`;
+  if(Date.now()-npT>1500){npT=Date.now();paintNp()}
   if(now.getMinutes()!==lastMin){lastMin=now.getMinutes();root.querySelector('.rjSr').textContent=`Son las ${now.getHours()}:${pad(now.getMinutes())}`;paintUi()}
 }
 window.OndaReloj={
