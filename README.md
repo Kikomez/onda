@@ -32,6 +32,12 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.5.6 (13-12-2026)
+
+- **Modo coche y anuncios**: botón «Saltar anuncios» arriba, junto a «Salir». Mientras se saltan, un botón grande «Volver a {emisora}» encabeza las presintonías. El coche se repinta en cada cambio (al saltar, al volver y con cada canción). Si al volver a la emisora no ha arrancado la lectura de lo que suena, se arranca sola, así que vuelven la canción y la carátula.
+- **La canción, cuando de verdad suena**: la emisora anuncia la canción al lanzarla, pero su audio llega unos segundos después. Onda mide lo que el reproductor tiene guardado por delante, lo recuerda por emisora y espera ese tiempo (como mucho 20 s) para cambiar el título, la carátula, la letra y el salto automático de anuncios. En las emisoras que dicen a qué hora empezó la canción (Triton), cuenta desde esa hora. Al saltar anuncios, la vuelta por canción nueva espera lo mismo. Es una estimación: el retraso propio de cada emisora no se puede medir desde una web.
+- **Onda Viaje y Mi emisora preparan lo siguiente**: un episodio sin descargar se descarga en silencio un minuto antes del cambio, y empieza sin esperas. Si no llega a tiempo, suena por internet como antes y la descarga se cancela. La radio por estilo se elige 15 s antes. El audio de una emisora no se precarga, porque sonaría retrasado respecto al directo. Los podcasts que no permiten descargar desde una web siguen sonando por internet.
+
 ## Onda 2.5.5 (13-12-2026)
 
 - **«Saltar anuncios»** (antes «Anuncios»): mientras suena la alternativa, Onda sigue consultando la información de la emisora cada 12 segundos, sin descargar su audio, y **vuelve en cuanto anuncia una canción distinta** de la que había al saltar, aunque estuviera sonando una canción tuya. Vale para el botón y para el salto automático. Sólo en las emisoras que publican esa información aparte del audio; con las demás, se vuelve al tiempo elegido (ahora «como mucho») o al acabar tu canción.

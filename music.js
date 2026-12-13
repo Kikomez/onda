@@ -80,7 +80,9 @@ function sources(u,name,signal,extra,small){
       const val=k=>item.querySelector('[name="'+k+'"]')?.textContent;
       const start=Number(val('cue_time_start'));
       if(start&&Math.abs(Date.now()-start)>900000)return;
-      return track(val('cue_title'),val('track_artist_name'),val('track_cover_url'),val('track_album_name'));
+      const t=track(val('cue_title'),val('track_artist_name'),val('track_cover_url'),val('track_album_name'));
+      if(t&&start)t.start=start;   // la hora a la que empezó: Onda la usa para cambiar el título cuando de verdad suena
+      return t;
     },'xml');
   }
   const az=path.match(/^\/listen\/([\w.-]+)\//)?.[1]||ports[host+'/'+path.match(/^\/radio\/(\d+)\//)?.[1]];

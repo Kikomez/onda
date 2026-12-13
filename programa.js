@@ -75,11 +75,14 @@ function nextEvent(){
 const tagFor=b=>({name:P().name,label:label(b),logo:P().logo||'',hue:P().hue});
 async function play(i,{at}={}){
   const list=blocks(),b=list[i];if(!b)return;
+  // lo preparado: si el episodio no llegó a descargarse a tiempo, suena por internet y la descarga se cancela (no se paga dos veces)
+  if(pre?.id&&app.dlState(pre.id)!=='ok')app.cancelPre(pre.id);
+  pre=null;const ready=preSt?.j===i&&preSt.tag===b.tag?preSt.st:null;preSt=null;
   Object.assign(run,{i,endsAt:null,frozen:null,waitFor:null,paused:false,bAt:Date.now()});if(run.skipped===i)run.skipped=null;saveRun();
   const tag=tagFor(b),dur=b.min*60e3,from=at||Date.now();
   if(isTrip()&&b.t==='radio'&&!b._over&&!overData(b)){app.msg('Llegas al límite de datos del viaje: pongo tu música en lugar de la radio.');trip.blocks[i]=b2music(b);saveTrip();return play(i,{at})}
   if(b.t==='radio'||b.t==='style'){
-    const station=b.t==='radio'?b.station:await app.stationByTag(b.tag);
+    const station=b.t==='radio'?b.station:ready||await app.stationByTag(b.tag);
     if(!station){app.msg(`No he encontrado una emisora de ${styleName(b.tag).toLowerCase()}. Sigo con lo siguiente.`);return next()}
     run.endsAt=from+dur;if(isTrip())run.lastSt=station;saveRun();
     const c=app.cur();
@@ -184,9 +187,37 @@ function resolve(){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pa]');if(b)choose(b.dataset.pa)});
 
 /* ---------- el reloj del motor: lo llaman el reproductor (varias veces por segundo mientras suena) y un intervalo ---------- */
+/* ---------- preparar lo siguiente ----------
+   Un episodio sin descargar tarda en arrancar: se descarga (en silencio) un minuto antes del cambio. La radio por estilo se
+   elige 15 s antes (la búsqueda en el catálogo es parte de la espera). El audio de una emisora no se precarga: sonaría
+   retrasado respecto al directo. */
+let pre=null,preSt=null;
+const PRE_EP=60e3,PRE_ST=15e3;
+function leftMs(now){
+  const b=blocks()[run.i];if(!b)return null;
+  if(b.t==='radio'||b.t==='style')return run.endsAt&&run.frozen==null?run.endsAt-now:null;
+  if(!app.cur()?._prog)return null;
+  if(b.t==='music'&&run.songs&&run.songI<run.songs.length-1)return null;   // aún quedan canciones del bloque
+  const r=app.remain();return r==null?null:r*1000;
+}
+function prep(now){
+  if(run.paused||run.waitFor!=null||prompt||!app.isPlaying())return;
+  const list=blocks(),cands=[];
+  const j=chainFrom(run.i??-1,1);if(j>=0&&j!==run.i){const l=leftMs(now);if(l!=null)cands.push([j,l])}
+  const ev=nextEvent();if(ev&&ev.i!==run.i)cands.push([ev.i,ev.at-now]);
+  for(const [k,left] of cands){
+    const b=list[k];if(!b||left<0)continue;
+    if((b.t==='ep'||b.t==='podcast')&&left<=PRE_EP&&pre?.j!==k){
+      const ep=b.t==='ep'?b.ep:app.pending(b.pid);
+      pre={j:k,id:ep&&app.dlState(ep.id)!=='ok'&&app.prefetch(ep)?ep.id:null};
+    }
+    if(b.t==='style'&&left<=PRE_ST&&preSt?.j!==k){const o=preSt={j:k,tag:b.tag,st:null};app.stationByTag(b.tag).then(st=>{if(preSt===o)o.st=st})}
+  }
+}
 function tick(){
   if(!run?.on||!P())return;
   const now=Date.now(),playing=app.isPlaying();
+  try{prep(now)}catch{}
   if(isTrip()&&tripTick(now,playing))return;
   // si el usuario pausa, el tiempo de un bloque de radio no corre
   if(run.endsAt){
@@ -268,7 +299,7 @@ function start(){
   if(j<0){app.msg('Esta franja sólo tiene bloques a hora fija: sonará cuando llegue su hora.');paint();return}
   play(j);
 }
-function stopProg(quiet){const was=isTrip();run={on:false,cursor:run?.cursor||0};saveRun();if(was){trip=null;saveTrip()}if(prompt){closePrompt();prompt=null}paint();if(!quiet)app.msg(was?'Viaje terminado. Lo que suena sigue sonando.':'Programación dejada. Lo que suena sigue sonando.')}
+function stopProg(quiet){if(pre?.id&&app.dlState(pre.id)!=='ok')app.cancelPre(pre.id);pre=preSt=null;const was=isTrip();run={on:false,cursor:run?.cursor||0};saveRun();if(was){trip=null;saveTrip()}if(prompt){closePrompt();prompt=null}paint();if(!quiet)app.msg(was?'Viaje terminado. Lo que suena sigue sonando.':'Programación dejada. Lo que suena sigue sonando.')}
 
 /* ---------- plantillas ---------- */
 function newsStation(){return app.favStations().find(s=>/news|noticias|informa/i.test((s.tags||'')+' '+s.name))||null}
@@ -895,7 +926,7 @@ window.OndaProg={
     next();return true;
   },
   // el usuario ha elegido algo a mano: la programación queda en pausa, con «Volver»
-  onManual(it){if(!run?.on||it?._prog||run.paused)return;run.paused=true;saveRun();paint();notice()},
+  onManual(it){if(!run?.on||it?._prog||run.paused)return;if(pre?.id&&app.dlState(pre.id)!=='ok')app.cancelPre(pre.id);pre=preSt=null;run.paused=true;saveRun();paint();notice()},
   // «anterior» y «siguiente» pasan de bloque (o, en una canción de un bloque de música, de canción)
   step(d){
     if(prompt){choose(d>0?'change':'keep');return true}

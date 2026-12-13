@@ -102,6 +102,12 @@ Si el usuario eligió «Seguir con lo que suena», el bloque saltado **no se pie
 - En la siguiente hora fija se vuelve a preguntar.
 - En los ajustes de la programación habrá «Dejar la programación» para no recibir más avisos ese día.
 
+## Preparar lo siguiente (2.5.6)
+
+- **Episodio sin descargar**: un minuto antes del cambio (fin del bloque de radio, de la última canción del bloque de música o del episodio anterior, o la hora fija), se descarga en silencio, y empieza sin esperas y como descargado. Si al llegar el cambio no ha terminado, suena por internet como antes y la descarga se cancela (no se pagan los datos dos veces). También se cancela al parar la programación o al elegir algo a mano. Los podcasts que no permiten descargar desde una web no se preparan.
+- **Radio por estilo**: la emisora se busca en el catálogo 15 s antes del cambio, y se usa esa.
+- **Radio**: su audio no se precarga, porque sonaría retrasado respecto al directo.
+
 ## Cortes de cobertura
 
 **Descartado** cubrirlos: ni colchón por detrás del directo ni pasar a contenido descargado. Si se corta la radio actúa la reconexión de siempre y la programación sigue con el reloj: si el bloque de radio termina sin cobertura, empieza el siguiente.

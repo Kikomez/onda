@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.5.5',FECHA='2026-12-13';
-const NOVEDADES='«Saltar anuncios» vuelve a la emisora en cuanto anuncia la siguiente canción (en las emisoras que informan de lo que suena); si no, al tiempo que elijas.';
+const VERSION='2.5.6',FECHA='2026-12-13';
+const NOVEDADES='Modo coche: botón «Saltar anuncios» y vuelta a la emisora con su canción y carátula. La canción que suena se muestra cuando de verdad empieza a sonar. En Onda Viaje y Mi emisora, el siguiente podcast se descarga un minuto antes para empezar sin esperas.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -369,7 +369,7 @@ function start(it,mode,src){
       else resumeLive('reanudada fuera de Onda');
     }
   },o); // al terminar también llega «pause»: no es que el usuario haya parado
-  a.addEventListener('timeupdate',()=>{if(a.currentTime!==lastT){lastT=a.currentTime;lastProg=Date.now()}onTime(a);window.OndaProg?.tick()},o);
+  a.addEventListener('timeupdate',()=>{if(a.currentTime!==lastT){lastT=a.currentTime;lastProg=Date.now()}onTime(a);if(k==='radio'&&!cancelMusic&&!it._ad)nowOnAir(a);window.OndaProg?.tick()},o);   // si al volver no arrancó la lectura de lo que suena, se arranca aquí
   a.addEventListener('ended',()=>{
     if(it._ad&&adReturn){adBack();return}
     if(window.OndaProg?.onEnded(it)){a._finished=true;return}
@@ -780,6 +780,13 @@ async function getAudio(id){
   const parts=[];for(let i=0;i<r.chunks;i++){const c=await DB.get('audio',`c:${id}:${i}`);if(!c)return null;parts.push(c)}
   return new Blob(parts,{type:r.type||'audio/mpeg'});
 }
+// la programación prepara el siguiente episodio: descarga en silencio, y se cancela si no llega a tiempo
+function prefetch(ep){
+  if(!ep?.url||isDl(ep.id)||dlRun.has(ep.id)||noDl[ep.pid]||!online())return false;
+  if(podLimit()&&dlTotal()>=podLimit())return false;
+  download(ep,true);const st=dlRun.get(ep.id);if(st)st.pre=true;return !!st;
+}
+function cancelPre(id){if(dlRun.get(id)?.pre)cancelDl(id)}
 function cancelDl(id){const st=dlRun.get(id);if(st){st.cancelled=true;dlRun.delete(id);st.ctrl?.abort();if(st.wait)dropPart(id)}else dropPart(id);paintDl(id)}
 async function delDl(id,quiet){
   const d=dls[id];delete dls[id];store.set('dl',dls);
@@ -805,8 +812,8 @@ async function pumpDl(){
     if(!st.auto)msg(`Descargado: «${ep.name}».`+(podLimit()&&dlTotal()>=podLimit()*.9?' Queda menos del 10 % del límite de podcasts.':''));
   }catch(e){
     if((e.limit&&!e.keep)||st.cancelled)await dropPart(ep.id); // ya no escribe nada: se borra lo que llegó a guardar
-    if(e.name!=='AbortError'){
-      if(e.cors){noDl[ep.pid]=1;store.set('nodl',noDl)}
+    if(e.cors){noDl[ep.pid]=1;store.set('nodl',noDl)}
+    if(e.name!=='AbortError'&&!st.pre){
       msg(e.limit?'La descarga supera el límite de podcasts. Revisa Ajustes → Almacenamiento.':e.cors?'Este podcast no permite descargar sus episodios desde una web. Se puede escuchar, pero no descargar.':
         e.name==='QuotaExceededError'?'No queda espacio en el dispositivo para más descargas.':
         online()?`No se pudo descargar «${ep.name}». Inténtalo más tarde.`:'Sin conexión: la descarga se ha parado.');
@@ -1265,12 +1272,14 @@ function paintCar(){
   $('#carSub').textContent=radioTrack?trackText(radioTrack):cur?$('#sub').textContent:'';
   $('#tunnel').hidden=!(returnRadio||(dls[settings.reserve]&&k==='radio'&&(!online()||retries)));
   $('#tunnel').textContent=returnRadio?'Volver a radio':'Reserva';
+  $('#carAd').hidden=!!adReturn||k!=='radio'||!!cur?._ad||settings.adMode==='off'||!$('#tunnel').hidden;
   $('#carSt').textContent=$('#liveTx').textContent;
   const icon=$('#playIco').cloneNode(true);icon.removeAttribute('id');$('#carPlay').replaceChildren(icon);$('#carPlay').setAttribute('aria-label',$('#play').getAttribute('aria-label'));
   $('#carPrev').innerHTML=pod?svgOf('b15')+'<small>15 s</small>':svgOf('prev');$('#carPrev').setAttribute('aria-label',pod?'Retroceder 15 segundos':'Anterior');
   $('#carNext').innerHTML=pod?svgOf('f30')+'<small>30 s</small>':svgOf('next');$('#carNext').setAttribute('aria-label',pod?'Avanzar 30 segundos':'Siguiente');
   const list=presets();
-  $('#carFav').innerHTML=(window.OndaProg?.carChip()||'')+(list.length?list.map((it,i)=>it?`<button data-i="${i}" class="${cur?.id===it.id?'cur':''}"><span>${esc(settings.names?.[i]||it.name)}</span></button>`:'<span></span>').join(''):'<p>Marca emisoras como favoritas para tenerlas aquí.</p>');
+  const adTile=adReturn?`<button class="carVolver" data-adback="1" style="--ph:${hueOf(adReturn.station.name)}"><span>↩ Volver a ${esc(adReturn.station.name)}</span><small>Saltando anuncios${cur?._ad?' con '+esc(cur.name):''} · vuelve sola con la próxima canción</small></button>`:'';
+  $('#carFav').innerHTML=adTile+(window.OndaProg?.carChip()||'')+(list.length?list.map((it,i)=>it?`<button data-i="${i}" class="${cur?.id===it.id?'cur':''}"><span>${esc(settings.names?.[i]||it.name)}</span></button>`:'<span></span>').join(''):'<p>Marca emisoras como favoritas para tenerlas aquí.</p>');
 }
 async function carHold(){try{if(carOn&&!carWl&&navigator.wakeLock){carWl=await navigator.wakeLock.request('screen');carWl.addEventListener('release',()=>carWl=null)}}catch{}}
 function carOpen(o){
@@ -1285,7 +1294,8 @@ $('#carX').addEventListener('click',()=>carOpen(false));
 $('#carPlay').addEventListener('click',()=>{toggle();setTimeout(paintCar,50)});
 $('#carPrev').addEventListener('click',()=>kindOf(cur)==='pod'?skip(-15):step(-1));
 $('#carNext').addEventListener('click',()=>kindOf(cur)==='pod'?skip(30):step(1));
-$('#carFav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.volver)return;
+$('#carAd').addEventListener('click',()=>adBreak('botón'));
+$('#carFav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.volver)return;if(b.dataset.adback){adBack();return}
   const list=presets();playAt(list.filter(Boolean),list.filter(Boolean).indexOf(list[+b.dataset.i]))});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')carHold()});
 new MutationObserver(paintCar).observe($('#liveTx'),{childList:true,characterData:true,subtree:true});
@@ -1522,6 +1532,10 @@ window.OndaProg?.init(S,{
   // Onda Viaje: los pendientes de los podcasts que sigues (los empezados y, de cada uno, los dos más nuevos sin escuchar)
   pendingList:()=>pendingList(),
   download:ep=>download(ep),
+  prefetch:ep=>prefetch(ep),
+  cancelPre:id=>cancelPre(id),
+  // lo que le queda a lo que suena (canción o episodio), en segundos reales
+  remain:()=>{if(!audio||!cur||kindOf(cur)==='radio')return null;const d=isFinite(audio.duration)&&audio.duration>0?audio.duration:cur.dur;return d?Math.max(0,(d-audio.currentTime)/rate()):null},
   dlState:id=>isDl(id)?'ok':dlRun.has(id)?'run':null,
   online:()=>online(),
   resumeAt:ep=>resumeAt(ep),
@@ -1625,7 +1639,8 @@ async function adBreak(why){
   progFlag=true;begin(alt);paintActs();
 }
 function adBack(){const r=adReturn;adReturn=null;stopAdWatch();if(!r)return;msg('');progFlag=true;begin(r.station);paintActs()}
-function stopAdWatch(){try{adWatch?.()}catch{}adWatch=null}
+let adBackT=null;
+function stopAdWatch(){try{adWatch?.()}catch{}adWatch=null;clearTimeout(adBackT);adBackT=null}
 function startAdWatch(station,url,before){
   stopAdWatch();let base=before;const t0=Date.now();
   try{adWatch=window.OndaMusic?.start(url,station.name,{...settings,radioIcy:false,artQuality:'off',radioCatalog:false,period:12000},t=>{
@@ -1633,7 +1648,8 @@ function startAdWatch(station,url,before){
     const txt=trackText(t);
     // si no se sabía qué sonaba al saltar, la primera canción que llega (aún la de antes de los anuncios) es la referencia
     if(base==null){if(Date.now()-t0<20000){base=txt;return}base='';}
-    if(txt&&txt!==base){msg(`Ya hay canción en ${station.name}: vuelvo.`);adBack()}
+    if(txt&&txt!==base&&!adBackT){const back=()=>{adBackT=null;if(adReturn?.station!==station)return;msg(`Ya hay canción en ${station.name}: vuelvo.`);adBack()};
+      const w=trackWait(t,station,false);if(w<300)back();else adBackT=setTimeout(back,w)}
   })||null}catch{adWatch=null}
 }
 // los botones bajo el título: la letra, los programas de la emisora y los anuncios (o volver a la emisora)
@@ -1643,6 +1659,7 @@ function paintActs(){
   const ad=$('#adsBtn');
   if(adReturn){ad.hidden=false;ad.querySelector('span').textContent='Volver a '+adReturn.station.name;ad.classList.add('on')}
   else{ad.hidden=!radio||settings.adMode==='off';ad.querySelector('span').textContent='Saltar anuncios';ad.classList.remove('on')}
+  if(carOn)paintCar();
 }
 $('#adsBtn').addEventListener('click',()=>adReturn?adBack():adBreak('botón'));
 $('#progsBtn').addEventListener('click',()=>{if(!cur)return;libOpen(true);showTab('tPod');doSearch(cur.name.replace(/\b(fm|am|radio|online|en directo)\b/gi,'').trim()||cur.name)});
@@ -1848,10 +1865,37 @@ async function subscribe(url){
   await readFeed(pod);follow(pod);renderPod();
 }
 // Icecast publica el título en su estado JSON cuando el servidor lo permite.
-let cancelMusic=null,radioTrack=null,pendingCover=null;
+let cancelMusic=null,radioTrack=null,pendingCover=null,pendTrack=null;
+/* La emisora anuncia la canción cuando la lanza, pero el audio llega unos segundos después (lo que el reproductor guarda
+   por delante y lo que tarda la emisora en servirlo). Onda mide lo que tiene guardado por delante, lo recuerda por emisora
+   y espera ese tiempo para cambiar el título, la carátula y la letra. Si la emisora dice a qué hora empezó la canción
+   (Triton), se cuenta desde esa hora. Es una estimación: el retraso propio de la emisora no se puede medir desde una web. */
+const LAG_MAX=20;
+function bufAhead(){try{const b=audio?.buffered;if(b?.length){const v=b.end(b.length-1)-audio.currentTime;if(v>=0&&v<60)return v}}catch{}return null}
+function stationLag(st,measure){
+  const lags=store.get('lag',{}),old=lags[st?.id];
+  const v=measure?bufAhead():null;
+  if(v!=null&&st?.id){const n=old==null?v:old*.7+v*.3;lags[st.id]=Math.round(n*10)/10;const ks=Object.keys(lags);if(ks.length>80)delete lags[ks[0]];store.set('lag',lags);return Math.min(LAG_MAX,n)}
+  return Math.min(LAG_MAX,old??0);
+}
+// cuánto falta para que suene lo que la emisora acaba de anunciar
+function trackWait(t,st,measure){
+  const lag=stationLag(st,measure)*1000,now=Date.now();
+  const from=t?.start&&Math.abs(now-t.start)<120000?Math.min(now,t.start):now;
+  return Math.max(0,from+lag-now);
+}
+function trackIn(t,fallback){
+  const station=cur,text=t?(t.ad?'#ad':trackText(t)):'';
+  // la primera canción al conectar ya estaba sonando, y la portada de la misma canción no espera
+  if(!t||!radioTrack&&!t.ad||text===(radioTrack?trackText(radioTrack):null)){if(pendTrack?.text!==text){clearTimeout(pendTrack?.timer);pendTrack=null}if(!pendTrack)return displayTrack(t,fallback)}
+  const at=pendTrack?.text===text?pendTrack.at:Date.now()+trackWait(t,station,true);
+  clearTimeout(pendTrack?.timer);
+  if(at-Date.now()<300){pendTrack=null;return displayTrack(t,fallback)}
+  const p=pendTrack={text,at,timer:setTimeout(()=>{if(pendTrack!==p)return;pendTrack=null;if(cur===station)displayTrack(t,fallback)},at-Date.now())};
+}
 const trackText=t=>[t.artist,t.title].filter(Boolean).join(' — ');
 function stopMusic(){
-  cancelMusic?.();cancelMusic=null;
+  cancelMusic?.();cancelMusic=null;clearTimeout(pendTrack?.timer);pendTrack=null;
   if(radioTrack)displayTrack(null);
 }
 function displayTrack(t,fallback){
@@ -1914,7 +1958,7 @@ function displayTrack(t,fallback){
 }
 function nowOnAir(a){
   if(cancelMusic||!settings.metadata||a!==audio||a.paused||!online())return;
-  try{cancelMusic=window.OndaMusic?.start(a.src,cur.name,settings,displayTrack)}
+  try{cancelMusic=window.OndaMusic?.start(a.src,cur.name,settings,trackIn)}
   catch{/* La escucha continúa aunque falte el proveedor. */}
 }
 // Cada variante comparte la identidad y el ámbito de la PWA.
