@@ -32,6 +32,11 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.6.1 (13-12-2026)
+
+- **La espera de la canción, según cómo informa cada emisora.** Desde la 2.5.6, Onda esperaba en todas lo que el reproductor tiene guardado por delante (en el iPhone, unos 10 s) antes de cambiar la canción y la carátula. En las emisoras que avisan al momento por una conexión abierta (Kiss FM), su aviso ya va a la vez que el audio, y esa espera lo retrasaba: ahora se muestra sin espera, como antes de la 2.5.6.
+- Lo demás sigue como en la 2.6.0: las emisoras que dicen cuándo empezó la canción (Triton) cuentan desde esa hora y se les pregunta al acabar; las demás se consultan cada 15-30 s y esperan lo guardado por delante.
+
 ## Onda 2.6.0 (13-12-2026)
 
 - **La canción y la carátula de la radio cambian antes.** Onda no recibe un aviso cuando cambia la canción: pregunta a la emisora qué suena. Antes lo hacía cada 60 s (perfil Automático), así que un cambio podía tardar casi un minuto en verse. Ahora pregunta a los servicios de datos ligeros (Triton y similares, 1-2 KB por respuesta, menos de 1 MB por hora) cada 15 s (Automático), 10 s (Alta calidad) o 30 s (Bajo consumo).

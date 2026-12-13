@@ -203,7 +203,9 @@ function start(url,name,options,change){
     socket.onmessage=e=>{
       count(new TextEncoder().encode(e.data).length);
       const [,title,artist,file]=String(e.data).split(';');
-      show(song(name,title,artist,/^[\w-]+\.jpg$/i.test(file)?'https://'+base+'/Covers/'+file:''));
+      const t=song(name,title,artist,/^[\w-]+\.jpg$/i.test(file)?'https://'+base+'/Covers/'+file:'');
+      if(t&&!t.ad)t.push=true;   // avisa al momento y a la vez que el audio: Onda lo muestra sin espera
+      show(t);
     };
     socket.onclose=()=>{if(!signal.aborted){show(null);timer=setTimeout(kiss,60000)}};
   }

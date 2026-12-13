@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.6.0',FECHA='2026-12-13';
-const NOVEDADES='La canción y la carátula de la radio cambian antes: Onda pregunta qué suena cada 15 s (antes, cada minuto) y, en las emisoras que dicen cuánto dura la canción, justo cuando acaba.';
+const VERSION='2.6.1',FECHA='2026-12-13';
+const NOVEDADES='Kiss FM vuelve a cambiar la canción y la carátula a la vez que el audio: en las emisoras que avisan al momento ya no se espera.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -12,7 +12,7 @@ const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null
   set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
 // La pantalla (index.html) y este código tienen que ser de la misma versión. Si no lo son (p. ej. la pantalla salió de la copia
 // guardada porque internet tardó), se quita la pantalla vieja de la copia y se recarga una vez.
-const BUILD='2600';
+const BUILD='2601';
 (()=>{const m=document.querySelector('meta[name="onda-build"]')?.content;
   if(m===BUILD){sessionStorage.removeItem('onda.rl');return}
   if(sessionStorage.getItem('onda.rl'))return;sessionStorage.setItem('onda.rl','1');
@@ -1955,14 +1955,15 @@ function stationLag(st,measure){
 }
 // cuánto falta para que suene lo que la emisora acaba de anunciar
 function trackWait(t,st,measure){
+  if(t?.push)return 0;   // emisoras que avisan al momento (Kiss FM): su aviso ya va a la vez que el audio
   const lag=stationLag(st,measure)*1000,now=Date.now();
   const from=t?.start&&Math.abs(now-t.start)<120000?Math.min(now,t.start):now;
   return Math.max(0,from+lag-now);
 }
 function trackIn(t,fallback){
   const station=cur,text=t?(t.ad?'#ad':trackText(t)):'';
-  // la primera canción al conectar ya estaba sonando, y la portada de la misma canción no espera
-  if(!t||!radioTrack&&!t.ad||text===(radioTrack?trackText(radioTrack):null)){if(pendTrack?.text!==text){clearTimeout(pendTrack?.timer);pendTrack=null}if(!pendTrack)return displayTrack(t,fallback)}
+  // la primera canción al conectar ya estaba sonando, la portada de la misma canción no espera, y lo que avisa al momento tampoco
+  if(!t||t.push||!radioTrack&&!t.ad||text===(radioTrack?trackText(radioTrack):null)){if(pendTrack?.text!==text){clearTimeout(pendTrack?.timer);pendTrack=null}if(!pendTrack)return displayTrack(t,fallback)}
   const at=pendTrack?.text===text?pendTrack.at:Date.now()+trackWait(t,station,true);
   clearTimeout(pendTrack?.timer);
   if(at-Date.now()<300){pendTrack=null;return displayTrack(t,fallback)}
