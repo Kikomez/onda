@@ -32,6 +32,10 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.5.3 (13-12-2026)
+
+- Reloj de mesilla, esfera modular: las tarjetas se pueden tocar. La del **temporizador** lo pone o lo cambia (15, 30, 60 minutos, al terminar, apagado), y la de **lo que suena** pausa o sigue (si no suena nada, pone tus favoritas). Antes la tarjeta decía «tócalo abajo» y no se entendía dónde.
+
 ## Onda 2.5.2 (13-12-2026)
 
 - Reloj de mesilla: en vertical, los botones de color (con nombres largos como «Esfera blanca» o «Verde inglés») se montaban sobre los de las esferas. Ahora esferas, colores y lo que suena van apilados, así que si una fila ocupa dos líneas las demás suben; y los botones de color son más compactos. Comprobado sin solapes en 375 × 667, 390 × 844 y en horizontal.

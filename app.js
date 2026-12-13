@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.5.2',FECHA='2026-12-13';
-const NOVEDADES='Reloj de mesilla: con el teléfono en vertical, los botones de color ya no tapan los de las esferas.';
+const VERSION='2.5.3',FECHA='2026-12-13';
+const NOVEDADES='Reloj de mesilla, esfera modular: toca la tarjeta del temporizador para ponerlo o cambiarlo, y la de lo que suena para pausar o seguir.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);

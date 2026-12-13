@@ -6,7 +6,7 @@
 const TAU=Math.PI*2,FONT='Manrope,-apple-system,system-ui,sans-serif';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],MONTHS=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const pad=n=>String(n).padStart(2,'0');
-let app=null,root=null,cv=null,g=null,W=0,H=0,DPR=1,acc=0,lock=null,hideT=0,face='clasica',color=0,nightMode='auto',secs=true;
+let boxes=[],shift=[0,0],app=null,root=null,cv=null,g=null,W=0,H=0,DPR=1,acc=0,lock=null,hideT=0,face='clasica',color=0,nightMode='auto',secs=true;
 function T(now){const s=now.getSeconds()+now.getMilliseconds()/1000,m=now.getMinutes()+s/60,h=now.getHours()%12+m/60;return {h,m,s,H:now.getHours(),M:now.getMinutes(),S:now.getSeconds()}}
 const isNight=now=>nightMode==='on'||(nightMode==='auto'&&(now.getHours()>=22||now.getHours()<7));
 const NIGHT={bg:'#000',ink:'#a8261c',dim:'rgba(168,38,28,.42)',acc:'#a8261c',lume:'rgba(168,38,28,.7)',card:'#0d0000',off:'#160000'};   // rojo tenue: no deslumbra a oscuras
@@ -102,20 +102,20 @@ function modular(g,W,H,now,n){
   g.fillStyle=ink;g.font=`300 ${u*(land?3.2:2.6)}px ${FONT}`;g.textAlign='right';
   g.fillText(`${t.H}:${pad(t.M)}`,W-PD,PD+u*(land?2.9:3.4));
   if(secs){g.fillStyle=dim;g.font=`500 ${u*.7}px ${FONT}`;g.fillText(pad(t.S),W-PD,PD+u*(land?3.8:4.3))}
-  const box=(x,y,w,h,title,col,main,sub,ring)=>{g.fillStyle=n?n.card:p.card;g.beginPath();g.roundRect(x,y,w,h,u*.35);g.fill();
+  const box=(x,y,w,h,title,col,main,sub,ring,act)=>{if(act)boxes.push({x,y,w,h,act});g.fillStyle=n?n.card:p.card;g.beginPath();g.roundRect(x,y,w,h,u*.35);g.fill();
     g.textAlign='left';g.fillStyle=col;g.font=`800 ${u*.36}px ${FONT}`;g.fillText(title,x+u*.4,y+u*.65);
     const fit=(s,f,mw)=>{g.font=f;while(g.measureText(s).width>mw&&s.length>3)s=s.slice(0,-2)+'…';return s};
     g.fillStyle=ink;const f1=`700 ${u*.62}px ${FONT}`;g.fillText(fit(main,f1,w-u*(ring!=null?2.4:.8)),x+u*.4,y+u*1.45);
     g.fillStyle=dim;const f2=`500 ${u*.4}px ${FONT}`;g.fillText(fit(sub,f2,w-u*(ring!=null?2.4:.8)),x+u*.4,y+u*2.05);
     if(ring!=null){const rr=u*.55,rx=x+w-u,ry=y+h/2;g.lineWidth=u*.14;g.strokeStyle=n?n.off:p.off;g.beginPath();g.arc(rx,ry,rr,0,TAU);g.stroke();g.strokeStyle=col;g.lineCap='round';g.beginPath();g.arc(rx,ry,rr,-TAU/4,-TAU/4+Math.max(.01,ring)*TAU);g.stroke();g.lineCap='butt'}};
   const np=app.nowPlaying(),sl=app.sleep(),nx=app.upcoming();
-  const c1=['AHORA SUENA',a[1],np.title||'Nada sonando',np.sub||'Toca para elegir'];
+  const c1=['AHORA SUENA',a[1],np.title||'Nada sonando',np.title?(app.playing()?'toca para pausar':'toca para seguir'):'toca para poner tus favoritas'];
   const c2=sl?['TEMPORIZADOR',a[0],sl.fin?'Al terminar':Math.max(1,Math.ceil((sl.at-Date.now())/60000))+' min',sl.fin?'lo que suena':'se apaga a las '+new Date(sl.at).getHours()+':'+pad(new Date(sl.at).getMinutes()),sl.fin?null:Math.min(1,(sl.at-Date.now())/(sl.total||1))]
-                :['TEMPORIZADOR',a[0],'Apagado','tócalo abajo para ponerlo',null];
+                :['TEMPORIZADOR',a[0],'Apagado','toca aquí para ponerlo',null];
   const c3=nx?['PRÓXIMO',a[2],nx.label,nx.when]:['ESTE MES',a[2],app.monthHours(),'de escucha con Onda'];
   if(land){const y=PD+u*4.2,w=(W-PD*2-u*.5)/2,h=u*2.45;
-    box(PD,y,w*2+u*.5,h,...c1,null);box(PD,y+h+u*.4,w,h*.95,...c2);box(PD+w+u*.5,y+h+u*.4,w,h*.95,...c3,null)}
-  else{const y=PD+u*5,w=W-PD*2,h=u*2.5;box(PD,y,w,h,...c1,null);box(PD,y+h+u*.4,w,h,...c2);box(PD,y+(h+u*.4)*2,w,h,...c3,null)}
+    box(PD,y,w*2+u*.5,h,...c1,null,'play');box(PD,y+h+u*.4,w,h*.95,...c2,'sleep');box(PD+w+u*.5,y+h+u*.4,w,h*.95,...c3,null)}
+  else{const y=PD+u*5,w=W-PD*2,h=u*2.5;box(PD,y,w,h,...c1,null,'play');box(PD,y+h+u*.4,w,h,...c2,'sleep');box(PD,y+(h+u*.4)*2,w,h,...c3,null)}
 }
 /* ---------- 4 · números grandes ---------- */
 function numeros(g,W,H,now,n){
@@ -186,7 +186,12 @@ function build(){
   document.body.append(root);
   cv=root.querySelector('canvas');g=cv.getContext('2d');
   const show=()=>{root.classList.add('ui');clearTimeout(hideT);hideT=setTimeout(()=>root.classList.remove('ui'),5000)};
-  root.addEventListener('pointerdown',e=>{if(!e.target.closest('button'))show()});
+  root.addEventListener('pointerdown',e=>{
+    if(e.target.closest('button'))return;
+    // un toque en una tarjeta de la esfera modular hace lo que dice; en cualquier otro sitio, muestra los controles
+    const r=cv.getBoundingClientRect(),x=e.clientX-r.left-shift[0],y=e.clientY-r.top-shift[1],b=boxes.find(q=>x>=q.x&&x<=q.x+q.w&&y>=q.y&&y<=q.y+q.h);
+    if(b){if(b.act==='play')app.toggle();else if(b.act==='sleep')app.sleepCycle();acc=1;setTimeout(()=>{acc=1;paintUi()},60);return}
+    show()});
   root.querySelector('.rjX').onclick=()=>window.OndaReloj.close();
   root.querySelector('.rjPlay').onclick=()=>{app.toggle();show();paintUi()};
   root.querySelector('.rjSleep').onclick=()=>{app.sleepCycle();show();paintUi()};
@@ -216,6 +221,7 @@ function draw(){
   const now=new Date(),n=isNight(now)?NIGHT:null;
   // para no marcar la pantalla: un pequeño desplazamiento distinto cada minuto
   const k=now.getMinutes()+now.getHours()*60,ox=((k*37)%9-4)*(W/400),oy=((k*53)%9-4)*(H/400);
+  shift=[ox,oy];boxes=[];
   g.setTransform(DPR,0,0,DPR,DPR*ox,DPR*oy);g.fillStyle='#000';g.fillRect(-20,-20,W+40,H+40);
   const fn=FACES.find(f=>f[0]===face)[2];animate=!!fn(g,W,H,now,n);
   root.classList.toggle('night',!!n);
