@@ -82,6 +82,9 @@ function sources(u,name,signal,extra,small){
       if(start&&Math.abs(Date.now()-start)>900000)return;
       const t=track(val('cue_title'),val('track_artist_name'),val('track_cover_url'),val('track_album_name'));
       if(t&&start)t.start=start;   // la hora a la que empezó: Onda la usa para cambiar el título cuando de verdad suena
+      // cuánto dura (en milisegundos; si llega en segundos, se convierte): con ella se pregunta justo cuando acaba
+      let dur=Number(val('cue_time_duration'));if(dur>0&&dur<3600)dur*=1000;
+      if(t&&start&&dur>=30000&&dur<=1800000)t.dur=dur;
       return t;
     },'xml');
   }
@@ -168,7 +171,9 @@ function start(url,name,options,change){
     change(t,fallback);
     if(t&&!t.art)fallback();
   }
-  const period=options.period||({low:90000,auto:60000,high:30000})[options.profile]||60000;   // «period»: el vigilante de los anuncios pregunta más a menudo
+  // Cada cuánto se pregunta qué suena. Los servicios de datos (Triton y similares) responden con 1-2 KB: se les pregunta a
+  // menudo. Leer el nombre dentro del propio audio (ICY) gasta más: como mucho cada 30 s. «period»: el vigilante de los anuncios.
+  const period=options.period||({low:30000,auto:15000,high:10000})[options.profile]||15000;
   async function poll(){
     let result=null;
     const readers=sources(u,name,signal,options.radioIcy&&options.profile!=='low',quality==='low');
@@ -182,7 +187,14 @@ function start(url,name,options,change){
     if(signal.aborted)return;
     show(result||null);
     misses=result?0:Math.min(4,misses+1);
-    timer=setTimeout(poll,Math.max(period,icy?60000:0,misses?30000*2**misses:0));
+    let wait=Math.max(period,icy?30000:0,misses?30000*2**misses:0);
+    // si la emisora dice cuándo empezó la canción y cuánto dura, se pregunta justo al acabar (y, si aún no ha cambiado, cada 4 s un rato)
+    if(result?.start&&result?.dur){
+      const left=result.start+result.dur-Date.now();
+      if(left>0)wait=Math.min(wait,Math.max(2000,left+1500));
+      else if(left>-45000)wait=Math.min(wait,4000);
+    }
+    timer=setTimeout(poll,wait);
   }
   function kiss(){
     const base='caratulaskiss.azurewebsites.net',user='onda'+Math.random().toString(36).slice(2);

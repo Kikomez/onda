@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.5.9',FECHA='2026-12-13';
-const NOVEDADES='Arreglado: tras la 2.5.8 el botón de reproducir podía no hacer nada si el teléfono abría una pantalla guardada de una versión anterior. Ahora Onda se recarga sola cuando no coinciden, y si algo falla lo dice en pantalla.';
+const VERSION='2.6.0',FECHA='2026-12-13';
+const NOVEDADES='La canción y la carátula de la radio cambian antes: Onda pregunta qué suena cada 15 s (antes, cada minuto) y, en las emisoras que dicen cuánto dura la canción, justo cuando acaba.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -12,7 +12,7 @@ const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null
   set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
 // La pantalla (index.html) y este código tienen que ser de la misma versión. Si no lo son (p. ej. la pantalla salió de la copia
 // guardada porque internet tardó), se quita la pantalla vieja de la copia y se recarga una vez.
-const BUILD='2509';
+const BUILD='2600';
 (()=>{const m=document.querySelector('meta[name="onda-build"]')?.content;
   if(m===BUILD){sessionStorage.removeItem('onda.rl');return}
   if(sessionStorage.getItem('onda.rl'))return;sessionStorage.setItem('onda.rl','1');
@@ -2114,9 +2114,9 @@ async function spacePanel(clear=false){
 }
 function profileInfo(){
   $('#profileInfo').textContent=({
-    low:'Señal de menor consumo. Consultas cada 90 s. Se suspenden ICY y las descargas automáticas.',
-    auto:'Señal original. Consultas cada 60 s. ICY y descargas según tus preferencias.',
-    high:'Señal de mayor calidad. Consultas cada 30 s. ICY como máximo una vez por minuto.'
+    low:'Señal de menor consumo. Consulta qué suena cada 30 s (y al acabar cada canción, si la emisora dice cuánto dura). Se suspenden ICY y las descargas automáticas.',
+    auto:'Señal original. Consulta qué suena cada 15 s (y al acabar cada canción, si la emisora dice cuánto dura). ICY como máximo cada 30 s, y descargas según tus preferencias.',
+    high:'Señal de mayor calidad. Consulta qué suena cada 10 s (y al acabar cada canción, si la emisora dice cuánto dura). ICY como máximo cada 30 s.'
   })[settings.profile];
   $('[data-key="radioIcy"]').disabled=settings.profile==='low';
 }

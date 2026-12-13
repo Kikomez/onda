@@ -32,6 +32,14 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.6.0 (13-12-2026)
+
+- **La canción y la carátula de la radio cambian antes.** Onda no recibe un aviso cuando cambia la canción: pregunta a la emisora qué suena. Antes lo hacía cada 60 s (perfil Automático), así que un cambio podía tardar casi un minuto en verse. Ahora pregunta a los servicios de datos ligeros (Triton y similares, 1-2 KB por respuesta, menos de 1 MB por hora) cada 15 s (Automático), 10 s (Alta calidad) o 30 s (Bajo consumo).
+- **Justo al acabar la canción**: si la emisora dice cuándo empezó y cuánto dura (Triton), Onda pregunta en ese momento y, si aún no ha cambiado, cada 4 s durante un rato.
+- La lectura del nombre dentro del propio audio (ICY), para las emisoras sin servicio de datos, pasa de una vez por minuto a cada 30 s como mucho.
+- Se mantiene la espera automática de la 2.5.6, para que el título no se adelante al audio.
+- No se ha podido comprobar en directo qué dirección de emisión tienen Los 40 y Los 40 Classic en el catálogo ni qué devuelve Triton para cada una: queda pendiente.
+
 ## Onda 2.5.9 (13-12-2026)
 
 - **Arreglado: el botón de reproducir no hacía nada** (tampoco «Evitar anuncios») en algunos iPhone tras la 2.5.8. Si al abrir internet tardaba más de 4 s, el teléfono usaba la pantalla guardada de una versión anterior con el código nuevo; al faltarle botones nuevos, el código fallaba al arrancar y el reproductor quedaba inutilizado, también al reiniciar.

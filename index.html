@@ -6,7 +6,7 @@
 <meta name="description" content="Reproductor web de radio por internet y música local, sin cuentas ni suscripciones.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://itunes.apple.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src * data: blob:; media-src * data: blob:; connect-src * wss://caratulaskiss.azurewebsites.net data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="onda-build" content="2509">
+<meta name="onda-build" content="2600">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -290,7 +290,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 @media(min-width:900px),(orientation:landscape){#mini{display:none}}
 @media(prefers-reduced-motion:no-preference){.art img{animation:appear .32s ease-out}@keyframes appear{from{opacity:0;transform:scale(.94)}}}
 </style>
-<link rel="stylesheet" href="preferences.css?v=2509">
+<link rel="stylesheet" href="preferences.css?v=2600">
 </head>
 <body>
 <div class="amb" aria-hidden="true"></div>
@@ -539,7 +539,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <label><input type="checkbox" data-key="lyrics"> Buscar la letra de las canciones</label>
 <small>Envía artista y título a LRCLIB, una base abierta de letras. En la radio, la letra se coloca de forma aproximada y se puede arrastrar; Onda aprende el desfase de cada emisora. <span id="lyrOff"></span></small> <button id="lyrForget" hidden>Olvidar los desfases</button>
 <label><input type="checkbox" data-key="radioIcy"> Ampliar cobertura con ICY</label>
-<small>Si faltan datos, lee un fragmento extra de radio como máximo una vez por minuto. Consume más datos. Ambas opciones requieren activar la primera.</small>
+<small>Si faltan datos, lee un fragmento extra de radio como máximo cada 30 segundos. Consume más datos. Ambas opciones requieren activar la primera.</small>
 <small>En Aspecto y sonido puedes elegir la calidad de las portadas. En Almacenamiento puedes limitar el historial y la caché.</small><h4>Últimas canciones</h4><ol id="tracks"></ol></details>
 <details name="onda-settings"><summary>Publicidad en la radio</summary>
 <small>Onda no quita la publicidad de la emisora: pone otra cosa mientras dura y después vuelve a la emisora.</small>
@@ -563,17 +563,17 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <output id="feedback" aria-live="polite"></output>
 </dialog>
 <button type="button" id="returnNotice" data-volver="1" hidden><span></span><b>Reanudar</b></button>
-<script src="tags.js?v=2509"></script>
-<script src="fx.js?v=2509"></script>
-<script src="deck.js?v=2509"></script>
-<script src="clasica.js?v=2509"></script>
-<script src="casete.js?v=2509"></script>
-<script src="letra.js?v=2509"></script>
-<script src="sonidos.js?v=2509"></script>
-<script src="reloj.js?v=2509"></script>
-<script src="programa.js?v=2509"></script>
-<script src="music.js?v=2509"></script>
-<script src="app.js?v=2509"></script>
+<script src="tags.js?v=2600"></script>
+<script src="fx.js?v=2600"></script>
+<script src="deck.js?v=2600"></script>
+<script src="clasica.js?v=2600"></script>
+<script src="casete.js?v=2600"></script>
+<script src="letra.js?v=2600"></script>
+<script src="sonidos.js?v=2600"></script>
+<script src="reloj.js?v=2600"></script>
+<script src="programa.js?v=2600"></script>
+<script src="music.js?v=2600"></script>
+<script src="app.js?v=2600"></script>
 </body>
 </html>
 
