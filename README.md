@@ -32,6 +32,13 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.5.8 (13-12-2026)
+
+- **Botones bajo el título en una línea**: «Letra», «Programas» y «Evitar anuncios», más compactos. Si en una pantalla estrecha no caben, la fila se desliza de lado; nunca ocupa dos líneas. «Volver a {emisora}» recorta el nombre si es largo.
+- **Barra del viaje en una línea**: lo que queda y la llegada a la izquierda, los bloques a la derecha. Al tocarla se abre el plan.
+- **La carátula se encoge sola si no cabe todo** (en vertical): lo justo para que los mandos y la fila de abajo (pantalla encendida, compartir, temporizador…) se vean siempre, con un mínimo, y vuelve a su tamaño cuando sobra sitio. Los efectos se dibujan sobre la carátula, así que cada variante queda en su sitio, más pequeña; el tocadiscos, la Clásica y el casete no cambian.
+- **Modo coche**: «↩ Volver al viaje», «Volver a la programación» y «Volver a {emisora}» ocupan siempre dos líneas fijas (la segunda se corta con puntos suspensivos), con la flecha a la izquierda y un color más suave.
+
 ## Onda 2.5.7 (13-12-2026)
 
 - **«Evitar anuncios»** (antes «Saltar anuncios»), también en el modo coche: Onda no quita la publicidad de la emisora, pone otra cosa mientras dura y después vuelve. Los textos de Ajustes y los avisos lo dicen así.

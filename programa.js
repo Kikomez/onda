@@ -941,7 +941,7 @@ window.OndaProg={
     if(!P()||!run?.on)return '';
     const t=isTrip()?carTrip():'';
     if(!run.paused||!isTrip())return t;
-    return t+`<button class="carVolver" data-volver="1" style="--ph:${P().hue}"><span>↩ Volver ${isTrip()?'al viaje':'a la programación'}</span><small>${esc(P().name)}${run.skipped!=null?' · '+esc(label(blocks()[run.skipped])):''}</small></button>`;
+    return t+`<button class="carVolver" data-volver="1" style="--ph:${P().hue}"><i aria-hidden="true">↩</i><span>Volver ${isTrip()?'al viaje':'a la programación'}</span><small>${esc(P().name)}${run.skipped!=null?' · '+esc(label(blocks()[run.skipped])):''}</small></button>`;
   },
   paint,
 };

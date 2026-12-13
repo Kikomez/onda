@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.5.7',FECHA='2026-12-13';
-const NOVEDADES='«Evitar anuncios» (antes «Saltar anuncios»): Onda no quita la publicidad, pone otra cosa mientras dura. Nueva alternativa: un episodio descargado que tú eliges, desde el minuto y segundo que quieras. Se elige en Ajustes o con «Usar en los anuncios desde aquí» en la pantalla del episodio.';
+const VERSION='2.5.8',FECHA='2026-12-13';
+const NOVEDADES='Más espacio en la pantalla principal: los botones bajo el título van en una línea, la barra del viaje también, y la carátula se encoge sola si hace falta para que siempre se vean los mandos y la fila de abajo. En el modo coche, «Volver…» ocupa siempre dos líneas.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -1294,7 +1294,7 @@ function paintCar(){
   $('#carPrev').innerHTML=pod?svgOf('b15')+'<small>15 s</small>':svgOf('prev');$('#carPrev').setAttribute('aria-label',pod?'Retroceder 15 segundos':'Anterior');
   $('#carNext').innerHTML=pod?svgOf('f30')+'<small>30 s</small>':svgOf('next');$('#carNext').setAttribute('aria-label',pod?'Avanzar 30 segundos':'Siguiente');
   const list=presets();
-  const adTile=adReturn?`<button class="carVolver" data-adback="1" style="--ph:${hueOf(adReturn.station.name)}"><span>↩ Volver a ${esc(adReturn.station.name)}</span><small>Evitando anuncios${cur?._ad?' con '+esc(cur.name):''} · vuelve sola con la próxima canción</small></button>`:'';
+  const adTile=adReturn?`<button class="carVolver" data-adback="1" style="--ph:${hueOf(adReturn.station.name)}"><i aria-hidden="true">↩</i><span>Volver a ${esc(adReturn.station.name)}</span><small>Evitando anuncios${cur?._ad?' con '+esc(cur.name):''} · vuelve sola con la próxima canción</small></button>`:'';
   $('#carFav').innerHTML=adTile+(window.OndaProg?.carChip()||'')+(list.length?list.map((it,i)=>it?`<button data-i="${i}" class="${cur?.id===it.id?'cur':''}"><span>${esc(settings.names?.[i]||it.name)}</span></button>`:'<span></span>').join(''):'<p>Marca emisoras como favoritas para tenerlas aquí.</p>');
 }
 async function carHold(){try{if(carOn&&!carWl&&navigator.wakeLock){carWl=await navigator.wakeLock.request('screen');carWl.addEventListener('release',()=>carWl=null)}}catch{}}
@@ -1472,6 +1472,21 @@ function drawOndas(now){
   g.fillStyle=lg;g.globalAlpha=.32;g.fill();g.globalAlpha=.9;g.strokeStyle=lg;g.lineWidth=2;g.stroke();g.globalAlpha=1;
 }
 const stage=$('.stage');
+/* En vertical, si no cabe todo (viaje, letra, programas, anuncios…), la carátula se encoge lo justo para que los mandos y la
+   fila de abajo se vean siempre. Los efectos se dibujan sobre esta caja, así que cada variante queda en su sitio, más pequeña. */
+function fitStage(){
+  if(!matchMedia('(orientation:portrait)').matches||carOn){stage.style.removeProperty('max-width');return}
+  const row=$('.player .row');if(!row||!row.offsetParent)return;
+  stage.style.removeProperty('max-width');
+  const natural=stage.getBoundingClientRect().width,view=window.visualViewport?.height||innerHeight;
+  const over=row.getBoundingClientRect().bottom+scrollY+12-view;
+  const w=over>0?Math.max(Math.min(natural,160),natural*.45,natural-over):0;
+  if(w&&w<natural-1)stage.style.maxWidth=Math.floor(w)+'px';
+}
+let fitT=0;const fitSoon=()=>{cancelAnimationFrame(fitT);fitT=requestAnimationFrame(fitStage)};
+new ResizeObserver(fitSoon).observe($('.player .meta'));
+addEventListener('resize',fitSoon);window.visualViewport?.addEventListener('resize',fitSoon);
+fitSoon();
 let last=performance.now();
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
