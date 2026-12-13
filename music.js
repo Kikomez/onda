@@ -166,7 +166,7 @@ function start(url,name,options,change){
     change(t,fallback);
     if(t&&!t.art)fallback();
   }
-  const period=({low:90000,auto:60000,high:30000})[options.profile]||60000;
+  const period=options.period||({low:90000,auto:60000,high:30000})[options.profile]||60000;   // «period»: el vigilante de los anuncios pregunta más a menudo
   async function poll(){
     let result=null;
     const readers=sources(u,name,signal,options.radioIcy&&options.profile!=='low',quality==='low');

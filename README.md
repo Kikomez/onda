@@ -32,6 +32,11 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.5.5 (13-12-2026)
+
+- **«Saltar anuncios»** (antes «Anuncios»): mientras suena la alternativa, Onda sigue consultando la información de la emisora cada 12 segundos, sin descargar su audio, y **vuelve en cuanto anuncia una canción distinta** de la que había al saltar, aunque estuviera sonando una canción tuya. Vale para el botón y para el salto automático. Sólo en las emisoras que publican esa información aparte del audio; con las demás, se vuelve al tiempo elegido (ahora «como mucho») o al acabar tu canción.
+- Ajustes, «Publicidad en la radio», explica qué se detecta y qué no.
+
 ## Onda 2.5.4 (13-12-2026)
 
 - **Sonidos de alta calidad**: once grabaciones reales (lluvia, tormenta, olas, arroyo, viento, chimenea, pájaros, noche de verano, cafetería, ciudad y barco) del proyecto abierto Blanket, de dominio público o con licencias CC0 y CC BY (créditos en `CREDITS.md` y en Mi Onda). En AAC, 44,1 kHz, estéreo, 160 kbps, como bucles de unos 2 minutos con el empalme suavizado. Cada una se descarga la primera vez (unos 2,5 MB) y se guarda en el teléfono en una caché propia que no se borra al actualizar; luego suena también sin conexión. Los ruidos rosa y marrón se generan en el teléfono, ahora a 44,1 kHz y en estéreo.

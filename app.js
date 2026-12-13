@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.5.4',FECHA='2026-12-13';
-const NOVEDADES='Los sonidos de Mi Onda son ahora grabaciones reales en alta calidad (lluvia, tormenta, olas, arroyo, pájaros…). El reloj tiene su botón arriba, junto al del coche, y muestra la portada de lo que suena.';
+const VERSION='2.5.5',FECHA='2026-12-13';
+const NOVEDADES='«Saltar anuncios» vuelve a la emisora en cuanto anuncia la siguiente canción (en las emisoras que informan de lo que suena); si no, al tiempo que elijas.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -336,7 +336,7 @@ function showNow(it){
 // En iPhone se reutiliza siempre el mismo reproductor: una vez desbloqueado con un toque, puede volver a sonar solo (reconexiones, siguiente episodio, audio descargado).
 let el1=null,evc=null,objUrl=null;
 let wantPlay=false,reconT=null,retries=0,lastProg=0,lastT=0;
-let adReturn=null;   // publicidad: {station, until (0: al acabar la canción)}
+let adReturn=null,adWatch=null;   // publicidad: {station, until (0: al acabar la canción)} y el vigilante de la emisora
 function stop(){
   stopMusic();
   evc?.abort();evc=null;
@@ -439,7 +439,7 @@ setInterval(()=>{
 
 let progFlag=false;
 function begin(it,at){
-  if(!it._ad)adReturn=null;
+  if(!it._ad){adReturn=null;stopAdWatch()}
   const viaProg=progFlag;progFlag=false;if(!viaProg&&it!==cur)window.OndaProg?.onManual(it);
   saveCur();stop();
   if(it!==cur&&settings.pool?.length){
@@ -1618,17 +1618,31 @@ async function adBreak(why){
   if(mode==='sound'){const ids=(window.OndaSonidos?.list||[]).map(x=>x[0]),sid=ids.includes(settings.adSound)?settings.adSound:'lluvia';try{alt={...await window.OndaSonidos.get(sid),_ad:true}}catch{return}}
   if(!alt||cur!==station)return;
   adReturn={station,until:alt.kind==='file'&&!alt.sound?0:Date.now()+min*60e3};
-  msg(`Anuncios: ${alt.name}. Luego vuelvo a ${station.name}.`);
+  // mientras suena la alternativa, se sigue la información de la emisora (sin su audio): en cuanto anuncia una canción
+  // distinta de la que había, se vuelve. Sólo las emisoras que la publican aparte del audio; con las demás, el tiempo.
+  startAdWatch(station,streamUrl||station.url,radioTrack&&!radioTrack.ad?trackText(radioTrack):null);
+  msg(`Saltando los anuncios con ${alt.name}. Vuelvo a ${station.name} cuando anuncie otra canción.`);
   progFlag=true;begin(alt);paintActs();
 }
-function adBack(){const r=adReturn;adReturn=null;if(!r)return;msg('');progFlag=true;begin(r.station);paintActs()}
+function adBack(){const r=adReturn;adReturn=null;stopAdWatch();if(!r)return;msg('');progFlag=true;begin(r.station);paintActs()}
+function stopAdWatch(){try{adWatch?.()}catch{}adWatch=null}
+function startAdWatch(station,url,before){
+  stopAdWatch();let base=before;const t0=Date.now();
+  try{adWatch=window.OndaMusic?.start(url,station.name,{...settings,radioIcy:false,artQuality:'off',radioCatalog:false,period:12000},t=>{
+    if(!adReturn||adReturn.station!==station||!t||t.ad)return;
+    const txt=trackText(t);
+    // si no se sabía qué sonaba al saltar, la primera canción que llega (aún la de antes de los anuncios) es la referencia
+    if(base==null){if(Date.now()-t0<20000){base=txt;return}base='';}
+    if(txt&&txt!==base){msg(`Ya hay canción en ${station.name}: vuelvo.`);adBack()}
+  })||null}catch{adWatch=null}
+}
 // los botones bajo el título: la letra, los programas de la emisora y los anuncios (o volver a la emisora)
 function paintActs(){
   const radio=kindOf(cur)==='radio'&&!cur?._ad;
   $('#progsBtn').hidden=!radio||!online();
   const ad=$('#adsBtn');
   if(adReturn){ad.hidden=false;ad.querySelector('span').textContent='Volver a '+adReturn.station.name;ad.classList.add('on')}
-  else{ad.hidden=!radio||settings.adMode==='off';ad.querySelector('span').textContent='Anuncios';ad.classList.remove('on')}
+  else{ad.hidden=!radio||settings.adMode==='off';ad.querySelector('span').textContent='Saltar anuncios';ad.classList.remove('on')}
 }
 $('#adsBtn').addEventListener('click',()=>adReturn?adBack():adBreak('botón'));
 $('#progsBtn').addEventListener('click',()=>{if(!cur)return;libOpen(true);showTab('tPod');doSearch(cur.name.replace(/\b(fm|am|radio|online|en directo)\b/gi,'').trim()||cur.name)});
