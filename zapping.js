@@ -118,14 +118,19 @@ function show(){
   list=st.map(x=>({name:x.name,url:x.url,logo:x.favicon||x.art||'',hue:api.hue(x.name),mode:'wait',station:x}));
   sel=list.find(s=>cur&&s.station.id===cur.id&&api.isPlaying())||null;
   $('#zap').hidden=false;document.documentElement.classList.add('zapOn');paint();
-  for(const s of list){receive(s);watch(s)}
+  for(const s of list)watch(s);   // lo que suena en cada una: consultas ligeras, siempre
   clearInterval(show.iv);show.iv=setInterval(paint,1000);
+  // recibir las emisoras por adelantado gasta datos: se avisa siempre, salvo si el teléfono dice que hay wifi (Safari en iPhone no lo dice)
+  const net=navigator.connection?.type;
+  if(net==='wifi'||net==='ethernet')full();else $('#zAsk').hidden=false;
 }
+function full(){$('#zAsk').hidden=true;if(on)for(const s of list)receive(s)}
+function lite(){$('#zAsk').hidden=true;for(const s of list)s.mode='normal';paint()}
 function close(){
   if(!on)return;on=false;clearInterval(show.iv);
   const keep=sel&&sel.el&&!sel.el.paused?sel.station:null;
   for(const s of list){s.ctrl?.abort();try{s.stopMeta?.()}catch{}for(const el of [s.a,s.plain]){if(!el)continue;el.pause();try{if(el.src.startsWith('blob:'))URL.revokeObjectURL(el.src)}catch{}el.removeAttribute('src');try{el.load()}catch{}}}
-  list=[];$('#zap').hidden=true;document.documentElement.classList.remove('zapOn');
+  list=[];$('#zAsk').hidden=true;$('#zap').hidden=true;document.documentElement.classList.remove('zapOn');
   if(keep)api.play(keep);   // lo último elegido sigue sonando en Onda, como siempre
   sel=null;
 }
@@ -134,9 +139,13 @@ window.OndaZap={
   init(a){
     api=a;
     const box=document.createElement('div');box.id='zap';box.className='zap';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-label','Zapping');
-    box.innerHTML=`<div class="zTop"><b>Zapping</b><span id="zInfo"></span><button id="zCopy">Copiar</button><button id="zX">Salir</button></div><div class="zList" id="zList"></div>`;
+    box.innerHTML=`<div class="zTop"><b>Zapping</b><span id="zInfo"></span><button id="zCopy">Copiar</button><button id="zX">Salir</button></div><div class="zList" id="zList"></div>
+      <div class="zAsk" id="zAsk" hidden role="alertdialog" aria-labelledby="zAskT"><div><h2 id="zAskT">¿Estás con wifi?</h2>
+      <p>Para que el cambio de emisora sea instantáneo, Onda recibe a la vez todas las emisoras que lo permiten. Sin wifi puede gastar muchos datos: unos 57 MB por hora por cada emisora.</p>
+      <button class="zGo" id="zFull">Seguir</button><button id="zLite">Solo la que suena</button><small>«Solo la que suena»: se ven las canciones de todas, pero cada cambio tarda lo normal.</small></div></div>`;
     document.body.append(box);
     $('#zX').addEventListener('click',close);
+    $('#zFull').addEventListener('click',full);$('#zLite').addEventListener('click',lite);
     $('#zCopy').addEventListener('click',e=>{const b=e.currentTarget;navigator.clipboard?.writeText(report()).then(()=>{b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',2000)},()=>{b.textContent='No se pudo';setTimeout(()=>b.textContent='Copiar',2000)})});
     $('#zList').addEventListener('click',e=>{const b=e.target.closest('.zb');if(b)tune(list[+b.dataset.i])});
   },

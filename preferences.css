@@ -562,3 +562,8 @@ html.driving #reloj{visibility:hidden}
 .zSt.instant{background:#173b26;color:#6fe3a0}.zSt.cut{background:#3e1a16;color:#ff8a78}
 html.zapOn body{overflow:hidden}
 @media(prefers-reduced-motion:reduce){.zb.tun::after{animation:none}}
+.zAsk{position:absolute;inset:0;z-index:2;display:grid;place-items:center;padding:20px;background:rgb(5 6 10/.78)}
+.zAsk>div{width:min(100%,420px);display:grid;gap:10px;padding:20px;border-radius:22px;background:#171a22;box-shadow:0 20px 60px rgb(0 0 0/.5)}
+.zAsk h2{margin:0;font-size:1.3rem}.zAsk p{margin:0;color:#c9d0dc;line-height:1.45}.zAsk small{color:#9aa3b5;font-size:.8rem;line-height:1.35}
+.zAsk button{min-height:50px;border-radius:16px;background:#262b36;color:#fff;font-weight:700;font-size:1rem}
+.zAsk .zGo{background:#f3f5f9;color:#0b0d12}
