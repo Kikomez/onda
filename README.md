@@ -32,6 +32,12 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.2 (15-12-2026)
+
+- **Zapping**: al salir, Onda se queda con el mismo reproductor que sonaba, sin salto, espera ni recarga de la carátula. Tocar la emisora que suena la pone en pausa (sigue recibiéndose, para seguir al instante) y tocarla otra vez, o tocar otra, vuelve a sonar.
+- **Sin cobertura**: nuevo apartado en Ajustes. Si la radio se queda sin señal, suena un relleno (de fábrica, ruido rosa, que no necesita nada descargado; también un sonido, una canción de Mi música o el episodio de reserva) y se vuelve sola a la emisora en cuanto responde.
+- La canción y la carátula se ponen al día al volver a Onda desde otra app o al recuperar la conexión, y una carátula que ya está en pantalla no se vuelve a cargar.
+
 ## Onda 2.7.1 (15-12-2026)
 
 - Zapping: al salir, la emisora sigue sonando sin corte, el botón queda en pausa (y funciona) y la canción y la carátula se ven al momento. Con «Solo la que suena», la parte de arriba queda limpia.

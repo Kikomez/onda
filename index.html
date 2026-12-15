@@ -6,7 +6,7 @@
 <meta name="description" content="Reproductor web de radio por internet y música local, sin cuentas ni suscripciones.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://itunes.apple.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src * data: blob:; media-src * data: blob:; connect-src * wss://caratulaskiss.azurewebsites.net data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="onda-build" content="2701">
+<meta name="onda-build" content="2702">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -290,7 +290,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 @media(min-width:900px),(orientation:landscape){#mini{display:none}}
 @media(prefers-reduced-motion:no-preference){.art img{animation:appear .32s ease-out}@keyframes appear{from{opacity:0;transform:scale(.94)}}}
 </style>
-<link rel="stylesheet" href="preferences.css?v=2701">
+<link rel="stylesheet" href="preferences.css?v=2702">
 </head>
 <body>
 <div class="amb" aria-hidden="true"></div>
@@ -496,7 +496,6 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <label>Iluminación<select data-key="carTheme"><option value="auto">Según el sistema</option><option value="day">Día</option><option value="night">Noche</option></select></label>
 <p>Configura las memorias antes de conducir. Si están vacías, aparecerán tus favoritas o recientes.</p>
 <div id="slots"></div>
-<label>Si pierdes cobertura, ofrecer este episodio<select id="reserve" data-key="reserve"></select></label>
 </details>
 <details name="onda-settings"><summary>Añadir emisora o podcast</summary>
 <input id="address" type="url" aria-label="Enlace HTTPS" placeholder="https://…">
@@ -539,6 +538,11 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <label><input type="checkbox" data-key="lyrics"> Buscar la letra de las canciones</label>
 <small>Envía artista y título a LRCLIB, una base abierta de letras. En la radio, la letra se coloca de forma aproximada y se puede arrastrar; Onda aprende el desfase de cada emisora. <span id="lyrOff"></span></small> <button id="lyrForget" hidden>Olvidar los desfases</button>
 <small>En Aspecto y sonido puedes elegir la calidad de las portadas. En Almacenamiento puedes limitar el historial y la caché.</small><h4>Últimas canciones</h4><ol id="tracks"></ol></details>
+<details name="onda-settings"><summary>Sin cobertura</summary>
+<label>Si se pierde la cobertura con la radio, poner<select data-key="gapMode"><option value="sound">Un sonido de fondo</option><option value="music">Una canción de Mi música</option><option value="reserve">El episodio de reserva</option><option value="off">Nada (esperar en silencio)</option></select></label>
+<label data-gap="sound">Sonido<select data-key="gapSound" id="gapSound"></select></label>
+<label data-gap="reserve">Episodio de reserva<select id="reserve" data-key="reserve"></select></label>
+<small>Entra solo a los pocos segundos de silencio y vuelve solo a la emisora en cuanto hay señal (con la pantalla bloqueada, puede que el iPhone no deje volver hasta que mires el teléfono). El ruido rosa y el marrón se generan en el teléfono y siempre funcionan; una grabación, sólo si ya se ha escuchado alguna vez. Si falta lo elegido, suena el ruido rosa.</small></details>
 <details name="onda-settings"><summary>Publicidad en la radio</summary>
 <small>Onda no quita la publicidad de la emisora: pone otra cosa mientras dura y después vuelve a la emisora.</small>
 <label>Durante los anuncios, poner<select data-key="adMode"><option value="music">Una canción de Mi música</option><option value="podcast">Un episodio de podcast descargado</option><option value="station">Otra emisora</option><option value="sound">Un sonido de fondo</option><option value="off">Nada (seguir con la emisora)</option></select></label>
@@ -561,18 +565,18 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <output id="feedback" aria-live="polite"></output>
 </dialog>
 <button type="button" id="returnNotice" data-volver="1" hidden><span></span><b>Reanudar</b></button>
-<script src="tags.js?v=2701"></script>
-<script src="fx.js?v=2701"></script>
-<script src="deck.js?v=2701"></script>
-<script src="clasica.js?v=2701"></script>
-<script src="casete.js?v=2701"></script>
-<script src="letra.js?v=2701"></script>
-<script src="sonidos.js?v=2701"></script>
-<script src="reloj.js?v=2701"></script>
-<script src="programa.js?v=2701"></script>
-<script src="music.js?v=2701"></script>
-<script src="zapping.js?v=2701"></script>
-<script src="app.js?v=2701"></script>
+<script src="tags.js?v=2702"></script>
+<script src="fx.js?v=2702"></script>
+<script src="deck.js?v=2702"></script>
+<script src="clasica.js?v=2702"></script>
+<script src="casete.js?v=2702"></script>
+<script src="letra.js?v=2702"></script>
+<script src="sonidos.js?v=2702"></script>
+<script src="reloj.js?v=2702"></script>
+<script src="programa.js?v=2702"></script>
+<script src="music.js?v=2702"></script>
+<script src="zapping.js?v=2702"></script>
+<script src="app.js?v=2702"></script>
 </body>
 </html>
 

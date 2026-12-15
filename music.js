@@ -174,7 +174,11 @@ function start(url,name,options,change){
   // Cada cuánto se pregunta qué suena. Los servicios de datos (Triton y similares) responden con 1-2 KB: se les pregunta a
   // menudo. Leer el nombre dentro del propio audio (ICY) gasta más: como mucho cada 30 s. «period»: el vigilante de los anuncios.
   const period=options.period||({low:30000,auto:15000,high:10000})[options.profile]||15000;
-  async function poll(){
+  // «now»: preguntar ya (al volver a primer plano o recuperar la conexión). En segundo plano el iPhone frena y hace fallar
+  // consultas, y cada fallo alarga la espera hasta la siguiente (hasta 8 min): al volver, se pregunta en el momento.
+  let polling=false;
+  async function poll(){polling=true;try{await pollOnce()}finally{polling=false}}
+  async function pollOnce(){
     let result=null;
     const readers=sources(u,name,signal,options.radioIcy!==false,quality==='low');
     let icy=false;
@@ -209,9 +213,16 @@ function start(url,name,options,change){
     };
     socket.onclose=()=>{if(!signal.aborted){show(null);timer=setTimeout(kiss,60000)}};
   }
-  if(/^(adhandler|bbkissfm)\.kissfmradio\.cires21\.com$/.test(u.hostname))kiss();
+  const isKiss=/^(adhandler|bbkissfm)\.kissfmradio\.cires21\.com$/.test(u.hostname);
+  if(isKiss)kiss();
   else poll().catch(()=>{});
-  return ()=>{controller.abort();clearTimeout(timer);clearTimeout(expiry);socket?.close()};
+  const stop=()=>{controller.abort();clearTimeout(timer);clearTimeout(expiry);socket?.close()};
+  stop.now=()=>{
+    if(signal.aborted)return;
+    if(isKiss){if(!socket||socket.readyState>1){clearTimeout(timer);kiss()}return}   // la conexión abierta se cayó: se abre otra
+    if(polling)return;misses=0;clearTimeout(timer);poll().catch(()=>{});
+  };
+  return stop;
 }
 window.OndaMusic={start};
 })();
