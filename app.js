@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.6.8',FECHA='2026-12-15';
+const VERSION='2.6.9',FECHA='2026-12-15';
 const NOVEDADES='Mejoras internas.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
@@ -12,7 +12,7 @@ const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null
   set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
 // La pantalla (index.html) y este código tienen que ser de la misma versión. Si no lo son (p. ej. la pantalla salió de la copia
 // guardada porque internet tardó), se quita la pantalla vieja de la copia y se recarga una vez.
-const BUILD='2608';
+const BUILD='2609';
 (()=>{const m=document.querySelector('meta[name="onda-build"]')?.content;
   if(m===BUILD){sessionStorage.removeItem('onda.rl');return}
   if(sessionStorage.getItem('onda.rl'))return;sessionStorage.setItem('onda.rl','1');
@@ -280,14 +280,16 @@ const podSet=pid=>pset[pid]||{};
 const rate=()=>kindOf(cur)==='radio'?1:kindOf(cur)==='pod'&&podSet(cur.pid).speed?podSet(cur.pid).speed:speed;
 
 // mientras conecta o carga: el botón muestra «pausa» (tocar detiene) y un anillo que gira
+let handover=0;   // relevo desde el zapping: la emisora ya suena por allí mientras Onda conecta, así que no se enseña «Conectando…»
 function setBusy(on){
+  if(on&&handover>Date.now()){document.body.classList.remove('busy');$('#liveTx').textContent='En directo';return}
   document.body.classList.toggle('busy',on);
   if(on){const ic='<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';$('#playIco').innerHTML=ic;$('#play').setAttribute('aria-label','Detener');
     $('#miniPlay').innerHTML=`<svg viewBox="0 0 24 24">${ic}</svg>`}
 }
 function setState(p,txt){
   if(!p)stopMusic();
-  playing=p;S.on=p;setBusy(false);$('#player').classList.toggle('paused',!p);
+  playing=p;S.on=p;if(p)handover=0;setBusy(false);$('#player').classList.toggle('paused',!p);
   $('#miniPlay').innerHTML=`<svg viewBox="0 0 24 24"><path d="${p?'M6 5h4v14H6zM14 5h4v14h-4z':'M8 5v14l11-7z'}"/></svg>`;$('#miniPlay').setAttribute('aria-label',p?'Pausa':'Reproducir');
   $('#playIco').innerHTML=p?'<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>':'<path d="M8 5v14l11-7z"/>';
   $('#play').setAttribute('aria-label',p?'Pausa':'Reproducir');
@@ -1777,12 +1779,13 @@ window.OndaCasete?.init(S,{
 // en pruebas: el logo abre el zapping de las 6 emisoras principales
 window.OndaZap?.init({
   stations:()=>presets().filter(x=>x&&kindOf(x)==='radio').slice(0,6).map(unprog),
-  cur:()=>cur,isPlaying:()=>playing,settings:()=>settings,hue:n=>hueOf(n),msg:t=>msg(t),
+  cur:()=>cur,settings:()=>settings,hue:n=>hueOf(n),msg:t=>msg(t),
   stopMain:()=>{if(reconT!=null)cancelReconnect();if(adReturn){adReturn=null;stopAdWatch()}if(audio&&!audio.paused){wantPlay=false;stop();setState(false,'En pausa')}},
   // mientras está abierto, Onda no arranca nada por su cuenta: sin salto de anuncios en curso y con la programación en pausa
   hold:()=>{if(adReturn){adReturn=null;stopAdWatch();paintActs()}window.OndaProg?.onManual?.({})},
   release:()=>{msHandlers(kindOf(cur))},
-  play:st=>begin(st),
+  play:(st,o)=>{handover=o?.handover?Date.now()+15000:0;begin(st)},
+  isPlaying:()=>playing,
 });
 $('.brand')?.addEventListener('click',()=>window.OndaZap?.show());
 window.OndaReloj?.init({
