@@ -32,6 +32,14 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.0 (15-12-2026)
+
+Reúne lo probado en las versiones 2.6.2 a 2.6.9:
+
+- **Nuevo modo Zapping**: tus 6 emisoras favoritas principales en una pantalla, con la canción y la carátula de cada una, para cambiar rápidamente entre ellas, casi siempre al instante. Se abre con el icono nuevo de la cabecera o desde Mi Onda, avisa del consumo de datos si no hay wifi y se controla también desde la pantalla bloqueada, los auriculares y el coche.
+- **Canción y carátula de la radio siempre que se puedan saber**: ya no se pueden apagar en Ajustes, y el perfil Bajo consumo sólo las consulta con menos frecuencia.
+- **Registro de uso** en Ajustes (antes «Registro de reproducción»): apunta también lo que haces en Onda, para poder depurar fallos. Sigue apagado de fábrica y sólo en el teléfono.
+
 ## Onda 2.6.9 (15-12-2026)
 
 - Pruebas.

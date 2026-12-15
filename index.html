@@ -6,7 +6,7 @@
 <meta name="description" content="Reproductor web de radio por internet y música local, sin cuentas ni suscripciones.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://itunes.apple.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src * data: blob:; media-src * data: blob:; connect-src * wss://caratulaskiss.azurewebsites.net data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="onda-build" content="2609">
+<meta name="onda-build" content="2700">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -290,7 +290,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 @media(min-width:900px),(orientation:landscape){#mini{display:none}}
 @media(prefers-reduced-motion:no-preference){.art img{animation:appear .32s ease-out}@keyframes appear{from{opacity:0;transform:scale(.94)}}}
 </style>
-<link rel="stylesheet" href="preferences.css?v=2609">
+<link rel="stylesheet" href="preferences.css?v=2700">
 </head>
 <body>
 <div class="amb" aria-hidden="true"></div>
@@ -301,6 +301,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
       <span class="brand"><img src="icons/original/logo-192.png" alt="" width="29" height="29">Onda</span>
       <span>
       
+      <button class="tb" id="zapBtn" aria-label="Zapping" title="Zapping" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v2.4L9.6 17.6H20V20H4v-2.4L14.4 6.4H4z"/><path d="M19 9.5a3 3 0 0 1 0 5M21.2 7.6a6 6 0 0 1 0 8.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
       <button class="tb" id="rjBtn" aria-label="Reloj de mesilla" title="Reloj de mesilla"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm1 3v4.6l3.4 2-1 1.7L11 12.7V7z"/></svg></button>
       <button class="tb" id="carBtn" aria-label="Modo coche" title="Modo coche"><svg viewBox="0 0 24 24"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zm2.2 0h9.6l-1-3H8.2zM7.5 12.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm9 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg></button>
       <button class="tb" id="prefs" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm-1.6-6.3h3.2l.5 2.6 1.6.7 2.2-1.5 2.3 2.3-1.5 2.2.7 1.6 2.6.5v3.2l-2.6.5-.7 1.6 1.5 2.2-2.3 2.3-2.2-1.5-1.6.7-.5 2.6h-3.2l-.5-2.6-1.6-.7-2.2 1.5-2.3-2.3 1.5-2.2-.7-1.6-2.6-.5v-3.2l2.6-.5.7-1.6-1.5-2.2 2.3-2.3 2.2 1.5 1.6-.7z"/></svg></button>
@@ -354,7 +355,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
       <button role="tab" id="tMine" aria-selected="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg>Mi Onda</button>
     </div>
 
-    <div id="pMine" hidden><div id="progCard"></div><div id="rjCard"></div><div id="sndCard"></div></div>
+    <div id="pMine" hidden><div id="progCard"></div><div id="zapCard"></div><div id="rjCard"></div><div id="sndCard"></div></div>
     <div id="pFav" hidden>
 
       <div class="lh" id="recHead" hidden></div><ul id="recList"></ul>
@@ -480,7 +481,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <small>Para ver el fondo de Cristal u OLED, elige Ondas en el menú de efectos.</small>
 <label>Perfil de datos<select data-key="profile"><option value="low">Ahorro</option><option value="auto">Equilibrado</option><option value="high">Máxima calidad</option></select></label>
 <small id="profileInfo"></small>
-<label>Portadas de radio<select data-key="artQuality"><option value="high">Alta · hasta 1200 px</option><option value="auto">Estándar · 500–600 px</option><option value="low">Reducida · hasta 300 px</option><option value="off">Solo logo de la emisora</option></select></label>
+<label>Portadas de radio<select data-key="artQuality"><option value="high">Alta · hasta 1200 px</option><option value="auto">Estándar · 500–600 px</option><option value="low">Reducida · hasta 300 px</option></select></label>
 <small>Se prioriza la calidad alta. Los tamaños son orientativos. Si la emisora solo ofrece una imagen, se usa la original. Cambiar de perfil ajusta la calidad, pero conserva tus límites de espacio.</small>
 <label>Calidad entre señales disponibles<select data-key="quality"><option value="auto">Original</option><option value="low">Ahorrar datos</option><option value="high">Máxima calidad</option></select></label>
 <div id="eq">
@@ -533,13 +534,10 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <button class="pill" id="freeParts" type="button" hidden>Descartar descargas interrumpidas</button>
 <small id="spaceMsg" role="status"></small>
 <small>La limpieza conserva tu música, descargas, favoritas, programación y ajustes. Gestiona los episodios en Podcasts → Descargados.</small></details>
-<details name="onda-settings"><summary>Qué está sonando</summary><label><input type="checkbox" data-key="metadata"> Mostrar canción y portada de la emisora</label>
-<label><input type="checkbox" data-key="radioCatalog"> Buscar portadas que falten</label>
-<small>Envía artista y título a MusicBrainz y pide la imagen a Cover Art Archive.</small>
+<details name="onda-settings"><summary>Qué está sonando</summary>
+<small>Onda muestra siempre la canción y la carátula cuando se pueden saber: del servicio de datos de la emisora o, si no tiene, leyendo el nombre dentro de su propio audio (como mucho cada 30 segundos; cada 60 en Bajo consumo). Si falta la carátula, la busca enviando artista y título a MusicBrainz y pidiendo la imagen a Cover Art Archive.</small>
 <label><input type="checkbox" data-key="lyrics"> Buscar la letra de las canciones</label>
 <small>Envía artista y título a LRCLIB, una base abierta de letras. En la radio, la letra se coloca de forma aproximada y se puede arrastrar; Onda aprende el desfase de cada emisora. <span id="lyrOff"></span></small> <button id="lyrForget" hidden>Olvidar los desfases</button>
-<label><input type="checkbox" data-key="radioIcy"> Ampliar cobertura con ICY</label>
-<small>Si faltan datos, lee un fragmento extra de radio como máximo cada 30 segundos. Consume más datos. Ambas opciones requieren activar la primera.</small>
 <small>En Aspecto y sonido puedes elegir la calidad de las portadas. En Almacenamiento puedes limitar el historial y la caché.</small><h4>Últimas canciones</h4><ol id="tracks"></ol></details>
 <details name="onda-settings"><summary>Publicidad en la radio</summary>
 <small>Onda no quita la publicidad de la emisora: pone otra cosa mientras dura y después vuelve a la emisora.</small>
@@ -557,24 +555,24 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <small data-adm="sound music podcast station">Mientras suena la alternativa, Onda sigue la información de la emisora (sin descargar su audio) y vuelve en cuanto anuncia otra canción. Si la emisora no informa de lo que suena, se vuelve a este tiempo, o antes si termina tu canción o el episodio. Si falta lo elegido (no hay canciones, la emisora o el episodio), suena el sonido de fondo.</small>
 <label><input type="checkbox" data-key="adAuto"> Evitar solos los anuncios que marca la emisora</label>
 <small>Sólo algunas emisoras marcan su publicidad, y no se sabe cuáles hasta oírlas. Con cualquiera, el botón «Evitar anuncios» bajo el título (y en el modo coche) lo hace al momento, y «Volver a…» regresa antes.</small></details>
-<details name="onda-settings" id="evPanel"><summary>Registro de reproducción</summary><small>Para entender fallos que sólo ocurren en el teléfono: anota lo que hace el reproductor (🔒: con la pantalla bloqueada u Onda en segundo plano). Sólo se guarda en este dispositivo.</small>
+<details name="onda-settings" id="evPanel"><summary>Registro de uso</summary><small>Para entender fallos que sólo ocurren en el teléfono: anota lo que hace el reproductor, el zapping y lo que tocas en Onda (sin lo que escribes) (🔒: con la pantalla bloqueada u Onda en segundo plano). Sólo se guarda en este dispositivo.</small>
 <label><input type="checkbox" id="evOn"> Guardar el registro (se apaga y se borra solo a las 24 horas)</label><small id="evState"></small>
 <div id="evLogBox"><pre id="evLog"></pre><button id="evCopy">Copiar</button> <button id="evClear">Borrar</button></div></details><p id="usage"></p><small id="verTx">Onda</small> <small>Datos de radio estimados solo para señales con tasa conocida. Incluye wifi.</small>
 <output id="feedback" aria-live="polite"></output>
 </dialog>
 <button type="button" id="returnNotice" data-volver="1" hidden><span></span><b>Reanudar</b></button>
-<script src="tags.js?v=2609"></script>
-<script src="fx.js?v=2609"></script>
-<script src="deck.js?v=2609"></script>
-<script src="clasica.js?v=2609"></script>
-<script src="casete.js?v=2609"></script>
-<script src="letra.js?v=2609"></script>
-<script src="sonidos.js?v=2609"></script>
-<script src="reloj.js?v=2609"></script>
-<script src="programa.js?v=2609"></script>
-<script src="music.js?v=2609"></script>
-<script src="zapping.js?v=2609"></script>
-<script src="app.js?v=2609"></script>
+<script src="tags.js?v=2700"></script>
+<script src="fx.js?v=2700"></script>
+<script src="deck.js?v=2700"></script>
+<script src="clasica.js?v=2700"></script>
+<script src="casete.js?v=2700"></script>
+<script src="letra.js?v=2700"></script>
+<script src="sonidos.js?v=2700"></script>
+<script src="reloj.js?v=2700"></script>
+<script src="programa.js?v=2700"></script>
+<script src="music.js?v=2700"></script>
+<script src="zapping.js?v=2700"></script>
+<script src="app.js?v=2700"></script>
 </body>
 </html>
 

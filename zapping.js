@@ -1,9 +1,10 @@
-// Zapping (en pruebas, se abre tocando el logo): las 6 emisoras principales en bandas, con lo que suena en cada una.
+// Zapping (icono de la cabecera o tarjeta de Mi Onda): las 6 emisoras principales en bandas, con lo que suena en cada una.
 // Dos formas de tenerlas listas, según lo que admita cada emisora:
 //  · «lectura»: se recibe su audio sin reproducirlo (sus últimos ~30 s) y al tocarla suena desde ahí, con fundido;
 //  · «en silencio»: un reproductor normal suena silenciado desde que se abre el modo y al tocarla sólo se le quita el
 //    silencio (al instante, con corte seco: sin permiso para leer su audio no hay fundido en el iPhone). Triton (Los 40…)
 //    corta las conexiones en las que se lee su audio, así que va siempre así; y las que no dejan leer su audio, también.
+// La forma que resulta para cada emisora se recuerda en el teléfono (por su dirección) y se vuelve a probar al mes.
 (function(){
 'use strict';
 const $=s=>document.querySelector(s);
@@ -11,7 +12,12 @@ const MS=window.ManagedMediaSource||window.MediaSource;
 const FADE=1.5,KEEP=30;
 let api=null,on=false,list=[],sel=null,ctx=null,bytes=0,t0=0,times=[],evs=[];
 // registro para el informe: qué pasa y en qué segundo
-function ev(m){evs.push(`${Math.round((Date.now()-t0)/1000)}s ${m}`);if(evs.length>60)evs.shift()}
+function ev(m){evs.push(`${Math.round((Date.now()-t0)/1000)}s ${m}`);if(evs.length>60)evs.shift();api?.log?.(m)}   // también al registro de uso de Ajustes
+// la forma de cada emisora, recordada por su dirección
+const MEMO='onda.zapModos',REDO=30*864e5;
+function memo(url){try{return JSON.parse(localStorage.getItem(MEMO)||'{}')[url]||null}catch{return null}}
+function remember(s,mode,why){try{const m=JSON.parse(localStorage.getItem(MEMO)||'{}');if(m[s.url]?.mode!==mode)ev(`${s.name}: se recuerda «${mode==='instant'?'lectura':'en silencio'}»`);m[s.url]={mode,why:why||'',at:Date.now()};
+  const ks=Object.keys(m);if(ks.length>60)ks.sort((a,b)=>m[a].at-m[b].at).slice(0,ks.length-60).forEach(k=>delete m[k]);localStorage.setItem(MEMO,JSON.stringify(m))}catch{}}
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function mimeFor(ct,url){
@@ -43,8 +49,11 @@ function reconnectMuted(s,loud){
 async function receive(s){
   if(!/^https:/i.test(s.url)){s.mode='normal';paint();return}
   if(!MS||silentOnly(s.url)){startMuted(s,MS?'Triton':'sin lectura');return}   // sin esperar: dentro del toque de «Seguir»
-  let r;try{r=await open(s)}catch{if(on)startMuted(s,'no deja leer su audio');return}
-  if(!r.mime||!MS.isTypeSupported(r.mime)){s.ctrl.abort();if(on)startMuted(s,'formato');return}
+  const k=memo(s.url);
+  if(k?.mode==='muted'&&Date.now()-k.at<REDO){s.recalled=true;startMuted(s,(k.why||'otra forma')+', recordado');return}
+  let r;try{r=await open(s)}catch{if(on){remember(s,'muted','no deja leer su audio');startMuted(s,'no deja leer su audio')}return}
+  if(!r.mime||!MS.isTypeSupported(r.mime)){s.ctrl.abort();if(on){remember(s,'muted','formato');startMuted(s,'formato')}return}
+  s.recalled=k?.mode==='instant';
   const a=new Audio();a.preload='auto';a.disableRemotePlayback=true;a.playsInline=true;
   const ms=new MS();a.src=URL.createObjectURL(ms);s.a=a;watchEl(s,a);
   ms.addEventListener?.('endstreaming',()=>ev(`${s.name}: el iPhone pide dejar de recibir`));
@@ -52,6 +61,7 @@ async function receive(s){
   await new Promise(ok=>ms.addEventListener('sourceopen',ok,{once:true}));
   let sb;try{sb=ms.addSourceBuffer(r.mime);sb.mode='sequence'}catch{s.ctrl.abort();s.a=null;s.mode='normal';paint();return}
   s.mode='instant';paint();
+  setTimeout(()=>{if(on&&s.a===a&&!s.short&&!s.degraded)remember(s,'instant')},20000);   // 20 s recibiendo sin cortes: se recuerda
   const queue=[];
   const pump=()=>{
     if(sb.updating||!queue.length||ms.readyState!=='open')return;
@@ -80,7 +90,7 @@ async function receive(s){
 function degrade(s){
   ev(`${s.name}: corta la conexión cada pocos segundos → en silencio`);
   const a=s.a,wasOn=sel===s&&s.el===a&&a&&!a.paused;
-  s.ctrl?.abort();s.degraded=true;s.a=null;
+  s.ctrl?.abort();s.degraded=true;s.a=null;remember(s,'muted','cortaba');
   if(a){stopEl(a);try{URL.revokeObjectURL(a.src)}catch{}a.removeAttribute('src');try{a.load()}catch{}}
   startMuted(s,'cortaba');
   if(wasOn){s.el=s.m;s.m.muted=false;ev(`${s.name}: sigue sonando por la otra forma`)}
@@ -109,7 +119,7 @@ function stopEl(el){if(el&&!el.paused){el._ours=true;el.pause()}}
 
 /* ---------- lo que suena en cada una ---------- */
 function watch(s){
-  try{s.stopMeta=window.OndaMusic?.start(s.url,s.name,{...api.settings(),radioIcy:false,artQuality:'low',radioCatalog:false,period:15000},t=>{
+  try{s.stopMeta=window.OndaMusic?.start(s.url,s.name,{...api.settings(),artQuality:'auto'},t=>{
     if(t?.ad){s.track=null;s.ad=true}else{s.ad=false;s.track=t||null}
     if(s===sel)session();   // la pantalla bloqueada y el coche, con la canción nueva
     paint();
@@ -176,7 +186,7 @@ function remote(a){ev('orden de Onda: '+a);if(a==='toggle'){if(sel?.el&&!sel.el.
 function initials(n){return String(n||'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()}
 // las bandas se construyen una vez; luego sólo se cambia lo que cambia (rehacerlas recargaba las carátulas: parpadeaban)
 function build(){
-  $('#zList').innerHTML=list.map((s,i)=>`<button class="zb" data-i="${i}" style="--zh:${s.hue}"><i class="zArt"></i><span class="zT"><b>${esc(s.name)}</b><small></small></span><em class="zSt"></em></button>`).join('');
+  $('#zList').innerHTML=list.map((s,i)=>`<button class="zb" data-i="${i}" style="--zh:${s.hue}"><i class="zArt"></i><span class="zT"><b>${esc(s.name)}</b><small></small></span><em class="zSt" aria-hidden="true"></em></button>`).join('');
   list.forEach((s,i)=>{const b=$(`#zList .zb[data-i="${i}"]`);s.dom={b,art:b.querySelector('.zArt'),song:b.querySelector('small'),st:b.querySelector('.zSt')}});
 }
 function set(el,k,v){if(el[k]!==v)el[k]=v}
@@ -188,7 +198,7 @@ function paint(){
     const st=sel===s&&s.tuning?'sintonizando…':sel===s&&s.ms!=null?`${s.mode==='normal'?'normal':'al instante'} · ${s.ms} ms`:{instant:`al instante · ${Math.round(ahead(s))} s`,muted:`al instante · en silencio${s.mPauses?' · '+s.mPauses+' paradas':''}`,normal:'normal',cut:'cortada',wait:'conectando…'}[s.mode]||'';
     set(d.b,'className',`zb${sel===s?' cur':''}${s.tuning?' tun':''}`);
     set(d.song,'textContent',song||'Sin datos de la canción');
-    set(d.st,'textContent',st);set(d.st,'className',`zSt ${s.mode}`);
+    set(d.st,'title',st);set(d.st,'className',`zSt ${s.mode}`);   // un punto: verde, lista al instante; gris, conexión normal
     const src=t?.art||s.logo||'';
     if(d.art._src!==src){d.art._src=src;
       if(src){const im=new Image();im.alt='';im.referrerPolicy='no-referrer';im.onerror=()=>{if(d.art._src===src)d.art.replaceChildren(Object.assign(document.createElement('span'),{textContent:initials(s.name)}))};im.src=src;d.art.replaceChildren(im)}
@@ -201,7 +211,7 @@ function paint(){
 function report(){
   const mins=((Date.now()-t0)/60000).toFixed(1);
   return [`Zapping · ${navigator.userAgent.match(/OS [\d_]+/)?.[0]?.replace(/_/g,'.')||navigator.platform} · ${MS===window.ManagedMediaSource?'ManagedMediaSource':MS?'MediaSource':'sin MediaSource'} · ${mins} min · ${(bytes/1e6).toFixed(1)} MB`,
-    ...list.map(s=>`${s.name}: ${{instant:'al instante (lectura)',muted:'al instante (en silencio'+(s.why?', '+s.why:'')+')',normal:'normal',cut:'cortada',wait:'sin empezar'}[s.mode]||s.mode}${s.mPauses?` · el iPhone la paró ${s.mPauses} veces`:''}${s.track?' · con canción':s.ad?' · publicidad':' · sin canción'}${s.mode==='instant'?` · ${Math.round(ahead(s))} s guardados · ${Math.round((s.bytes||0)*8/1000/Math.max(1,(Date.now()-t0)/1000))} kbps`:''}${s.cuts?` · ${s.cuts} reconexiones (cada ${Math.round((s.life||0)/s.cuts/1000)} s)`:''}`),
+    ...list.map(s=>`${s.name}: ${{instant:'al instante (lectura'+(s.recalled?', recordado':'')+')',muted:'al instante (en silencio'+(s.why?', '+s.why:'')+')',normal:'normal',cut:'cortada',wait:'sin empezar'}[s.mode]||s.mode}${s.mPauses?` · el iPhone la paró ${s.mPauses} veces`:''}${s.track?' · con canción':s.ad?' · publicidad':' · sin canción'}${s.mode==='instant'?` · ${Math.round(ahead(s))} s guardados · ${Math.round((s.bytes||0)*8/1000/Math.max(1,(Date.now()-t0)/1000))} kbps`:''}${s.cuts?` · ${s.cuts} reconexiones (cada ${Math.round((s.life||0)/s.cuts/1000)} s)`:''}`),
     'Cambios: '+times.map(x=>`${x.n} ${x.ms} ms (${{instant:'lectura',muted:'en silencio'}[x.m]||'normal'})`).join(' · '),
     'Mezclador: '+(ctx?ctx.state:'sin usar'),
     'Registro:',...evs.slice(-40)].join('\n');
@@ -237,7 +247,9 @@ function full(){$('#zAsk').hidden=true;if(on)for(const s of list)receive(s)}
 function lite(){$('#zAsk').hidden=true;for(const s of list)s.mode='normal';paint()}
 function drop(el){if(!el)return;el._ours=true;el.pause();try{if(el.src.startsWith('blob:'))URL.revokeObjectURL(el.src)}catch{}el.removeAttribute('src');try{el.load()}catch{}}
 function close(){
-  if(!on)return;on=false;clearInterval(show.iv);document.removeEventListener('visibilitychange',vis);
+  if(!on)return;
+  for(const l of report().split('\n').slice(0,list.length+3))api?.log?.(l);   // el resumen, al registro de uso
+  on=false;clearInterval(show.iv);document.removeEventListener('visibilitychange',vis);
   const keepEl=sel?.el&&!sel.el.paused?sel.el:null,keep=keepEl?sel.station:null;
   // todo se para, salvo lo que suena: sigue hasta que Onda tiene la misma emisora sonando, y entonces se hace el relevo
   for(const s of list){s.ctrl?.abort();try{s.stopMeta?.()}catch{}for(const el of [s.a,s.plain,s.m])if(el&&el!==keepEl)drop(el)}
@@ -255,14 +267,13 @@ window.OndaZap={
   init(a){
     api=a;
     const box=document.createElement('div');box.id='zap';box.className='zap';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-label','Zapping');
-    box.innerHTML=`<div class="zTop"><b>Zapping</b><span id="zInfo"></span><button id="zCopy">Copiar</button><button id="zX">Salir</button></div><div class="zList" id="zList"></div>
+    box.innerHTML=`<div class="zTop"><b>Zapping</b><span id="zInfo"></span><button id="zX">Salir</button></div><div class="zList" id="zList"></div>
       <div class="zAsk" id="zAsk" hidden role="alertdialog" aria-labelledby="zAskT"><div><h2 id="zAskT">¿Estás con wifi?</h2>
       <p>Para que el cambio de emisora sea instantáneo, Onda recibe a la vez todas las emisoras que lo permiten. Sin wifi puede gastar muchos datos: unos 57 MB por hora por cada emisora.</p>
       <button class="zGo" id="zFull">Seguir</button><button id="zLite">Solo la que suena</button><small>«Solo la que suena»: se ven las canciones de todas, pero cada cambio tarda lo normal.</small></div></div>`;
     document.body.append(box);
     $('#zX').addEventListener('click',close);
     $('#zFull').addEventListener('click',full);$('#zLite').addEventListener('click',lite);
-    $('#zCopy').addEventListener('click',e=>{const b=e.currentTarget;navigator.clipboard?.writeText(report()).then(()=>{b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',2000)},()=>{b.textContent='No se pudo';setTimeout(()=>b.textContent='Copiar',2000)})});
     $('#zList').addEventListener('click',e=>{const b=e.target.closest('.zb');if(b)tune(list[+b.dataset.i])});
   },
   show,close,remote,

@@ -176,7 +176,7 @@ function start(url,name,options,change){
   const period=options.period||({low:30000,auto:15000,high:10000})[options.profile]||15000;
   async function poll(){
     let result=null;
-    const readers=sources(u,name,signal,options.radioIcy&&options.profile!=='low',quality==='low');
+    const readers=sources(u,name,signal,options.radioIcy!==false,quality==='low');
     let icy=false;
     for(const read of readers){
       icy=read.icy;
@@ -187,7 +187,7 @@ function start(url,name,options,change){
     if(signal.aborted)return;
     show(result||null);
     misses=result?0:Math.min(4,misses+1);
-    let wait=Math.max(period,icy?30000:0,misses?30000*2**misses:0);
+    let wait=Math.max(period,icy?(options.profile==='low'?60000:30000):0,misses?30000*2**misses:0);
     // si la emisora dice cuándo empezó la canción y cuánto dura, se pregunta justo al acabar (y, si aún no ha cambiado, cada 4 s un rato)
     if(result?.start&&result?.dur){
       const left=result.start+result.dur-Date.now();

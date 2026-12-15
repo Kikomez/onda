@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.6.9',FECHA='2026-12-15';
-const NOVEDADES='Mejoras internas.';
+const VERSION='2.7.0',FECHA='2026-12-15';
+const NOVEDADES='Nuevo modo Zapping: tus 6 emisoras favoritas principales en una pantalla, con la canción y la carátula de cada una, para cambiar rápidamente entre ellas. Está en el icono nuevo de la cabecera y en Mi Onda. Además, la canción y la carátula de la radio se muestran siempre que se pueden saber.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -12,7 +12,7 @@ const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null
   set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
 // La pantalla (index.html) y este código tienen que ser de la misma versión. Si no lo son (p. ej. la pantalla salió de la copia
 // guardada porque internet tardó), se quita la pantalla vieja de la copia y se recarga una vez.
-const BUILD='2609';
+const BUILD='2700';
 (()=>{const m=document.querySelector('meta[name="onda-build"]')?.content;
   if(m===BUILD){sessionStorage.removeItem('onda.rl');return}
   if(sessionStorage.getItem('onda.rl'))return;sessionStorage.setItem('onda.rl','1');
@@ -43,9 +43,9 @@ const fmtMB=b=>b>=1e9?(b/1e9).toFixed(1).replace('.',',')+' GB':Math.max(1,Math.
 const SILENT='data:audio/wav;base64,UklGRjQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YRAAAAAAAAAAAAAAAAAAAAAAAAAA';
 
 /* ---------- registro de reproducción: los últimos sucesos del reproductor, para entender fallos que sólo pasan en el teléfono
-   (por ejemplo, con la pantalla bloqueada). APAGADO por defecto: sólo guarda algo si se activa a mano en Ajustes, como mucho
-   los últimos 150 sucesos, y se apaga y se borra solo a las 24 horas. Nunca sale del dispositivo. ---------- */
-const EV_MAX=150,EV_HOURS=24;
+   (por ejemplo, con la pantalla bloqueada), y lo que toca el usuario. APAGADO por defecto: sólo guarda algo si se activa a mano en
+   Ajustes, como mucho los últimos 600 sucesos, y se apaga y se borra solo a las 24 horas. Nunca sale del dispositivo. ---------- */
+const EV_MAX=600,EV_HOURS=24;
 let evlog=null;
 const evOn=()=>{const t=+localStorage.getItem('onda.evlogOn')||0;if(t&&Date.now()-t<EV_HOURS*36e5)return true;if(t)evSet(false);return false};
 function evSet(on){try{if(on)localStorage.setItem('onda.evlogOn',String(Date.now()));else{localStorage.removeItem('onda.evlogOn');localStorage.removeItem('onda.evlog');evlog=[]}}catch{}}
@@ -55,11 +55,20 @@ function logEv(m,d){
     evlog.push([Date.now(),(String(m)+(d!=null&&d!==''?' · '+d:'')).slice(0,120),document.visibilityState[0]]);if(evlog.length>EV_MAX)evlog.splice(0,evlog.length-EV_MAX);
     localStorage.setItem('onda.evlog',JSON.stringify(evlog))}catch{}
 }
+// lo que toca el usuario: el nombre del botón o enlace (nunca lo que escribe en un campo)
+document.addEventListener('click',e=>{
+  if(!evOn())return;
+  const b=e.target.closest('button,a,[role=button],summary,[data-i],[data-snd],[data-fx],[data-letra]');if(!b)return;
+  const lab=(b.getAttribute('aria-label')||b.title||b.textContent||'').replace(/\s+/g,' ').trim().slice(0,50)||b.id||b.className;
+  logEv('toca',(b.closest('[role=dialog],dialog,.car,.zap,#deck,#clasica,#casete,#reloj,#letra')?.id?b.closest('[role=dialog],dialog,.car,.zap,#deck,#clasica,#casete,#reloj,#letra').id+': ':'')+lab);
+},true);
 evOn();if(!localStorage.getItem('onda.evlogOn'))try{localStorage.removeItem('onda.evlog')}catch{}   // lo que guardaron las versiones 2.3.4 y 2.3.5 se borra
 document.addEventListener('visibilitychange',()=>logEv('pantalla',document.visibilityState==='visible'?'visible':'oculta'));
 
 /* ---------- estado que comparten el reproductor y los efectos ---------- */
 const settings={metadata:true,adMode:'music',adMin:'3',adSound:'lluvia',adAuto:true,adEpFrom:'fixed',adEpAt:0,radioCatalog:true,radioIcy:true,profile:'auto',artQuality:'high',clean:true,imgMB:150,podMB:500,fileMB:0,episodes:15,trackCount:50,recentCount:20,...store.get('options',{})};
+// títulos y carátulas, siempre que se puedan saber (desde la 2.7.0 no se pueden apagar)
+settings.metadata=settings.radioCatalog=settings.radioIcy=true;if(settings.artQuality==='off')settings.artQuality='auto';
 if(isIOS)document.documentElement.classList.add('ios');
 let streamUrl='',streamsFor=[],bands=[],eq10=[],preGain,panner,compressor,returnRadio;
 const S={hue:212,on:false,t:0,ph:0,kick:0,lv:0,bins:new Float32Array(64),beat:false,real:false,spin:0,spinV:0,
@@ -178,7 +187,7 @@ function render(){
   $('#recList').innerHTML=rv.map((it,i)=>row(it,i,'rec')).join('');
   $('#favHead').innerHTML=`<h2>Favoritas</h2>${favs.length>1?`<button class="lnk" data-ord="1">${favOrder?'Hecho':'Ordenar'}</button>`:''}`;
   $('#favList').innerHTML=favs.length?favs.map((it,i)=>row(it,i,'fav')).join(''):'<p class="empty">Aún no tienes favoritas. Busca en «Emisoras» y pulsa el corazón de las que quieras tener aquí.</p>';
-  paintCar();
+  paintCar();try{paintZap()}catch{}
   $('#fileList').innerHTML=lists.files.map((it,i)=>row(it,i,'files')).join('');
   const fs=lists.files.reduce((a,f)=>a+(f.size||0),0);
   $('#fileInfo').innerHTML=lists.files.length?`<span>${lists.files.length} canci${lists.files.length>1?'ones':'ón'} · ${fmtMB(fs)} en este dispositivo</span><button class="lnk" id="filesClear">${clearArm?'¿Seguro? Toca otra vez':'Quitar todas'}</button>`:'';
@@ -453,6 +462,7 @@ setInterval(()=>{
 
 let progFlag=false;
 function begin(it,at){
+  logEv('elige',`${kindOf(it)}${it._ad?' (anuncios)':it._prog?' (programación)':''} · ${it.name}`);
   if(!it._ad){adReturn=null;stopAdWatch()}
   const viaProg=progFlag;progFlag=false;if(!viaProg&&it!==cur)window.OndaProg?.onManual(it);
   saveCur();stop();
@@ -1776,8 +1786,9 @@ window.OndaCasete?.init(S,{
 });
 
 /* ================= MODO MESILLA Y ESCRITORIO ================= */
-// en pruebas: el logo abre el zapping de las 6 emisoras principales
+/* ================= ZAPPING: las 6 emisoras principales, con lo que suena en cada una ================= */
 window.OndaZap?.init({
+  log:m=>logEv('zapping',m),
   stations:()=>presets().filter(x=>x&&kindOf(x)==='radio').slice(0,6).map(unprog),
   cur:()=>cur,settings:()=>settings,hue:n=>hueOf(n),msg:t=>msg(t),
   stopMain:()=>{if(reconT!=null)cancelReconnect();if(adReturn){adReturn=null;stopAdWatch()}if(audio&&!audio.paused){wantPlay=false;stop();setState(false,'En pausa')}},
@@ -1787,7 +1798,17 @@ window.OndaZap?.init({
   play:(st,o)=>{handover=o?.handover?Date.now()+15000:0;begin(st)},
   isPlaying:()=>playing,
 });
-$('.brand')?.addEventListener('click',()=>window.OndaZap?.show());
+function zapStations(){return presets().filter(x=>x&&kindOf(x)==='radio')}
+// el icono y la tarjeta, sólo con al menos 2 emisoras favoritas
+function paintZap(){
+  const ok=!!window.OndaZap&&zapStations().length>=2;
+  if($('#zapBtn'))$('#zapBtn').hidden=!ok;
+  const box=$('#zapCard');if(!box)return;
+  box.innerHTML=ok?`<div class="pcard"><i class="plogo" style="width:52px;height:52px;background:linear-gradient(140deg,#3a2a6b,#0e1220);color:#fff">${$('#zapBtn').innerHTML}</i><div><b>Zapping</b><span>Tus ${Math.min(6,zapStations().length)} emisoras principales en una pantalla, con lo que suena en cada una. Toca una y cambia al instante.</span></div><div class="pbtns"><button class="pill on" data-zap="1">Abrir el zapping</button></div></div>`:'';
+}
+$('#zapBtn')?.addEventListener('click',e=>{e.stopPropagation();window.OndaZap?.show()});
+$('#pMine')?.addEventListener('click',e=>{if(e.target.closest('[data-zap]'))window.OndaZap?.show()});
+paintZap();
 window.OndaReloj?.init({
   opt:k=>settings[k],setOpt:(k,v)=>{settings[k]=v;store.set('options',settings)},theme:()=>paintTheme(),
   toggle:()=>toggle(),playing:()=>playing,
@@ -1907,7 +1928,7 @@ function saveOptions(){
   store.set('options',settings);tune();
   document.documentElement.dataset.look=settings.style||'onda';
   $('#car').classList.toggle('day',settings.carTheme==='day'||(!['day','night'].includes(settings.carTheme)&&matchMedia('(prefers-color-scheme:light)').matches));
-  applyFx();paintCar();window.OndaLetra?.changed();if($('#adsBtn'))paintActs();
+  applyFx();paintCar();try{paintZap()}catch{}window.OndaLetra?.changed();if($('#adsBtn'))paintActs();
 }
 const httpsURL=v=>{const u=new URL(v);if(u.protocol!=='https:'||u.username||u.password)throw Error('Usa un enlace HTTPS válido.');return u.href};
 async function getText(url){
@@ -2131,11 +2152,10 @@ async function spacePanel(clear=false){
 }
 function profileInfo(){
   $('#profileInfo').textContent=({
-    low:'Señal de menor consumo. Consulta qué suena cada 30 s (y al acabar cada canción, si la emisora dice cuánto dura). Se suspenden ICY y las descargas automáticas.',
+    low:'Señal de menor consumo. Consulta qué suena cada 30 s (y al acabar cada canción, si la emisora dice cuánto dura). Lee el nombre dentro del audio como mucho cada 60 s y se suspenden las descargas automáticas.',
     auto:'Señal original. Consulta qué suena cada 15 s (y al acabar cada canción, si la emisora dice cuánto dura). ICY como máximo cada 30 s, y descargas según tus preferencias.',
     high:'Señal de mayor calidad. Consulta qué suena cada 10 s (y al acabar cada canción, si la emisora dice cuánto dura). ICY como máximo cada 30 s.'
   })[settings.profile];
-  $('[data-key="radioIcy"]').disabled=settings.profile==='low';
 }
 
 function initOptions(){
@@ -2209,14 +2229,13 @@ function initOptions(){
   };
   dialog.onchange=e=>{
     const k=e.target.dataset.key;if(!k)return;
-    settings[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;saveOptions();
+    settings[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;saveOptions();logEv('ajuste',k+' = '+settings[k]);
     if(k==='adMode'||k==='adEpFrom')paintAdOpts();
     if(k==='profile'){
       settings.quality=settings.profile;
       $('[data-key="quality"]').value=settings.quality;
       settings.artQuality=settings.profile;
       $('[data-key="artQuality"]').value=settings.artQuality;
-      $('[data-key="radioIcy"]').checked=settings.radioIcy;
       if(settings.profile==='low')for(const [id,st] of dlRun)if(st.auto&&st.wait)dlRun.delete(id);
       saveOptions();profileInfo();
     }
