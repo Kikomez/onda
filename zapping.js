@@ -36,6 +36,10 @@ function startMuted(s,why){
   s.m=el;s.mode='muted';s.why=why;watchEl(s,el);paint();
   el.play().then(()=>ev(`${s.name}: sonando en silencio (${why})`),e=>{ev(`${s.name}: no deja sonar en silencio (${e.name}) → normal`);if(s.m===el){s.m=null;s.mode='normal';paint()}});
 }
+function reconnectMuted(s,loud){
+  const el=s.m;if(!el)return;el._ours=true;el.muted=!loud;el.src=s.url;el._moveAt=0;   // dirección de nuevo = conexión nueva
+  el.play().then(()=>ev(`${s.name}: reconectada${loud?'':' en silencio'}`),e=>ev(`${s.name}: no se pudo reconectar (${e.name})`));
+}
 async function receive(s){
   if(!/^https:/i.test(s.url)){s.mode='normal';paint();return}
   if(!MS||silentOnly(s.url)){startMuted(s,MS?'Triton':'sin lectura');return}   // sin esperar: dentro del toque de «Seguir»
@@ -84,14 +88,17 @@ function degrade(s){
 function ahead(s){try{const b=s.a.buffered;return b.length?b.end(b.length-1)-b.start(0):0}catch{return 0}}
 
 // lo que le pasa a cada reproductor; si el iPhone para la emisora elegida sin que lo pida nadie, se intenta retomar una vez
+// un reproductor «vivo» es el que avanza: no basta con que diga que suena (con la pantalla bloqueada se queda colgado)
+function alive(el){return !!el&&!el.paused&&el._moveAt&&Date.now()-el._moveAt<3000}
 function watchEl(s,el){
+  el.addEventListener('timeupdate',()=>{if(el.currentTime!==el._lastT){el._lastT=el.currentTime;el._moveAt=Date.now()}});
   for(const t of ['waiting','stalled','ended','error'])el.addEventListener(t,()=>{if(sel===s)ev(`${s.name}: ${t}`)});
   el.addEventListener('pause',()=>{
     if(el._ours){el._ours=false;return}
     if(!on)return;
     if(el===s.m&&sel!==s){   // una silenciada que el iPhone ha parado: se apunta y se vuelve a poner
       s.mPauses=(s.mPauses||0)+1;ev(`${s.name}: el iPhone paró la silenciada${document.hidden?' (pantalla bloqueada)':''}`);
-      setTimeout(()=>{if(on&&s.m===el&&el.paused&&sel!==s)el.play().catch(()=>{})},1500);return}
+      if(!document.hidden)setTimeout(()=>{if(on&&s.m===el&&el.paused&&sel!==s)el.play().catch(()=>{})},1500);return}   // bloqueada: al volver
     if(sel!==s)return;
     ev(`${s.name}: parada sin pedirla${document.hidden?' (pantalla bloqueada)':''}`);
     if(!el._retried){el._retried=true;setTimeout(()=>{if(sel===s&&on&&el.paused)el.play().then(()=>ev(`${s.name}: retomada`),e=>ev(`${s.name}: no se pudo retomar (${e.name})`))},400)}
@@ -117,7 +124,7 @@ function gainFor(s,el){
 }
 function ramp(g,to){const n=ctx.currentTime;g.gain.cancelScheduledValues(n);g.gain.setValueAtTime(g.gain.value,n);g.gain.linearRampToValueAtTime(to,n+FADE)}
 async function tune(s){
-  if(sel===s&&sel.el&&!sel.el.paused)return;
+  if(sel===s&&alive(sel.el))return;   // ya suena y avanza; si está colgada, se vuelve a poner
   if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)try{ctx=new AC();ctx.onstatechange=()=>{ev('mezclador: '+ctx.state);if(on&&ctx.state!=='running'&&ctx.state!=='closed'&&sel?.el&&!sel.el.paused)ctx.resume().catch(()=>{})}}catch{}}
   if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{});
   const prev=sel;sel=s;s.tuning=Date.now();s.ms=null;paint();
@@ -126,7 +133,9 @@ async function tune(s){
   const start=performance.now();
   if(s.mode==='muted'&&s.m){
     // ya suena: basta con quitarle el silencio
-    el=s.m;s.el=el;el.muted=false;
+    el=s.m;s.el=el;
+    if(!alive(el)&&(el.paused||el._moveAt)){reconnectMuted(s,true);el.addEventListener('playing',()=>{s.ms=Math.round(performance.now()-start);s.tuning=0;times.push({n:s.name,ms:s.ms,m:'muted'});ev(`→ ${s.name} en ${s.ms} ms (reconectada)`);paint()},{once:true});leave(prev,s);session();paint();return}
+    el.muted=false;
     if(!el.paused&&el.readyState>=3){s.ms=Math.round(performance.now()-start);s.tuning=0;times.push({n:s.name,ms:s.ms,m:'muted'});ev(`→ ${s.name} en ${s.ms} ms (en silencio)`)}
     else{el.addEventListener('playing',()=>{s.ms=Math.round(performance.now()-start);s.tuning=0;times.push({n:s.name,ms:s.ms,m:'muted'});ev(`→ ${s.name} en ${s.ms} ms (en silencio, estaba parada)`);paint()},{once:true});el.play().catch(e=>ev(`${s.name}: no arranca (${e.name})`))}
     leave(prev,s);session();paint();return;
@@ -201,7 +210,16 @@ function show(){
   const net=navigator.connection?.type;
   if(net==='wifi'||net==='ethernet')full();else $('#zAsk').hidden=false;
 }
-function vis(){ev(document.hidden?'pantalla bloqueada o en segundo plano':'de vuelta')}
+function vis(){
+  if(document.hidden){ev('pantalla bloqueada o en segundo plano');return}
+  ev('de vuelta: '+list.map(s=>{const el=s===sel?s.el:(s.m||s.a);return `${s.name} ${!el?'—':alive(el)?'avanza':el.paused?'parada':'colgada'}`}).join(' · '));
+  if(!on)return;
+  // lo que se quedó parado o colgado se vuelve a conectar: las silenciadas, en silencio; la elegida, sonando
+  setTimeout(()=>{if(!on||document.hidden)return;for(const s of list){
+    if(s.m&&!alive(s.m))reconnectMuted(s,sel===s&&s.el===s.m);
+    else if(s===sel&&s.el&&s.el===s.a&&!alive(s.a)){try{const b=s.a.buffered;if(b.length)s.a.currentTime=Math.max(b.start(b.length-1),b.end(b.length-1)-3)}catch{}s.a.play().then(()=>ev(`${s.name}: retomada al volver`),e=>ev(`${s.name}: no se retomó (${e.name})`))}
+  }},1200);
+}
 function full(){$('#zAsk').hidden=true;if(on)for(const s of list)receive(s)}
 function lite(){$('#zAsk').hidden=true;for(const s of list)s.mode='normal';paint()}
 function drop(el){if(!el)return;el._ours=true;el.pause();try{if(el.src.startsWith('blob:'))URL.revokeObjectURL(el.src)}catch{}el.removeAttribute('src');try{el.load()}catch{}}

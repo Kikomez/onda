@@ -32,6 +32,10 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.6.8 (15-12-2026)
+
+- Pruebas.
+
 ## Onda 2.6.7 (15-12-2026)
 
 - Pruebas.
