@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.6.4',FECHA='2026-12-15';
+const VERSION='2.6.5',FECHA='2026-12-15';
 const NOVEDADES='Mejoras internas.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
@@ -12,7 +12,7 @@ const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null
   set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
 // La pantalla (index.html) y este código tienen que ser de la misma versión. Si no lo son (p. ej. la pantalla salió de la copia
 // guardada porque internet tardó), se quita la pantalla vieja de la copia y se recarga una vez.
-const BUILD='2604';
+const BUILD='2605';
 (()=>{const m=document.querySelector('meta[name="onda-build"]')?.content;
   if(m===BUILD){sessionStorage.removeItem('onda.rl');return}
   if(sessionStorage.getItem('onda.rl'))return;sessionStorage.setItem('onda.rl','1');
@@ -310,7 +310,7 @@ function setMode(k){
   msHandlers(k);
 }
 function msHandlers(k){
-  if(!('mediaSession' in navigator))return;
+  if(!('mediaSession' in navigator)||window.OndaZap?.active())return;   // con el zapping abierto, las órdenes son suyas
   const ms=navigator.mediaSession,set=(a,f)=>{try{ms.setActionHandler(a,f)}catch{}};
   const seekto=e=>{if(audio&&isFinite(audio.duration)){audio.currentTime=e.seekTime;posState(true)}};
   set('play',()=>{logEv('sistema: play');if(playing)return;
@@ -484,6 +484,7 @@ function begin(it,at){
 }
 function playAt(list,i){const it=list[i];if(!it)return;queue=list;qi=i;begin(it)}
 function toggle(){
+  if(window.OndaZap?.active()){window.OndaZap.remote('toggle');return}
   if(!cur){const l=carOn?presets().filter(Boolean):favs.length?favs:lists.radio;if(l.length)playAt(l,0);return}
   ctx?.resume();
   if(reconT!=null){cancelReconnect();return}
@@ -496,6 +497,7 @@ function toggle(){
   }else audio.pause();
 }
 function step(d){
+  if(window.OndaZap?.active()){window.OndaZap.remote(d>0?'next':'prev');return}
   if(window.OndaProg?.step(d))return;
   if(carOn&&kindOf(cur)==='radio'){
     const stations=presets().filter(Boolean),i=stations.findIndex(x=>x.id===cur?.id);
@@ -1776,7 +1778,10 @@ window.OndaCasete?.init(S,{
 window.OndaZap?.init({
   stations:()=>presets().filter(x=>x&&kindOf(x)==='radio').slice(0,6).map(unprog),
   cur:()=>cur,isPlaying:()=>playing,settings:()=>settings,hue:n=>hueOf(n),msg:t=>msg(t),
-  stopMain:()=>{if(reconT!=null)cancelReconnect();if(audio&&!audio.paused){wantPlay=false;stop();setState(false,'En pausa')}},
+  stopMain:()=>{if(reconT!=null)cancelReconnect();if(adReturn){adReturn=null;stopAdWatch()}if(audio&&!audio.paused){wantPlay=false;stop();setState(false,'En pausa')}},
+  // mientras está abierto, Onda no arranca nada por su cuenta: sin salto de anuncios en curso y con la programación en pausa
+  hold:()=>{if(adReturn){adReturn=null;stopAdWatch();paintActs()}window.OndaProg?.onManual?.({})},
+  release:()=>{msHandlers(kindOf(cur))},
   play:st=>begin(st),
 });
 $('.brand')?.addEventListener('click',()=>window.OndaZap?.show());
