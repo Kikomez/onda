@@ -32,6 +32,11 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.6.2 (15-12-2026)
+
+- **Página de prueba del Zapping** en `prueba-zapping/` (no enlazada desde la app y fuera de la copia sin conexión): comprueba en el teléfono si se pueden recibir varias emisoras a la vez sin reproducirlas, cambiar de una a otra desde lo ya recibido (midiendo los milisegundos) y hacer un fundido de 1,5 s, y qué pasa con la pantalla bloqueada. Lee las favoritas principales de Onda sin cambiarlas. Si el Zapping no sale adelante, se elimina.
+- La app no cambia.
+
 ## Onda 2.6.1 (13-12-2026)
 
 - **La espera de la canción, según cómo informa cada emisora.** Desde la 2.5.6, Onda esperaba en todas lo que el reproductor tiene guardado por delante (en el iPhone, unos 10 s) antes de cambiar la canción y la carátula. En las emisoras que avisan al momento por una conexión abierta (Kiss FM), su aviso ya va a la vez que el audio, y esa espera lo retrasaba: ahora se muestra sin espera, como antes de la 2.5.6.

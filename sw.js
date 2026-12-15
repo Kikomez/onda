@@ -5,8 +5,8 @@
 //
 // CADA ACTUALIZACIÓN PUBLICADA lleva versión y fecha nuevas (ver README, «Publicar una versión»):
 //   app.js → VERSION y FECHA · index.html → ?v= de los recursos · aquí → APP y los ?v= de SHELL.
-const APP='onda-app-v2601',IMG='onda-img-v2';
-const SHELL=['./','icons/monochrome-512.png','index.html','music.js?v=2601','app.js?v=2601','fx.js?v=2601','tags.js?v=2601','deck.js?v=2601','clasica.js?v=2601','casete.js?v=2601','letra.js?v=2601','sonidos.js?v=2601','reloj.js?v=2601','programa.js?v=2601','preferences.css?v=2601','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const APP='onda-app-v2602',IMG='onda-img-v2';
+const SHELL=['./','icons/monochrome-512.png','index.html','music.js?v=2602','app.js?v=2602','fx.js?v=2602','tags.js?v=2602','deck.js?v=2602','clasica.js?v=2602','casete.js?v=2602','letra.js?v=2602','sonidos.js?v=2602','reloj.js?v=2602','programa.js?v=2602','preferences.css?v=2602','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 for(const id of ['original','claro','oscuro','oled','glass','retro']){
   for(const size of [32,192])SHELL.push('icons/'+id+'/logo-'+size+'.png');
   if(id!=='original')SHELL.push('manifest-'+id+'.webmanifest');
