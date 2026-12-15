@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.6.5',FECHA='2026-12-15';
+const VERSION='2.6.6',FECHA='2026-12-15';
 const NOVEDADES='Mejoras internas.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
@@ -12,7 +12,7 @@ const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null
   set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
 // La pantalla (index.html) y este código tienen que ser de la misma versión. Si no lo son (p. ej. la pantalla salió de la copia
 // guardada porque internet tardó), se quita la pantalla vieja de la copia y se recarga una vez.
-const BUILD='2605';
+const BUILD='2606';
 (()=>{const m=document.querySelector('meta[name="onda-build"]')?.content;
   if(m===BUILD){sessionStorage.removeItem('onda.rl');return}
   if(sessionStorage.getItem('onda.rl'))return;sessionStorage.setItem('onda.rl','1');

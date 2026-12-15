@@ -53,10 +53,28 @@ async function receive(s){
     let why='fin';
     try{const reader=r.res.body.getReader();for(;;){const {done,value}=await reader.read();if(done)break;tries=0;bytes+=value.length;s.bytes=(s.bytes||0)+value.length;s.got=Date.now();queue.push(value);if(queue.length>200){queue.splice(0,100);ev(`${s.name}: se tiraron datos (no daba tiempo a guardarlos)`)}pump()}}catch(e){why=e.name}
     if(!on||s.a!==a)break;
-    s.cuts=(s.cuts||0)+1;s.life=(s.life||0)+(Date.now()-s.connAt);if(s.cuts<=3)ev(`${s.name}: conexión cortada tras ${Math.round((Date.now()-s.connAt)/1000)} s (${why})`);if(++tries>5){s.mode='cut';paint();break}
+    const life=Date.now()-s.connAt;
+    s.cuts=(s.cuts||0)+1;s.life=(s.life||0)+life;if(s.cuts<=3)ev(`${s.name}: conexión cortada tras ${Math.round(life/1000)} s (${why})`);
+    // una emisora que corta cada pocos segundos no sirve para recibirla por adelantado (sonaría a saltos): pasa a la conexión normal
+    s.short=life<5000?(s.short||0)+1:0;
+    if(s.short>=3){degrade(s);break}if(++tries>5){s.mode='cut';paint();break}
     await new Promise(ok=>setTimeout(ok,1500*tries));
     try{r=await open(s);if(!r.mime){s.mode='cut';paint();break}}catch{}
   }
+}
+function degrade(s){
+  ev(`${s.name}: corta la conexión cada pocos segundos → conexión normal`);
+  const a=s.a,wasOn=sel===s&&s.el===a&&a&&!a.paused;
+  s.ctrl?.abort();s.mode='normal';s.degraded=true;s.a=null;
+  if(a){const old=a.src;
+    if(wasOn){
+      // si era la que sonaba, el mismo reproductor (ya autorizado y con su fundido) pasa a la conexión normal, sin tocar nada
+      a.crossOrigin='anonymous';a._ours=true;a.src=s.url;s.plain=a;s.el=a;
+      a.play().then(()=>ev(`${s.name}: sigue con la conexión normal`),e=>ev(`${s.name}: no siguió (${e.name})`));
+    }else{stopEl(a);a.removeAttribute('src');try{a.load()}catch{}}
+    try{URL.revokeObjectURL(old)}catch{}
+  }
+  paint();
 }
 function ahead(s){try{const b=s.a.buffered;return b.length?b.end(b.length-1)-b.start(0):0}catch{return 0}}
 
@@ -128,7 +146,7 @@ function paint(){
   if(!on)return;
   $('#zList').innerHTML=list.map((s,i)=>{
     const t=s.track,song=s.ad?'Publicidad':t?[t.title,t.artist].filter(Boolean).join(' · '):'';
-    const st=sel===s&&s.tuning?'sintonizando…':sel===s&&s.ms!=null?`${s.mode==='instant'?'al instante':'normal'} · ${s.ms} ms`:{instant:`al instante · ${Math.round(ahead(s))} s`,normal:'normal',cut:'cortada',wait:'conectando…'}[s.mode]||'';
+    const st=sel===s&&s.tuning?'sintonizando…':sel===s&&s.ms!=null?`${s.mode==='instant'?'al instante':'normal'} · ${s.ms} ms`:{instant:`al instante · ${Math.round(ahead(s))} s`,normal:s.degraded?'normal · cortaba':'normal',cut:'cortada',wait:'conectando…'}[s.mode]||'';
     const art=t?.art?`<img src="${esc(t.art)}" alt="" referrerpolicy="no-referrer">`:s.logo?`<img src="${esc(s.logo)}" alt="" referrerpolicy="no-referrer">`:`<span>${esc(initials(s.name))}</span>`;
     return `<button class="zb${sel===s?' cur':''}${s.tuning?' tun':''}" data-i="${i}" style="--zh:${s.hue}"><i class="zArt">${art}</i><span class="zT"><b>${esc(s.name)}</b><small>${esc(song||'Sin datos de la canción')}</small></span><em class="zSt ${s.mode}">${esc(st)}</em></button>`;
   }).join('');
@@ -138,7 +156,7 @@ function paint(){
 function report(){
   const mins=((Date.now()-t0)/60000).toFixed(1);
   return [`Zapping · ${navigator.userAgent.match(/OS [\d_]+/)?.[0]?.replace(/_/g,'.')||navigator.platform} · ${MS===window.ManagedMediaSource?'ManagedMediaSource':MS?'MediaSource':'sin MediaSource'} · ${mins} min · ${(bytes/1e6).toFixed(1)} MB`,
-    ...list.map(s=>`${s.name}: ${s.mode}${s.track?' · con canción':s.ad?' · publicidad':' · sin canción'}${s.mode==='instant'?` · ${Math.round(ahead(s))} s guardados · ${Math.round((s.bytes||0)*8/1000/Math.max(1,(Date.now()-t0)/1000))} kbps`:''}${s.cuts?` · ${s.cuts} reconexiones (cada ${Math.round((s.life||0)/s.cuts/1000)} s)`:''}`),
+    ...list.map(s=>`${s.name}: ${s.mode}${s.degraded?' (cortaba cada pocos segundos)':''}${s.track?' · con canción':s.ad?' · publicidad':' · sin canción'}${s.mode==='instant'?` · ${Math.round(ahead(s))} s guardados · ${Math.round((s.bytes||0)*8/1000/Math.max(1,(Date.now()-t0)/1000))} kbps`:''}${s.cuts?` · ${s.cuts} reconexiones (cada ${Math.round((s.life||0)/s.cuts/1000)} s)`:''}`),
     'Cambios: '+times.map(x=>`${x.n} ${x.ms} ms (${x.m==='instant'?'al instante':'normal'})`).join(' · '),
     'Mezclador: '+(ctx?ctx.state:'sin usar'),
     'Registro:',...evs.slice(-40)].join('\n');
