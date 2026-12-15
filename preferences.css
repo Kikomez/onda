@@ -69,6 +69,7 @@ html[data-look=oled]{color-scheme:dark;--bg:black;--glass:black;--ink:white}
 /* cargando: el botón gira mientras conecta */
 .play,.carPlay,#miniPlay{position:relative}
 .busy .play::after,.busy #carPlay::after,.busy #miniPlay::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:3px solid transparent;border-top-color:var(--c1);border-right-color:var(--c1);animation:spin .85s linear infinite;pointer-events:none}
+.handover .play::after,.handover #carPlay::after,.handover #miniPlay::after{display:none}
 .busy #carPlay::after{inset:6px;border-radius:24px;border-top-color:currentColor;border-right-color:currentColor;opacity:.7}
 @keyframes spin{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.busy .play::after,.busy #carPlay::after,.busy #miniPlay::after{animation-duration:2.4s}.pull svg{animation:none}}

@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.7.0',FECHA='2026-12-15';
+const VERSION='2.7.1',FECHA='2026-12-15';
 const NOVEDADES='Nuevo modo Zapping: tus 6 emisoras favoritas principales en una pantalla, con la canción y la carátula de cada una, para cambiar rápidamente entre ellas. Está en el icono nuevo de la cabecera y en Mi Onda. Además, la canción y la carátula de la radio se muestran siempre que se pueden saber.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
@@ -12,7 +12,7 @@ const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null
   set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
 // La pantalla (index.html) y este código tienen que ser de la misma versión. Si no lo son (p. ej. la pantalla salió de la copia
 // guardada porque internet tardó), se quita la pantalla vieja de la copia y se recarga una vez.
-const BUILD='2700';
+const BUILD='2701';
 (()=>{const m=document.querySelector('meta[name="onda-build"]')?.content;
   if(m===BUILD){sessionStorage.removeItem('onda.rl');return}
   if(sessionStorage.getItem('onda.rl'))return;sessionStorage.setItem('onda.rl','1');
@@ -291,7 +291,8 @@ const rate=()=>kindOf(cur)==='radio'?1:kindOf(cur)==='pod'&&podSet(cur.pid).spee
 // mientras conecta o carga: el botón muestra «pausa» (tocar detiene) y un anillo que gira
 let handover=0;   // relevo desde el zapping: la emisora ya suena por allí mientras Onda conecta, así que no se enseña «Conectando…»
 function setBusy(on){
-  if(on&&handover>Date.now()){document.body.classList.remove('busy');$('#liveTx').textContent='En directo';return}
+  // en el relevo desde el zapping la emisora ya suena: se conecta de verdad (botón de pausa que funciona), pero sin el círculo y con «En directo»
+  const ho=on&&handover>Date.now();document.body.classList.toggle('handover',ho);if(ho)$('#liveTx').textContent='En directo';
   document.body.classList.toggle('busy',on);
   if(on){const ic='<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';$('#playIco').innerHTML=ic;$('#play').setAttribute('aria-label','Detener');
     $('#miniPlay').innerHTML=`<svg viewBox="0 0 24 24">${ic}</svg>`}
@@ -500,7 +501,7 @@ function toggle(){
   if(!cur){const l=carOn?presets().filter(Boolean):favs.length?favs:lists.radio;if(l.length)playAt(l,0);return}
   ctx?.resume();
   if(reconT!=null){cancelReconnect();return}
-  if(document.body.classList.contains('busy')&&audio){wantPlay=false;stop();setState(false,'En pausa');return}
+  if(document.body.classList.contains('busy')&&audio){window.OndaZap?.dropKeep?.();wantPlay=false;stop();setState(false,'En pausa');return}   // en el relevo, también lo que sonaba desde el zapping
   if(!audio||!audio.src||audio._finished||audio.error){begin(cur,kindOf(cur)==='pod'?resumeAt(cur):0);return}
   if(audio.paused){
     wantPlay=true;
@@ -1795,7 +1796,8 @@ window.OndaZap?.init({
   // mientras está abierto, Onda no arranca nada por su cuenta: sin salto de anuncios en curso y con la programación en pausa
   hold:()=>{if(adReturn){adReturn=null;stopAdWatch();paintActs()}window.OndaProg?.onManual?.({})},
   release:()=>{msHandlers(kindOf(cur))},
-  play:(st,o)=>{handover=o?.handover?Date.now()+15000:0;begin(st)},
+  // al salir: la misma emisora, con la canción y la carátula que ya se sabían
+  play:(st,o)=>{handover=o?.handover?Date.now()+15000:0;begin(st);if(o?.track&&cur===st)try{displayTrack(o.track)}catch{}},
   isPlaying:()=>playing,
 });
 function zapStations(){return presets().filter(x=>x&&kindOf(x)==='radio')}

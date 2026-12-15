@@ -32,6 +32,10 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.1 (15-12-2026)
+
+- Zapping: al salir, la emisora sigue sonando sin corte, el botón queda en pausa (y funciona) y la canción y la carátula se ven al momento. Con «Solo la que suena», la parte de arriba queda limpia.
+
 ## Onda 2.7.0 (15-12-2026)
 
 Reúne lo probado en las versiones 2.6.2 a 2.6.9:

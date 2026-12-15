@@ -10,7 +10,7 @@
 const $=s=>document.querySelector(s);
 const MS=window.ManagedMediaSource||window.MediaSource;
 const FADE=1.5,KEEP=30;
-let api=null,on=false,list=[],sel=null,ctx=null,bytes=0,t0=0,times=[],evs=[];
+let api=null,on=false,list=[],sel=null,ctx=null,bytes=0,t0=0,times=[],evs=[],handEl=null,lite=false;
 // registro para el informe: qué pasa y en qué segundo
 function ev(m){evs.push(`${Math.round((Date.now()-t0)/1000)}s ${m}`);if(evs.length>60)evs.shift();api?.log?.(m)}   // también al registro de uso de Ajustes
 // la forma de cada emisora, recordada por su dirección
@@ -206,7 +206,7 @@ function paint(){
     }
   }
   const ins=list.filter(s=>s.mode==='instant'||s.mode==='muted').length,med=(()=>{const v=times.slice(-9).map(x=>x.ms).sort((a,b)=>a-b);return v.length?v[Math.floor(v.length/2)]+' ms':'—'})();
-  set($('#zInfo'),'textContent',`${ins} de ${list.length} al instante · ${(bytes/1e6).toFixed(1)} MB · cambio ${med}`);
+  set($('#zInfo'),'textContent',lite?'':`${ins} de ${list.length} al instante · ${(bytes/1e6).toFixed(1)} MB · cambio ${med}`);
 }
 function report(){
   const mins=((Date.now()-t0)/60000).toFixed(1);
@@ -221,7 +221,7 @@ function show(){
   if(on)return;
   const st=api.stations();
   if(!st.length){api.msg('Marca emisoras como favoritas para usar este modo.');return}
-  on=true;bytes=0;times=[];evs=[];t0=Date.now();sel=null;ev('abierto');
+  on=true;lite=false;bytes=0;times=[];evs=[];t0=Date.now();sel=null;ev('abierto');
   const cur=api.cur();
   list=st.map(x=>({name:x.name,url:x.url,logo:x.favicon||x.art||'',hue:api.hue(x.name),mode:'wait',station:x}));
   sel=list.find(s=>cur&&s.station.id===cur.id&&api.isPlaying())||null;
@@ -243,8 +243,8 @@ function vis(){
     else if(s===sel&&s.el&&s.el===s.a&&!alive(s.a)){try{const b=s.a.buffered;if(b.length)s.a.currentTime=Math.max(b.start(b.length-1),b.end(b.length-1)-3)}catch{}s.a.play().then(()=>ev(`${s.name}: retomada al volver`),e=>ev(`${s.name}: no se retomó (${e.name})`))}
   }},1200);
 }
-function full(){$('#zAsk').hidden=true;if(on)for(const s of list)receive(s)}
-function lite(){$('#zAsk').hidden=true;for(const s of list)s.mode='normal';paint()}
+function full(){lite=false;$('#zAsk').hidden=true;if(on)for(const s of list)receive(s)}
+function onlyCur(){lite=true;ev('solo la que suena');$('#zAsk').hidden=true;for(const s of list)s.mode='normal';paint()}
 function drop(el){if(!el)return;el._ours=true;el.pause();try{if(el.src.startsWith('blob:'))URL.revokeObjectURL(el.src)}catch{}el.removeAttribute('src');try{el.load()}catch{}}
 function close(){
   if(!on)return;
@@ -256,9 +256,11 @@ function close(){
   list=[];$('#zAsk').hidden=true;$('#zap').hidden=true;document.documentElement.classList.remove('zapOn');
   api.release();
   if(keep){
-    keepEl._ours=true;api.play(keep,{handover:true});
-    const t=Date.now(),iv=setInterval(()=>{if(api.isPlaying()||Date.now()-t>15000){clearInterval(iv);
-      if(keepEl._g&&ctx){ramp(keepEl._g,0);setTimeout(()=>drop(keepEl),FADE*1000+120)}else drop(keepEl)}},150);
+    keepEl._ours=true;handEl=keepEl;const track=sel.track;
+    api.play(keep,{handover:true,track});
+    const t=Date.now(),iv=setInterval(()=>{if(handEl!==keepEl){clearInterval(iv);return}
+      if(api.isPlaying()||Date.now()-t>15000){clearInterval(iv);api.log?.(api.isPlaying()?'relevo hecho':'relevo: Onda no llegó a sonar en 15 s');handEl=null;
+        if(keepEl._g&&ctx){ramp(keepEl._g,0);setTimeout(()=>drop(keepEl),FADE*1000+120)}else drop(keepEl)}},150);
   }
   sel=null;
 }
@@ -273,10 +275,11 @@ window.OndaZap={
       <button class="zGo" id="zFull">Seguir</button><button id="zLite">Solo la que suena</button><small>«Solo la que suena»: se ven las canciones de todas, pero cada cambio tarda lo normal.</small></div></div>`;
     document.body.append(box);
     $('#zX').addEventListener('click',close);
-    $('#zFull').addEventListener('click',full);$('#zLite').addEventListener('click',lite);
+    $('#zFull').addEventListener('click',full);$('#zLite').addEventListener('click',onlyCur);
     $('#zList').addEventListener('click',e=>{const b=e.target.closest('.zb');if(b)tune(list[+b.dataset.i])});
   },
   show,close,remote,
+  dropKeep(){if(handEl){api?.log?.('relevo cancelado');drop(handEl);handEl=null}},   // pausa durante el relevo: se para también lo del zapping
   active:()=>on,
 };
 })();
