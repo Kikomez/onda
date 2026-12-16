@@ -95,7 +95,7 @@ function build(){
     <div class="lyHead"><button class="lyBack" aria-label="Volver"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg></button><span class="lyArt" aria-hidden="true"></span><div><b id="lyT"></b><span id="lyS"></span></div></div>
     <div class="lyState"><span id="lyE"></span><em id="lyM"></em></div>
     <div class="lyBox" id="lyBox"><div class="lyBand" aria-hidden="true"></div><div class="lyTrack" id="lyTrack"></div><p class="lyMsg" id="lyMsg" hidden></p></div>
-    <div class="lySync"><button data-sync hidden>Sincronizar</button><button data-change hidden></button></div>
+    <div class="lySync"><button data-sync hidden aria-haspopup="dialog">Ajustar desfase</button><button data-change hidden></button></div>
     <div class="lyFoot"><span id="lyF"></span><button id="lyReset" hidden>Volver a lo estimado</button></div>
     <div class="lyToast" id="lyToast" role="status"></div>`;
   document.body.append(root);

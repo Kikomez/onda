@@ -446,8 +446,18 @@ html.driving #casete{visibility:hidden}
 #casete .csLy svg,#clasica .clLy svg{width:22px;height:22px;fill:currentColor}
 #casete:not(.land) .csLy,#clasica:not(.land) .clLy{right:auto;left:calc(max(12px,env(safe-area-inset-left)) + 112px)}
 /* 2.5.0 · botones bajo el título (letra, programas, anuncios) y sonidos */
-.nowActs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:10px}
-.nowActs .lyrBtn{margin:0}
+/* El orden visual coincide con el de lectura. Con tres acciones, la última se centra. */
+.nowActs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px;width:min(100%,340px)}
+.nowActs .lyrBtn{margin:0;justify-content:center;min-height:40px;min-width:0;max-width:100%;padding:7px 8px;gap:5px;font-size:.8125rem;line-height:1.25;overflow-wrap:anywhere}
+.nowActs .lyrBtn svg{width:15px;height:15px;flex:none}
+.nowActs .lyrBtn:nth-child(odd of :not([hidden])){flex-basis:calc(43% - 3px)}
+.nowActs .lyrBtn:nth-child(even of :not([hidden])){flex-basis:calc(57% - 3px)}
+.nowActs .lyrBtn:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])){flex-basis:auto;padding-inline:16px}
+.nowActs [data-sync]:nth-child(1 of :not([hidden])):not(:nth-last-child(1 of :not([hidden]))){flex-basis:calc(57% - 3px)}
+.nowActs [data-sync]:nth-child(1 of :not([hidden])) + #progsBtn{flex-basis:calc(43% - 3px)}
+.nowActs #progsBtn svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+@media(max-width:359px){.nowActs .lyrBtn{padding-inline:3px;gap:3px}}
+#adsBtn.on span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #adsBtn.on{background:var(--ink);color:var(--bg)}
 html.fx #adsBtn.on{background:#f3f5f9;color:#0b0d12}
 .sndc{display:block}
@@ -520,13 +530,7 @@ html.driving #reloj{visibility:hidden}
 #options .adAt input:not([type=checkbox]){width:4.6em;flex:0 0 4.6em;text-align:center;padding-inline:6px}
 #options .adAt #adTry{margin-left:auto;width:auto}
 .dlx.adx{margin-top:-6px}
-/* 2.5.8 · los botones bajo el título, en una sola línea (si no caben, se deslizan de lado) */
-.nowActs{flex-wrap:nowrap;justify-content:flex-start;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:0 2px}
-.nowActs::-webkit-scrollbar{display:none}
-.nowActs::before,.nowActs::after{content:'';margin:auto}
-.nowActs .lyrBtn{flex:none;white-space:nowrap;padding:6px 12px;font-size:.8125rem;gap:6px}
-.nowActs .lyrBtn svg{width:15px;height:15px}
-#adsBtn span{max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
 /* la barra del viaje, en una línea: lo que queda y la llegada a la izquierda, los bloques a la derecha */
 .tripBar:not([hidden]){display:flex;align-items:center;gap:12px;padding:8px 12px}
 .tripBar .tbtop{width:auto;flex:0 1 auto;min-width:0;justify-content:flex-start;gap:8px;white-space:nowrap}
@@ -598,6 +602,15 @@ html.zapOn body{overflow:hidden}
 #syncPanel [data-change]{width:100%}
 #syncPanel #syncDone{background:var(--ink);color:var(--bg);padding-inline:24px}
 .syncEnd{margin-bottom:0}
-.lySync{justify-content:center;flex-shrink:0}
+.lySync{justify-content:center;flex-shrink:0;flex-wrap:wrap}
 .lySync button{background:#ffffff20;color:#fff;font-size:.81rem}
 .lySync [data-change]{background:#f3f5f9;color:#0b0d12}
+
+/* Con las barras del navegador desplegadas, conservar el tamaño de los mandos. */
+@media (orientation:portrait) and (max-height:620px){
+  .player{padding-block:6px}
+  .player .stage{margin-block:0}
+  .player h1{margin-block:1px}
+  .player .nowActs{margin-top:4px}
+  .player .ctl{margin-block:4px}
+}

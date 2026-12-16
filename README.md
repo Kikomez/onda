@@ -32,6 +32,10 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.5 (16-12-2026)
+
+- Los cuatro botones del reproductor se reparten en dos filas. En pantallas bajas se reducen los espacios verticales para mantener visibles Favoritos y los demás mandos. «Sincronizar» pasa a llamarse «Ajustar desfase» en el reproductor y en la letra. El panel explica cómo corregir un cambio adelantado o tardío.
+
 ## Onda 2.7.4 (16-12-2026)
 
 - **Zapping**. Una emisora que responde tarde se queda en silencio si el cambio se canceló. La pausa cancela también los cambios en curso y funciona aunque la emisora inicial no esté entre las seis favoritas. Al salir, los mandos de los auriculares y de la pantalla bloqueada vuelven al reproductor.
@@ -40,8 +44,8 @@ Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio
 - **Mi emisora**. Si ningún bloque se puede reproducir, la programación queda en pausa y puedes añadir contenido y pulsar «Reanudar».
 
 - **Sincronización de la radio**. Onda estima cuándo llegará el cambio al altavoz con el audio almacenado, la hora de inicio y, si concuerda, la duración que envíe la emisora. La espera automática alcanza 90 segundos y avanza con el audio. Una conexión nueva vuelve al directo. La latencia del servidor y de los altavoces puede variar.
-- **Si cambia demasiado pronto**, pulsa «Todavía suena la anterior» en la letra o en «Sincronizar» bajo el título. Recuperas la portada y la letra anterior en su posición. Pulsa «Ahora ha cambiado» justo al oír la siguiente. Onda guarda esa corrección en el dispositivo para esta emisora. La recuperación está disponible durante 90 segundos tras el cambio, hasta el siguiente aviso. Si olvidas confirmar, Onda vuelve al tema anunciado al cabo de 90 segundos de reproducción.
-- **Para afinarlo**, abre «Sincronizar» desde el reproductor o la letra. Suma segundos para retrasar el cambio o réstalos para adelantarlo. Desactiva «Ajuste automático» para fijar la espera desde que llega el aviso. «Restablecer» devuelve esa emisora al modo automático sin corrección. Arrastrar la letra sólo coloca los versos.
+- **Si cambia demasiado pronto**, pulsa «Todavía suena la anterior» en la letra o en «Ajustar desfase» bajo el título. Recuperas la portada y la letra anterior en su posición. Pulsa «Ahora ha cambiado» justo al oír la siguiente. Onda guarda esa corrección en el dispositivo para esta emisora. La recuperación está disponible durante 90 segundos tras el cambio, hasta el siguiente aviso. Si olvidas confirmar, Onda vuelve al tema anunciado al cabo de 90 segundos de reproducción.
+- **Para afinarlo**, abre «Ajustar desfase» desde el reproductor o la letra. Suma segundos para retrasar el cambio o réstalos para adelantarlo. Desactiva «Ajuste automático» para fijar la espera desde que llega el aviso. «Restablecer» devuelve esa emisora al modo automático sin corrección. Arrastrar la letra sólo coloca los versos.
 - **Precarga**. Mientras se oye el tema actual, Onda prepara la portada siguiente según la calidad elegida. Si activas las letras, también consulta LRCLIB con el artista y el título de la canción siguiente. No se guarda audio adicional.
 
 ## Onda 2.7.3 (16-12-2026)
