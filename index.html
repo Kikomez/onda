@@ -6,7 +6,7 @@
 <meta name="description" content="Reproductor web de radio por internet y música local, sin cuentas ni suscripciones.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://itunes.apple.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src * data: blob:; media-src * data: blob:; connect-src * wss://caratulaskiss.azurewebsites.net data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="onda-build" content="2703">
+<meta name="onda-build" content="2704">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -290,7 +290,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 @media(min-width:900px),(orientation:landscape){#mini{display:none}}
 @media(prefers-reduced-motion:no-preference){.art img{animation:appear .32s ease-out}@keyframes appear{from{opacity:0;transform:scale(.94)}}}
 </style>
-<link rel="stylesheet" href="preferences.css?v=2703">
+<link rel="stylesheet" href="preferences.css?v=2704">
 </head>
 <body>
 <div class="amb" aria-hidden="true"></div>
@@ -315,7 +315,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
     <div class="stRow"><p class="live" id="live"><b></b><span id="liveTx">Listo</span></p><span id="stationBadge" hidden></span><button class="pchip" id="pChip" hidden></button></div>
     <h1 id="title">Elige una emisora</h1>
     <p class="sub" id="sub">Radio, podcasts y tu música</p>
-    <div class="nowActs"><button class="lyrBtn" data-letra hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg>Letra</button><button class="lyrBtn" id="progsBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17a9 9 0 1 1 12 0M9 14a5 5 0 1 1 6 0M11 17h2v5h-2z"/></svg>Programas</button><button class="lyrBtn" id="adsBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l9 7-9 7zm10 0h3v14h-3z"/></svg><span>Evitar anuncios</span></button></div>
+    <div class="nowActs"><button class="lyrBtn" data-letra hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg>Letra</button><button class="lyrBtn" data-sync hidden>Sincronizar</button><button class="lyrBtn" id="progsBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17a9 9 0 1 1 12 0M9 14a5 5 0 1 1 6 0M11 17h2v5h-2z"/></svg>Programas</button><button class="lyrBtn" id="adsBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l9 7-9 7zm10 0h3v14h-3z"/></svg><span>Evitar anuncios</span></button></div>
     <div class="tripBar" id="tripBar" hidden></div>
     <div class="prog" id="prog" hidden>
       <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Posición">
@@ -535,8 +535,9 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <small>La limpieza conserva tu música, descargas, favoritas, programación y ajustes. Gestiona los episodios en Podcasts → Descargados.</small></details>
 <details name="onda-settings"><summary>Qué está sonando</summary>
 <small>Onda muestra siempre la canción y la carátula cuando se pueden saber: del servicio de datos de la emisora o, si no tiene, leyendo el nombre dentro de su propio audio (como mucho cada 30 segundos; cada 60 en Bajo consumo). Si falta la carátula, la busca enviando artista y título a MusicBrainz y pidiendo la imagen a Cover Art Archive.</small>
+<small>Si el título se adelanta, pulsa Sincronizar → Todavía suena la anterior. Al oír la nueva canción, pulsa Ahora ha cambiado. Onda aprende el ajuste para esa emisora. También puedes ajustarlo por segundos o restablecerlo.</small>
 <label><input type="checkbox" data-key="lyrics"> Buscar la letra de las canciones</label>
-<small>Envía artista y título a LRCLIB, una base abierta de letras. En la radio, la letra se coloca de forma aproximada y se puede arrastrar; Onda aprende el desfase de cada emisora. <span id="lyrOff"></span></small> <button id="lyrForget" hidden>Olvidar los desfases</button>
+<small>Al activar esta opción se envían el artista y el título de la canción actual y de la siguiente, cuando se conoce, a LRCLIB, una base abierta de letras. En la radio, la letra se coloca de forma aproximada y se puede arrastrar; Onda aprende el desfase de cada emisora. <span id="lyrOff"></span></small> <button id="lyrForget" hidden>Olvidar ajustes de los versos</button>
 <small>En Aspecto y sonido puedes elegir la calidad de las portadas. En Almacenamiento puedes limitar el historial y la caché.</small><h4>Últimas canciones</h4><ol id="tracks"></ol></details>
 <details name="onda-settings"><summary>Sin cobertura</summary>
 <label>Si se pierde la cobertura con la radio, poner<select data-key="gapMode"><option value="sound">Un sonido de fondo</option><option value="music">Una canción de Mi música</option><option value="reserve">El episodio de reserva</option><option value="off">Nada (esperar en silencio)</option></select></label>
@@ -565,18 +566,31 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <output id="feedback" aria-live="polite"></output>
 </dialog>
 <button type="button" id="returnNotice" data-volver="1" hidden><span></span><b>Reanudar</b></button>
-<script src="tags.js?v=2703"></script>
-<script src="fx.js?v=2703"></script>
-<script src="deck.js?v=2703"></script>
-<script src="clasica.js?v=2703"></script>
-<script src="casete.js?v=2703"></script>
-<script src="letra.js?v=2703"></script>
-<script src="sonidos.js?v=2703"></script>
-<script src="reloj.js?v=2703"></script>
-<script src="programa.js?v=2703"></script>
-<script src="music.js?v=2703"></script>
-<script src="zapping.js?v=2703"></script>
-<script src="app.js?v=2703"></script>
+<dialog id="syncPanel" aria-labelledby="syncHeading">
+  <h2 id="syncHeading">Sincronizar canción</h2>
+  <p id="syncName"></p>
+  <label><input id="syncAuto" type="checkbox"> Ajuste automático</label>
+  <div class="syncValue"><span id="syncLabel"></span><output id="syncTrim" aria-live="polite"></output></div>
+  <div class="syncSteps">
+    <button data-shift="-5">−5 s</button><button data-shift="-1">−1 s</button>
+    <button data-shift="1">+1 s</button><button data-shift="5">+5 s</button>
+  </div>
+  <p>Suma segundos si el título, la portada y la letra llegan antes que el audio. La espera total va de 0 a 90 s y se guarda para esta emisora.</p>
+  <button data-change hidden></button>
+  <div class="syncEnd"><button id="syncReset">Restablecer</button><button id="syncDone">Listo</button></div>
+</dialog>
+<script src="tags.js?v=2704"></script>
+<script src="fx.js?v=2704"></script>
+<script src="deck.js?v=2704"></script>
+<script src="clasica.js?v=2704"></script>
+<script src="casete.js?v=2704"></script>
+<script src="letra.js?v=2704"></script>
+<script src="sonidos.js?v=2704"></script>
+<script src="reloj.js?v=2704"></script>
+<script src="programa.js?v=2704"></script>
+<script src="music.js?v=2704"></script>
+<script src="zapping.js?v=2704"></script>
+<script src="app.js?v=2704"></script>
 </body>
 </html>
 

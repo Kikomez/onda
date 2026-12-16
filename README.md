@@ -32,6 +32,18 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.4 (16-12-2026)
+
+- **Zapping**. Una emisora que responde tarde se queda en silencio si el cambio se canceló. La pausa cancela también los cambios en curso y funciona aunque la emisora inicial no esté entre las seis favoritas. Al salir, los mandos de los auriculares y de la pantalla bloqueada vuelven al reproductor.
+- **Sin cobertura**. Si el teléfono bloquea la prueba de reproducción, Onda comprueba el estado de la respuesta y el tipo de audio antes de interrumpir el sonido de fondo. Si la emisora impide esa comprobación, puede tardar en volver hasta que desbloquees el teléfono.
+- **Temporizador y sonidos**. Al apagarse se descartan las peticiones de reproducción pendientes, incluso si termina de descargarse el sonido de los anuncios. Si eliges varios sonidos seguidos, suena el último que tocaste.
+- **Mi emisora**. Si ningún bloque se puede reproducir, la programación queda en pausa y puedes añadir contenido y pulsar «Reanudar».
+
+- **Sincronización de la radio**. Onda estima cuándo llegará el cambio al altavoz con el audio almacenado, la hora de inicio y, si concuerda, la duración que envíe la emisora. La espera automática alcanza 90 segundos y avanza con el audio. Una conexión nueva vuelve al directo. La latencia del servidor y de los altavoces puede variar.
+- **Si cambia demasiado pronto**, pulsa «Todavía suena la anterior» en la letra o en «Sincronizar» bajo el título. Recuperas la portada y la letra anterior en su posición. Pulsa «Ahora ha cambiado» justo al oír la siguiente. Onda guarda esa corrección en el dispositivo para esta emisora. La recuperación está disponible durante 90 segundos tras el cambio, hasta el siguiente aviso. Si olvidas confirmar, Onda vuelve al tema anunciado al cabo de 90 segundos de reproducción.
+- **Para afinarlo**, abre «Sincronizar» desde el reproductor o la letra. Suma segundos para retrasar el cambio o réstalos para adelantarlo. Desactiva «Ajuste automático» para fijar la espera desde que llega el aviso. «Restablecer» devuelve esa emisora al modo automático sin corrección. Arrastrar la letra sólo coloca los versos.
+- **Precarga**. Mientras se oye el tema actual, Onda prepara la portada siguiente según la calidad elegida. Si activas las letras, también consulta LRCLIB con el artista y el título de la canción siguiente. No se guarda audio adicional.
+
 ## Onda 2.7.3 (16-12-2026)
 
 - **Zapping**: el cambio de emisora sólo se da por hecho cuando la nueva suena; si no responde, sigue la de antes y su banda lo indica, y nunca quedan dos sonando. Respeta el volumen de Onda. Al abrirlo con una emisora sonando, la pausa y el play de los auriculares, la pantalla bloqueada o el coche llegan a esa emisora. Lo que suena en cada banda se empieza a consultar al responder al aviso del wifi, y lo gastado en Zapping cuenta en el uso del mes (lo medido y lo estimado, por separado).

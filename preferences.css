@@ -582,3 +582,22 @@ html.zapOn body{overflow:hidden}
 #spaceInfo .sndSpace{list-style:none;margin:0 0 4px;padding:0 0 0 12px;font-size:.8125rem;color:var(--mute)}
 #spaceInfo .sndSpace li{display:flex;align-items:center;gap:8px}#spaceInfo .sndSpace span{flex:1}#spaceInfo .sndSpace b{font-weight:500}
 #spaceInfo .sndSpace button{font:inherit;font-size:.75rem;padding:0 8px;border-radius:999px;border:1px solid currentColor;background:none;color:inherit;cursor:pointer}
+
+/* Sincronización de la radio */
+#syncPanel{margin:auto;padding:22px;border:1px solid var(--line);border-radius:24px;width:min(360px,92vw);max-height:88dvh;overflow:auto;background:var(--bg);color:var(--ink);box-shadow:0 16px 70px #0005}
+#syncPanel::backdrop{background:#050a1499}
+#syncPanel h2{margin:0;font-size:1.2rem}
+#syncPanel p{font-size:.875rem;line-height:1.5;margin:6px 0 16px;opacity:.82}
+#syncPanel label,.syncValue,.syncSteps,.syncEnd,.lySync{display:flex;align-items:center;gap:8px}
+#syncPanel label{font-weight:700;min-height:44px}
+#syncAuto{width:20px;height:20px}
+.syncValue,.syncEnd{justify-content:space-between;margin:12px 0}
+#syncTrim{font-variant-numeric:tabular-nums;font-weight:800}
+#syncPanel button,.lySync button{border-radius:16px;background:var(--line);font-size:.875rem;font-weight:700;min-height:44px;padding:8px 10px}
+.syncSteps button{flex:1;padding-inline:0!important}
+#syncPanel [data-change]{width:100%}
+#syncPanel #syncDone{background:var(--ink);color:var(--bg);padding-inline:24px}
+.syncEnd{margin-bottom:0}
+.lySync{justify-content:center;flex-shrink:0}
+.lySync button{background:#ffffff20;color:#fff;font-size:.81rem}
+.lySync [data-change]{background:#f3f5f9;color:#0b0d12}

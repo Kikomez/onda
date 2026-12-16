@@ -6,7 +6,6 @@
 'use strict';
 const $=s=>document.querySelector(s);
 const API='https://lrclib.net/api/';
-const LAG=8;                 // desfase típico: la emisora anuncia la canción antes de que llegue a oírse
 const LH=62;                 // alto de cada línea en pantalla
 let app=null,root=null,track=null,box=null,open=false,raf=0;
 let song=null;               // {key,item,lines:[[s,texto]],synced,dur,state:'busca'|'ok'|'nada'|'error'}
@@ -49,28 +48,43 @@ async function fetchLyrics(it,signal){
   if(r.syncedLyrics&&lines.length&&lines[0][0]>3)lines.unshift([0,'']);   // la introducción, sin letra
   return lines.length?{lines,synced:!!r.syncedLyrics,dur}:null;
 }
-let ctrl=null;
+let ctrl=null,prepared=null;
+const songKey=it=>[it.kind,norm(it.artist),norm(it.title)].join('|');
+function prepare(t){
+  const it=t&&!t.ad&&app?.on()?{kind:'radio',title:t.title,artist:t.artist,album:t.album}:null;
+  const key=it&&songKey(it);
+  if(prepared?.key===key)return;
+  prepared?.ctrl.abort();prepared=null;
+  if(!it||cache.has(key))return;
+  const c=new AbortController();
+  const promise=fetchLyrics(it,c.signal);
+  const next=prepared={key,ctrl:c,promise};
+  promise.catch(()=>{if(prepared===next)prepared=null});
+}
 function changed(){
   if(!app)return;
   const it=app.on()?app.item():null;
-  const key=it?[it.kind,norm(it.artist),norm(it.title)].join('|'):'';
+  const key=it?songKey(it):'';
   if(song?.key===key){if(song)song.item=it;paintBtn();return}
-  ctrl?.abort();manual=null;drag=null;
+  ctrl?.abort();manual=null;drag=null;box.classList.remove('drag');
+  if(prepared?.key!==key)prepare(null);
   if(!it){song=null;paintBtn();if(open)render();return}
   song={key,item:it,lines:[],state:'busca'};paintBtn();if(open)render();
   if(cache.has(key)){Object.assign(song,cache.get(key)||{},{state:cache.get(key)?'ok':'nada'});paintBtn();if(open)render();return}
-  const c=ctrl=new AbortController(),s=song;
-  fetchLyrics(it,c.signal).then(r=>{if(cache.size>60)cache.delete(cache.keys().next().value);cache.set(key,r);if(s!==song)return;Object.assign(s,r||{},{state:r?'ok':'nada'});paintBtn();if(open)render()})
+  const next=prepared;prepared=null;
+  const c=ctrl=next?.ctrl||new AbortController(),s=song;
+  const request=next?.promise||fetchLyrics(it,c.signal);
+  request.then(r=>{if(cache.size>60)cache.delete(cache.keys().next().value);cache.set(key,r);if(s!==song)return;Object.assign(s,r||{},{state:r?'ok':'nada'});paintBtn();if(open)render()})
     .catch(e=>{if(e.name==='AbortError'||s!==song)return;s.state='error';paintBtn();if(open)render()});
 }
 
 /* ---------- dónde va la canción ---------- */
 const radio=()=>song?.item?.kind==='radio';
-function offsetNow(){if(manual!=null)return manual;const o=offsets()[song.item.station];return o!=null?o:LAG}
+function offsetNow(){if(manual!=null)return manual;const o=offsets()[song.item.station];return o!=null?o:0}
 function songTime(){
   if(!song?.item)return 0;
   if(!radio())return app.pos();
-  return (Date.now()-song.item.at)/1000-offsetNow();
+  return (app.pos()-song.item.pos)-offsetNow();
 }
 function lineAt(s){const L=song.lines;let i=0;while(i<L.length-1&&L[i+1][0]<=s)i++;const a=L[i][0],b=(L[i+1]?.[0])??song.dur;return Math.max(0,i+Math.min(1,Math.max(0,(s-a)/Math.max(.1,b-a))))}
 
@@ -81,6 +95,7 @@ function build(){
     <div class="lyHead"><button class="lyBack" aria-label="Volver"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg></button><span class="lyArt" aria-hidden="true"></span><div><b id="lyT"></b><span id="lyS"></span></div></div>
     <div class="lyState"><span id="lyE"></span><em id="lyM"></em></div>
     <div class="lyBox" id="lyBox"><div class="lyBand" aria-hidden="true"></div><div class="lyTrack" id="lyTrack"></div><p class="lyMsg" id="lyMsg" hidden></p></div>
+    <div class="lySync"><button data-sync hidden>Sincronizar</button><button data-change hidden></button></div>
     <div class="lyFoot"><span id="lyF"></span><button id="lyReset" hidden>Volver a lo estimado</button></div>
     <div class="lyToast" id="lyToast" role="status"></div>`;
   document.body.append(root);
@@ -92,9 +107,9 @@ function build(){
   const up=()=>{if(!drag)return;
     // la línea que queda en el centro dice por dónde va la canción: de ahí sale el desfase
     const L=song.lines,i=Math.floor(drag.p),f=drag.p-i,a=L[i][0],b=(L[i+1]?.[0])??song.dur,at=a+f*(b-a);
-    const off=(Date.now()-song.item.at)/1000-at;drag=null;box.classList.remove('drag');
+    const off=(app.pos()-song.item.pos)-at;drag=null;box.classList.remove('drag');
     if(song.item.first){manual=off;toast('Colocada para esta canción.')}
-    else{manual=null;saveOffset(song.item.station,off);const d=Math.round(off);toast(`Ajuste guardado para ${song.item.stationName}: ${d>=0?`la canción suena ${d} s después de anunciarse`:`la canción se anuncia ${-d} s tarde`}. Lo usaré en las próximas.`)}
+    else{manual=null;saveOffset(song.item.station,off);toast(`Posición de los versos guardada para ${song.item.stationName}.`)}
     paintState()};
   box.addEventListener('pointerup',up);box.addEventListener('pointercancel',up);
 }
@@ -107,11 +122,14 @@ function paintState(){
   $('#lyF').textContent=!song.lines.length?'':!radio()?'':song.item.first?'La canción ya había empezado: arrastra la letra hasta donde va.':own?'':'Arrastra la letra si no coincide.';
   $('#lyM').hidden=!song.lines.length;
 }
+function refreshCover(){
+  const cov=app.cover();root.style.setProperty('--lyCover',cov?`url(${JSON.stringify(cov)})`:'none');root.querySelector('.lyArt').style.backgroundImage=cov?`url(${JSON.stringify(cov)})`:'';
+}
 function render(){
   if(!root)return;
   const it=song?.item;
   $('#lyT').textContent=it?.title||'Letra';$('#lyS').textContent=it?[it.artist,radio()?it.stationName:it.album].filter(Boolean).join(' · '):'';
-  const cov=app.cover();root.style.setProperty('--lyCover',cov?`url(${JSON.stringify(cov)})`:'none');root.querySelector('.lyArt').style.backgroundImage=cov?`url(${JSON.stringify(cov)})`:'';
+  refreshCover();
   const msg=$('#lyMsg');
   const say=t=>{msg.hidden=false;msg.textContent=t;track.innerHTML='';root.querySelector('.lyBand').hidden=true};
   if(!it)say('Pon una emisora o una canción tuya para ver su letra.');
@@ -130,7 +148,7 @@ function frame(){
     track.style.transform=`translate3d(0,${(h/2-(pos+.5)*LH).toFixed(1)}px,0)`;
     const cur=radio()?-1:Math.floor(pos);
     for(let i=0;i<ps.length;i++){const d=Math.abs(i-pos);ps[i].style.opacity=radio()?(d<1.6?1:d<2.7?.55:.28):(i===cur?1:.38);ps[i].classList.toggle('now',i===cur)}
-    if(radio()){const e=Math.max(0,Math.floor((Date.now()-song.item.at)/1000));$('#lyE').textContent=song.item.first?'Ya estaba sonando al conectar':`Empezó hace ${Math.floor(e/60)}:${String(e%60).padStart(2,'0')}`}
+    if(radio()){const e=Math.max(0,Math.floor((app.pos()-song.item.pos)));$('#lyE').textContent=song.item.first?'Ya estaba sonando al conectar':`Empezó hace ${Math.floor(e/60)}:${String(e%60).padStart(2,'0')}`}
     else $('#lyE').textContent='';
   }else $('#lyE').textContent='';
   raf=requestAnimationFrame(frame);
@@ -141,7 +159,9 @@ function paintBtn(){
 }
 window.OndaLetra={
   init(api){app=api;build();document.addEventListener('click',e=>{if(e.target.closest('[data-letra]'))window.OndaLetra.show()})},
-  changed,
+  changed,prepare,refreshCover,toast,
+  get manual(){return manual},
+  restore(v){manual=v??null;if(open)paintState()},
   show(){if(!song)changed();open=true;root.hidden=false;render();cancelAnimationFrame(raf);clearTimeout(raf);frame();app.theme()},
   close(){open=false;root.hidden=true;cancelAnimationFrame(raf);clearTimeout(raf);raf=0;app.theme()},
   get open(){return open},

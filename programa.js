@@ -73,17 +73,20 @@ function nextEvent(){
 
 /* ---------- reproducir bloques ---------- */
 const tagFor=b=>({name:P().name,label:label(b),logo:P().logo||'',hue:P().hue});
+let playRequest=0;
 async function play(i,{at}={}){
+  const request=++playRequest,owner=run;
   const list=blocks(),b=list[i];if(!b)return;
   // lo preparado: si el episodio no llegó a descargarse a tiempo, suena por internet y la descarga se cancela (no se paga dos veces)
   if(pre?.id&&app.dlState(pre.id)!=='ok')app.cancelPre(pre.id);
   else if(pre?.id&&isTrip()){run.mb=(run.mb||0)+(app.dlSize?.(pre.id)||0)/1e6}   // lo descargado por adelantado cuenta en los datos del viaje
   pre=null;const ready=preSt?.j===i&&preSt.tag===b.tag?preSt.st:null;preSt=null;
-  Object.assign(run,{i,endsAt:null,frozen:null,waitFor:null,paused:false,bAt:Date.now()});if(run.skipped===i)run.skipped=null;saveRun();
+  Object.assign(run,{i,sleeping:false,endsAt:null,frozen:null,waitFor:null,paused:false,bAt:Date.now()});if(run.skipped===i)run.skipped=null;saveRun();
   const tag=tagFor(b),dur=b.min*60e3,from=at||Date.now();
   if(isTrip()&&b.t==='radio'&&!b._over&&!overData(b)){app.msg('Llegas al límite de datos del viaje: pongo tu música en lugar de la radio.');trip.blocks[i]=b2music(b);saveTrip();return play(i,{at})}
   if(b.t==='radio'||b.t==='style'){
     const station=b.t==='radio'?b.station:ready||await app.stationByTag(b.tag);
+    if(request!==playRequest||owner!==run||!run.on||run.paused)return;
     if(!station)return skip(`No he encontrado una emisora de ${styleName(b.tag).toLowerCase()}. Sigo con lo siguiente.`);
     run.endsAt=from+dur;if(isTrip())run.lastSt=station;saveRun();
     const c=app.cur();
@@ -114,7 +117,8 @@ async function play(i,{at}={}){
 // lo que no puede sonar se salta; si se da la vuelta entera a la programación sin que suene nada, se para y se avisa
 let skipN=0;
 function skip(text){
-  if(++skipN>blocks().length){skipN=0;run.endsAt=null;saveRun();paint();
+  if(++skipN>=blocks().length){
+    skipN=0;run.endsAt=null;run.paused=true;run.waitFor=null;saveRun();paint();
     (app.msgActs||app.msg)('No hay nada que pueda sonar ahora en esta programación.');return}
   app.msg(text);return next();
 }
@@ -224,7 +228,7 @@ function prep(now){
   }
 }
 function tick(){
-  if(!run?.on||!P())return;
+  if(!run?.on||run.sleeping||!P())return;
   const now=Date.now(),playing=app.isPlaying();
   try{prep(now)}catch{}
   if(isTrip()&&tripTick(now,playing))return;
@@ -246,7 +250,7 @@ function tick(){
       run.fired={...(run.fired||{}),[key]:1};const ks=Object.keys(run.fired);if(ks.length>40)delete run.fired[ks[0]];saveRun();
       if(!playing){run.skipped=ev.i;run.paused=true;saveRun();paint();return}           // nada sonando: queda para «Volver»
       const b=blocks()[ev.i],c=app.cur();
-      if((b.t==='radio'&&c?.id===b.station?.id)||run.i===ev.i&&!run.paused){if(dt<=0)play(ev.i,{at:ev.at});else{const owner=run;setTimeout(()=>{if(run===owner&&run.on&&!run.paused)play(ev.i,{at:ev.at})},dt)}return}
+      if((b.t==='radio'&&c?.id===b.station?.id)||run.i===ev.i&&!run.paused){if(dt<=0)play(ev.i,{at:ev.at});else{const owner=run;setTimeout(()=>{if(run===owner&&run.on&&!run.paused&&app.isPlaying())play(ev.i,{at:ev.at})},dt)}return}
       if(dt<-2000){play(ev.i,{at:ev.at});return}   // aviso tardío (la app estaba parada): la opción por defecto
       openPrompt(ev,key);return;                     // con la pantalla bloqueada no se ve la tarjeta, pero sí el título y ⏭ ⏮ del reproductor
     }
@@ -921,6 +925,13 @@ window.OndaProg={
     if(run?.on){run.paused=true;run.pauseAt=null;saveRun()}
     initTrip();
     paint();
+  },
+  sleep(){
+    if(!run?.on)return;
+    playRequest++;skipN=0;
+    if(prompt){closePrompt();prompt=null}
+    if(pre?.id&&app.dlState(pre.id)!=='ok')app.cancelPre(pre.id);
+    pre=preSt=null;run.waitFor=null;run.paused=true;run.sleeping=true;saveRun();paint();
   },
   active:()=>!!(run?.on&&!run.paused),
   edit:()=>openEditor(),
