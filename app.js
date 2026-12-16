@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.7.2',FECHA='2026-12-15';
+const VERSION='2.7.3',FECHA='2026-12-16';
 const NOVEDADES='Nuevo modo Zapping: tus 6 emisoras favoritas principales en una pantalla, con la canción y la carátula de cada una, para cambiar rápidamente entre ellas. Está en el icono nuevo de la cabecera y en Mi Onda. Además, la canción y la carátula de la radio se muestran siempre que se pueden saber.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
@@ -12,10 +12,11 @@ const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null
   set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
 // La pantalla (index.html) y este código tienen que ser de la misma versión. Si no lo son (p. ej. la pantalla salió de la copia
 // guardada porque internet tardó), se quita la pantalla vieja de la copia y se recarga una vez.
-const BUILD='2702';
+const BUILD='2703';
 (()=>{const m=document.querySelector('meta[name="onda-build"]')?.content;
-  if(m===BUILD){sessionStorage.removeItem('onda.rl');return}
-  if(sessionStorage.getItem('onda.rl'))return;sessionStorage.setItem('onda.rl','1');
+  // si el navegador no deja guardar nada, no se recarga (no se podría saber si ya se hizo)
+  try{if(m===BUILD){sessionStorage.removeItem('onda.rl');return}
+    if(sessionStorage.getItem('onda.rl'))return;sessionStorage.setItem('onda.rl','1')}catch{return}
   const drop=window.caches?caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('onda-app')).map(k=>caches.open(k).then(c=>Promise.all(['index.html','./'].map(u=>c.delete(u,{ignoreSearch:true}))))))):Promise.resolve();
   Promise.race([Promise.all([drop,navigator.serviceWorker?.getRegistration().then(r=>r?.update())]).catch(()=>{}),wait0(3000)]).finally(()=>location.reload());
   function wait0(ms){return new Promise(r=>setTimeout(r,ms))}
@@ -47,7 +48,7 @@ const SILENT='data:audio/wav;base64,UklGRjQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAAC
    Ajustes, como mucho los últimos 600 sucesos, y se apaga y se borra solo a las 24 horas. Nunca sale del dispositivo. ---------- */
 const EV_MAX=600,EV_HOURS=24;
 let evlog=null;
-const evOn=()=>{const t=+localStorage.getItem('onda.evlogOn')||0;if(t&&Date.now()-t<EV_HOURS*36e5)return true;if(t)evSet(false);return false};
+const evOn=()=>{let t=0;try{t=+localStorage.getItem('onda.evlogOn')||0}catch{return false}if(t&&Date.now()-t<EV_HOURS*36e5)return true;if(t)evSet(false);return false};
 function evSet(on){try{if(on)localStorage.setItem('onda.evlogOn',String(Date.now()));else{localStorage.removeItem('onda.evlogOn');localStorage.removeItem('onda.evlog');evlog=[]}}catch{}}
 function logEv(m,d){
   if(!evOn())return;
@@ -62,7 +63,7 @@ document.addEventListener('click',e=>{
   const lab=(b.getAttribute('aria-label')||b.title||b.textContent||'').replace(/\s+/g,' ').trim().slice(0,50)||b.id||b.className;
   logEv('toca',(b.closest('[role=dialog],dialog,.car,.zap,#deck,#clasica,#casete,#reloj,#letra')?.id?b.closest('[role=dialog],dialog,.car,.zap,#deck,#clasica,#casete,#reloj,#letra').id+': ':'')+lab);
 },true);
-evOn();if(!localStorage.getItem('onda.evlogOn'))try{localStorage.removeItem('onda.evlog')}catch{}   // lo que guardaron las versiones 2.3.4 y 2.3.5 se borra
+try{evOn();if(!localStorage.getItem('onda.evlogOn'))localStorage.removeItem('onda.evlog')}catch{}   // lo que guardaron las versiones 2.3.4 y 2.3.5 se borra
 document.addEventListener('visibilitychange',()=>logEv('pantalla',document.visibilityState==='visible'?'visible':'oculta'));
 // al volver a primer plano o recuperar la conexión: preguntar ya qué suena (en segundo plano las consultas se frenan y se espacian)
 function askNow(){try{cancelMusic?.now?.()}catch{}try{adWatch?.now?.()}catch{}}
@@ -361,7 +362,7 @@ let el1=null,evc=null,objUrl=null;
 let wantPlay=false,reconT=null,retries=0,lastProg=0,lastT=0;
 // Lo que usa el reproductor al pulsar play se declara aquí arriba: si algo de más abajo fallara al abrir, el botón seguiría funcionando.
 let cancelMusic=null,radioTrack=null,pendingCover=null,pendTrack=null,adBackT=null,gapReturn=null,gapIv=null;
-let adReturn=null,adWatch=null;   // publicidad: {station, until (0: al acabar la canción)} y el vigilante de la emisora
+let adReturn=null,adWatch=null,picks=0,gapTry=null;   // picks: cuenta de elecciones; gapTry: vuelta a la emisora tras el relleno, a prueba   // publicidad: {station, until (0: al acabar la canción)} y el vigilante de la emisora
 function stop(){
   stopMusic();
   evc?.abort();evc=null;
@@ -381,7 +382,7 @@ function start(it,mode,src,ext){
     if(it._at&&isFinite(a.duration)&&it._at<a.duration-5)a.currentTime=it._at;
     else if(intro&&!it._ad&&isFinite(a.duration)&&intro<a.duration*.5)a.currentTime=intro; // saltar la sintonía de entrada
     a.defaultPlaybackRate=a.playbackRate=rate();onTime(a,true)},o);
-  a.addEventListener('playing',()=>{a._played=true;a._reloading=false;retries=0;if(k==='radio')nowOnAir(a);lastProg=Date.now();a.playbackRate=rate();setState(true,k==='radio'?'En directo':local&&k==='pod'?'Descargado':'Reproduciendo');msg(it._gap&&gapReturn?gapReturn.msg:'')},o);   // el aviso del relleno se queda
+  a.addEventListener('playing',()=>{if(gapTry?.st===it){gapTry=null;gapDirectN=0}if(!it._gap)gapDirectN=0;a._played=true;a._reloading=false;retries=0;if(k==='radio')nowOnAir(a);lastProg=Date.now();a.playbackRate=rate();setState(true,k==='radio'?'En directo':local&&k==='pod'?'Descargado':'Reproduciendo');msg(it._gap&&gapReturn?gapReturn.msg:'')},o);   // el aviso del relleno se queda
   a.addEventListener('waiting',()=>{$('#liveTx').textContent='Cargando…';setBusy(true)},o);
   for(const ev of ['play','playing','pause','waiting','stalled','ended','abort','emptied'])a.addEventListener(ev,()=>logEv('audio: '+ev,`rs ${a.readyState} ns ${a.networkState}`),o);
   a.addEventListener('error',()=>logEv('audio: error',a.error?.code),o);
@@ -407,6 +408,7 @@ function start(it,mode,src,ext){
     if(mode==='cors'&&!a._played){start(it,'plain',src);return}
     if(k==='radio'&&streamsFor.length>1&&retries<streamsFor.length-1){reconnectSoon();return}
     if(!local&&wantPlay&&(a._played||!online()||reconT!=null||retries>0)){reconnectSoon();return}
+    if(gapTry?.st===it&&wantPlay&&cur===it){gapTry=null;gapDirectFailed();logEv('sin cobertura','la emisora no arrancó: vuelve el relleno');gapStart();return}
     wantPlay=false;setState(false,'Sin señal');
     msg(k==='pod'?'No se puede reproducir este episodio ahora mismo. Prueba más tarde o con otro.':k==='file'?'No se puede reproducir esta canción.':'Esta emisora no responde o usa un formato que el navegador no reproduce. Prueba otra.');
   },o);
@@ -460,7 +462,8 @@ addEventListener('offline',()=>{document.documentElement.classList.add('off');re
 if(!online())document.documentElement.classList.add('off');
 // vigilante: si lo que suena por internet deja de avanzar un buen rato, se reconecta
 setInterval(()=>{
-  if(adReturn?.until&&Date.now()>=adReturn.until){adBack();return}
+  if(adReturn?.until&&Date.now()>=adReturn.until&&wantPlay){adBack();return}   // en pausa no se vuelve: al reanudar, sí
+  if(gapTry&&cur===gapTry.st&&wantPlay&&!audio?._played&&Date.now()-gapTry.at>8000){gapTry=null;gapDirectFailed();logEv('sin cobertura','la emisora no arrancó en 8 s: vuelve el relleno');gapStart();return}
   // la radio lleva 6 s sin avanzar (cobertura perdida): se tapa el silencio con el relleno elegido
   if(wantPlay&&!gapReturn&&!adReturn&&kindOf(cur)==='radio'&&!cur?._ad&&!cur?._gap&&settings.gapMode!=='off'&&!window.OndaZap?.active()&&(audio?._played||reconT!=null)&&Date.now()-lastProg>6000){gapStart();return}
   if(!wantPlay||!audio||audio._local||!audio._played||reconT!=null)return;
@@ -469,9 +472,11 @@ setInterval(()=>{
 
 let progFlag=false;
 function begin(it,at,ext){   // ext: un reproductor que ya suena con esta emisora (el del zapping), que Onda adopta tal cual
+  picks++;   // lo que se estuviera preparando para sonar (un sonido que aún se descarga) ya no debe sonar
   logEv('elige',`${kindOf(it)}${it._ad?' (anuncios)':it._prog?' (programación)':''} · ${it.name}`);
   if(!it._ad){adReturn=null;stopAdWatch()}
   if(!it._gap)gapStop();
+  if(gapTry&&it!==gapTry.st)gapTry=null;
   const viaProg=progFlag;progFlag=false;if(!viaProg&&it!==cur)window.OndaProg?.onManual(it);
   saveCur();stop();
   if(it!==cur&&settings.pool?.length){
@@ -504,8 +509,8 @@ function begin(it,at,ext){   // ext: un reproductor que ya suena con esta emisor
   if(k==='pod'&&!it._ad){const i=pq.findIndex(e=>e.id===it.id);if(i>=0){pq.splice(i,1);store.set('pq',pq)}if(prog[it.id]?.done)setProg(it,0,it.dur,false);renderPod()}
 }
 function playAt(list,i){const it=list[i];if(!it)return;queue=list;qi=i;begin(it)}
-function toggle(){
-  if(window.OndaZap?.active()){window.OndaZap.remote('toggle');return}
+function toggle(direct){   // direct: la orden viene del zapping para lo que suena en Onda (aún no ha cambiado a ninguna banda)
+  if(!direct&&window.OndaZap?.active()){window.OndaZap.remote('toggle');return}
   if(!cur){const l=carOn?presets().filter(Boolean):favs.length?favs:lists.radio;if(l.length)playAt(l,0);return}
   ctx?.resume();
   if(reconT!=null){cancelReconnect();return}
@@ -581,7 +586,11 @@ if(window.WebKitPlaybackTargetAvailabilityEvent){
 
 /* temporizador: minutos o «al terminar» el episodio o la canción */
 const SLEEP=[0,15,30,60,'fin'];let fadeTimer,sleepIdx=0,sleepT=null,sleepEnd=false,sleepAt=0,sleepTotal=0;
-function sleepFire(){sleepAt=0;clearInterval(fadeTimer);fadeTimer=null;wantPlay=false;audio?.pause();if(audio)audio.volume=$('#vol').value/100;sleepIdx=0;sleepEnd=false;clearTimeout(sleepT);$('#sleep').classList.remove('on');$('#sleepTx').textContent='';msg('Apagado por el temporizador.')}
+function sleepFire(){sleepAt=0;clearInterval(fadeTimer);fadeTimer=null;
+  // se apaga todo: el zapping, las reconexiones, las vueltas de los anuncios y del relleno, y la programación (con lo que preparaba)
+  try{window.OndaZap?.active()&&window.OndaZap.close(true)}catch{}
+  clearTimeout(reconT);reconT=null;retries=0;adReturn=null;stopAdWatch();gapStop();gapTry=null;try{window.OndaProg?.onManual?.({})}catch{}
+  wantPlay=false;audio?.pause();setState(false,'En pausa');paintActs();if(audio)audio.volume=$('#vol').value/100;sleepIdx=0;sleepEnd=false;clearTimeout(sleepT);$('#sleep').classList.remove('on');$('#sleepTx').textContent='';msg('Apagado por el temporizador.')}
 $('#sleep')?.addEventListener('click',()=>{
   if(fadeTimer){clearInterval(fadeTimer);fadeTimer=null;if(audio)audio.volume=$('#vol').value/100}
   sleepIdx=(sleepIdx+1)%SLEEP.length;
@@ -817,7 +826,7 @@ async function getAudio(id){
 }
 // la programación prepara el siguiente episodio: descarga en silencio, y se cancela si no llega a tiempo
 function prefetch(ep){
-  if(!ep?.url||isDl(ep.id)||dlRun.has(ep.id)||noDl[ep.pid]||!online())return false;
+  if(!ep?.url||isDl(ep.id)||dlRun.has(ep.id)||noDl[ep.pid]||!online()||settings.profile==='low')return false;   // en Ahorro no se descarga nada por adelantado
   if(podLimit()&&dlTotal()>=podLimit())return false;
   download(ep,true);const st=dlRun.get(ep.id);if(st)st.pre=true;return !!st;
 }
@@ -1609,6 +1618,10 @@ window.OndaProg?.init(S,{
       const r=await api('/json/stations/search?'+new URLSearchParams(p));const s=r.map(norm).find(x=>x.url);return s||null}catch{return null}
   },
   msg:t=>msg(t),
+  // un aviso con salida: añadir música en Archivos o editar la programación
+  msgActs:t=>{const m=$('#msg');m.textContent=t+' ';const b=(txt,f)=>{const x=document.createElement('button');x.className='msgAct';x.textContent=txt;x.addEventListener('click',f);return x};
+    m.append(b('Añadir música',()=>{msg('');libOpen(true);showTab('tFiles')}),' ',b('Editar programación',()=>{msg('');window.OndaProg?.edit?.()}))},
+  dlSize:id=>dls[id]?.size||0,
   carOn:()=>carOn,
   paintCar:()=>paintCar(),
   msRestore:()=>{msHandlers(kindOf(cur))},
@@ -1698,7 +1711,7 @@ async function adBreak(why){
   if(mode==='station'){const s=[...favs,...recents].find(x=>x&&kindOf(x)==='radio'&&x.id===settings.adStation&&x.id!==station.id);if(s)alt={...unprog(s),_ad:true};else mode='sound'}
   if(mode==='sound'){const ids=(window.OndaSonidos?.list||[]).map(x=>x[0]),sid=ids.includes(settings.adSound)?settings.adSound:'lluvia';try{alt={...await window.OndaSonidos.get(sid),_ad:true}}catch{return}}
   if(!alt||cur!==station)return;
-  adReturn={station,until:alt.kind==='file'&&!alt.sound?0:Date.now()+min*60e3};
+  adReturn={station,until:Date.now()+min*60e3};   // vuelve con lo primero que llegue: canción nueva en la emisora, fin de la alternativa o el máximo
   // mientras suena la alternativa, se sigue la información de la emisora (sin su audio): en cuanto anuncia una canción
   // distinta de la que había, se vuelve. Sólo las emisoras que la publican aparte del audio; con las demás, el tiempo.
   startAdWatch(station,streamUrl||station.url,radioTrack&&!radioTrack.ad?trackText(radioTrack):null);
@@ -1721,7 +1734,7 @@ function startAdWatch(station,url,before){
     const txt=trackText(t);
     // si no se sabía qué sonaba al saltar, la primera canción que llega (aún la de antes de los anuncios) es la referencia
     if(base==null){if(Date.now()-t0<20000){base=txt;return}base='';}
-    if(txt&&txt!==base&&!adBackT){const back=()=>{adBackT=null;if(adReturn?.station!==station)return;msg(`Ya hay canción en ${station.name}: vuelvo.`);adBack()};
+    if(txt&&txt!==base&&!adBackT){const back=()=>{adBackT=null;if(adReturn?.station!==station)return;if(!wantPlay){adReturn.until=Date.now();return}msg(`Ya hay canción en ${station.name}: vuelvo.`);adBack()};
       const w=trackWait(t,station,false);if(w<300)back();else adBackT=setTimeout(back,w)}
   })||null}catch{adWatch=null}
 }
@@ -1770,15 +1783,34 @@ async function gapStart(again){
   progFlag=true;begin(alt,alt._at0||0);paintActs();
   clearInterval(gapIv);gapIv=setInterval(gapProbe,5000);
 }
-// ¿vuelve a responder la emisora? (sólo se mira si el teléfono dice que hay conexión)
-let gapProbing=false;
+// ¿vuelve la emisora? Se prueba en silencio mientras sigue sonando el relleno, y sólo cuando suena de verdad Onda se queda con
+// ese mismo reproductor (sin hueco ni conexión doble). Una respuesta de error (503) o la página de un wifi público no suenan:
+// el relleno sigue. Sólo se mira si el teléfono dice que hay conexión.
+let gapProbing=false,gapLocked=0,gapDirectAt=0,gapDirectN=0;   // vueltas a prueba fallidas: cada vez se espera más (30 s, 1 min… hasta 5 min)
 function gapProbe(){
   if(!gapReturn||gapProbing||!online()||!wantPlay)return;gapProbing=true;   // en pausa no se vuelve sola
-  const st=gapReturn.station,c=new AbortController(),t=setTimeout(()=>c.abort(),6000);
-  fetch(st.url,{mode:'no-cors',cache:'no-store',signal:c.signal}).then(()=>{c.abort();if(gapReturn?.station===st)gapBack('ha vuelto la señal')},()=>{}).finally(()=>{clearTimeout(t);gapProbing=false});
+  const st=gapReturn.station,el=new Audio();el.playsInline=true;el.preload='auto';el.muted=true;el.volume=$('#vol').value/100;el.src=st.url;
+  let over=false;const t=setTimeout(()=>end(false,'tiempo'),12000);
+  function end(ok,why){
+    if(over)return;over=true;clearTimeout(t);gapProbing=false;
+    if(ok&&gapReturn?.station===st&&wantPlay&&cur?._gap){
+      gapLocked=0;const r=gapReturn;gapStop();logEv('vuelve la cobertura','probada en silencio');msg('');el.muted=false;progFlag=true;begin(r.station,0,el);paintActs();return}
+    try{el.pause();el.removeAttribute('src');el.load()}catch{}
+    // con la pantalla bloqueada el iPhone puede no dejar probar en silencio: se mira si responde y se vuelve a prueba
+    if((why==='NotAllowedError'||document.hidden)&&++gapLocked>=2&&gapReturn?.station===st&&Date.now()>=gapDirectAt)gapFetch(st);
+  }
+  el.addEventListener('timeupdate',()=>{if(el.currentTime>.3)end(true)});
+  el.addEventListener('error',()=>end(false,'error'));
+  el.play().catch(e=>end(false,e.name));
 }
-function gapBack(why){const r=gapReturn;gapStop();if(!r)return;logEv('vuelve la cobertura',why);msg('');progFlag=true;begin(r.station);paintActs()}
-function gapStop(){gapReturn=null;clearInterval(gapIv);gapIv=null}
+function gapFetch(st){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),6000);
+  fetch(st.url,{mode:'no-cors',cache:'no-store',signal:c.signal}).then(()=>{c.abort();if(gapReturn?.station===st&&wantPlay)gapBack('responde (sin poder probarla en silencio)')},()=>{}).finally(()=>clearTimeout(t));
+}
+// vuelta directa (botón «Volver a…» o sin poder probar): si la emisora no arranca en 8 s o da error, el relleno vuelve al momento
+function gapBack(why){const r=gapReturn;gapStop();if(!r)return;logEv('vuelve la cobertura',why);msg('');progFlag=true;gapTry={st:r.station,at:Date.now()};begin(r.station);paintActs()}
+function gapDirectFailed(){gapDirectN++;gapDirectAt=Date.now()+Math.min(300e3,15e3*2**gapDirectN)}
+function gapStop(){gapReturn=null;gapLocked=0;clearInterval(gapIv);gapIv=null}
 function paintGapOpts(){document.querySelectorAll('[data-gap]').forEach(el=>el.hidden=el.dataset.gap!==(settings.gapMode||'sound'))}
 
 // los botones bajo el título: la letra, los programas de la emisora y los anuncios (o volver a la emisora)
@@ -1802,7 +1834,7 @@ function paintSounds(){
 }
 $('#pMine')?.addEventListener('click',e=>{const b=e.target.closest('[data-snd]');if(!b)return;
   const id=b.dataset.snd;window.OndaSonidos.saved(id).then(ok=>{if(!ok&&!['rosa','marron'].includes(id))b.textContent='Descargando…'});
-  window.OndaSonidos.get(id).then(it=>{begin(it);paintSounds()}).catch(()=>{paintSounds();msg(online()?'No se ha podido descargar el sonido. Prueba otra vez.':'Sin conexión: este sonido aún no está guardado en el teléfono.')})});
+  const tk=picks;window.OndaSonidos.get(id).then(it=>{if(tk===picks)begin(it);paintSounds()}).catch(()=>{paintSounds();msg(online()?'No se ha podido descargar el sonido. Prueba otra vez.':'Sin conexión: este sonido aún no está guardado en el teléfono.')})});
 paintSounds();
 
 /* ================= «CASETE PORTÁTIL» ================= */
@@ -1833,7 +1865,13 @@ window.OndaZap?.init({
   stopMain:()=>{if(reconT!=null)cancelReconnect();if(adReturn){adReturn=null;stopAdWatch()}if(audio&&!audio.paused){wantPlay=false;stop();setState(false,'En pausa')}},
   // mientras está abierto, Onda no arranca nada por su cuenta: sin salto de anuncios en curso y con la programación en pausa
   hold:()=>{if(adReturn){adReturn=null;stopAdWatch();paintActs()}window.OndaProg?.onManual?.({})},
-  release:()=>{msHandlers(kindOf(cur))},
+  // al salir sin quedarse con nada del zapping: las órdenes y la pantalla bloqueada vuelven a ser de Onda, con lo que de verdad suena
+  release:adopting=>{msHandlers(kindOf(cur));if(adopting||!('mediaSession' in navigator))return;navigator.mediaSession.playbackState=playing?'playing':'paused';
+    if(cur){showNow(cur);if(radioTrack){const t=radioTrack;radioTrack=null;displayTrack(t)}}},
+  // lo que suena en Onda mientras el zapping no ha cambiado a ninguna banda: pausa y play le llegan a ella
+  mainPause:()=>{if(reconT!=null)cancelReconnect();else audio?.pause()},
+  mainPlay:()=>{if(!playing)toggle(true)},
+  vol:()=>$('#vol').value/100,
   // al salir: Onda se queda con el reproductor que sonaba (sin conexión nueva), con la canción y la carátula que ya se sabían
   adopt:(st,el,track)=>{begin(st,0,el);if(track&&cur===st)try{displayTrack(track)}catch{}},
   isPlaying:()=>playing,
@@ -2179,11 +2217,13 @@ async function spacePanel(clear=false){
   const estimate=await navigator.storage?.estimate?.().catch(()=>null);
   const partial=await partialAudio().catch(()=>({bytes:0,ids:[]}));
   $('#freeParts').hidden=!partial.ids.length;
-  const files=fileTotal(),pod=dlTotal()+partial.bytes,known=files+pod+(images||0);
+  const sounds=await window.OndaSonidos?.stored?.().catch(()=>[])||[],sndBytes=sounds.reduce((n,x)=>n+x.bytes,0);
+  const files=fileTotal(),pod=dlTotal()+partial.bytes,known=files+pod+(images||0)+sndBytes;
   const total=estimate?.usage==null?null:Math.max(known,estimate.usage);
-  const localSize=keys=>keys.reduce((bytes,k)=>bytes+new Blob([localStorage.getItem('onda.'+k)||'']).size,0);
+  const localSize=keys=>keys.reduce((bytes,k)=>{try{return bytes+new Blob([localStorage.getItem('onda.'+k)||'']).size}catch{return bytes}},0);
   const row=(name,n)=>'<div><span>'+name+'</span><b>'+amount(n)+'</b></div>';
-  info.innerHTML=row('Música personal',files)+row('Podcasts descargados',dlTotal())+row('Descargas parciales',partial.bytes)+row('Imágenes',images)+
+  info.innerHTML=row('Música personal',files)+row('Podcasts descargados',dlTotal())+row('Descargas parciales',partial.bytes)+row('Imágenes',images)+row('Sonidos de fondo',sndBytes)+
+    (sounds.length?'<ul class="sndSpace">'+sounds.map(x=>`<li><span>${x.emoji} ${esc(x.name)}</span><b>${amount(x.bytes)}</b><button data-snddel="${esc(x.id)}" aria-label="Quitar ${esc(x.name)} del teléfono">Quitar</button></li>`).join('')+'</ul>':'')+
     row('Aplicación y otros',total==null||images==null?null:total-known)+row('Total estimado del sitio',total)+
     '<small>Fichas e historiales · '+Math.ceil(localSize(['pcache','tracks','recent'])/1000)+' kB</small>'+
     (Number(settings.fileMB)&&files>=Number(settings.fileMB)*.9e6?'<small>Queda poco espacio para música. Revisa Archivos o amplía el límite.</small>':'')+
@@ -2193,9 +2233,9 @@ async function spacePanel(clear=false){
 }
 function profileInfo(){
   $('#profileInfo').textContent=({
-    low:'Señal de menor consumo. Consulta qué suena cada 30 s (y al acabar cada canción, si la emisora dice cuánto dura). Lee el nombre dentro del audio como mucho cada 60 s y se suspenden las descargas automáticas.',
-    auto:'Señal original. Consulta qué suena cada 15 s (y al acabar cada canción, si la emisora dice cuánto dura). ICY como máximo cada 30 s, y descargas según tus preferencias.',
-    high:'Señal de mayor calidad. Consulta qué suena cada 10 s (y al acabar cada canción, si la emisora dice cuánto dura). ICY como máximo cada 30 s.'
+    low:'Señal de menor consumo. Consulta qué suena cada 30 s (y al acabar cada canción, si la emisora dice cuánto dura). Lee el nombre dentro del audio como mucho cada 60 s y se suspenden las descargas automáticas y las que prepara la programación.',
+    auto:'Señal original. Consulta qué suena cada 15 s (cada 5 s en algunas emisoras grandes; y al acabar cada canción, si la emisora dice cuánto dura). ICY como máximo cada 30 s, y descargas según tus preferencias.',
+    high:'Señal de mayor calidad. Consulta qué suena cada 10 s (cada 5 s en algunas emisoras grandes; y al acabar cada canción, si la emisora dice cuánto dura). ICY como máximo cada 30 s.'
   })[settings.profile];
 }
 
@@ -2207,6 +2247,9 @@ function initOptions(){
   });
   $('#storagePanel').ontoggle=()=>{if($('#storagePanel').open)spacePanel()};
   $('#freeSpace').onclick=()=>spacePanel(true);
+  // quitar una grabación de los sonidos de fondo (si se vuelve a elegir, se descarga otra vez)
+  $('#spaceInfo')?.addEventListener('click',async e=>{const b=e.target.closest('[data-snddel]');if(!b)return;b.disabled=true;
+    await window.OndaSonidos?.forget?.(b.dataset.snddel);await spacePanel();paintSounds()});
   $('#freeParts').onclick=async()=>{
     if(!confirm('¿Descartar las descargas interrumpidas? Tendrás que iniciarlas de nuevo.'))return;
     try{
@@ -2251,7 +2294,7 @@ function initOptions(){
     $('#tracks').replaceChildren(...store.get('tracks',[]).map(x=>{
       const li=document.createElement('li');li.textContent=x.name+' · '+x.title;return li;
     }));
-    $('#usage').textContent=(stats.month||'Este mes')+' · '+Math.floor((stats.seconds||0)/60)+' min de escucha · '+Math.round((stats.bytes||0)/1e6)+' MB de radio · '+((stats.music||0)/1e6).toFixed(2).replace('.',',')+' MB de consultas musicales (sin imágenes)';
+    $('#usage').textContent=(stats.month||'Este mes')+' · '+Math.floor((stats.seconds||0)/60)+' min de escucha · '+Math.round((stats.bytes||0)/1e6)+' MB de radio'+(stats.zapObs||stats.zapEst?` · Zapping: ${Math.round((stats.zapObs||0)/1e6)} MB medidos y ${Math.round((stats.zapEst||0)/1e6)} MB estimados`:'')+' · '+((stats.music||0)/1e6).toFixed(2).replace('.',',')+' MB de consultas musicales (sin imágenes)';
     $('#chapters').replaceChildren();
     for(const chapter of chaptersOf(cur)){
       const b=document.createElement('button');b.textContent=fmtT(chapter.t)+' · '+chapter.name;
@@ -2339,13 +2382,13 @@ function initOptions(){
   // barra rellena hasta el valor (de -9 a +9) en los deslizadores del ecualizador
   const fillEq=()=>document.querySelectorAll('#eq input[type=range]').forEach(r=>r.style.setProperty('--v',(+r.value+9)/18*100+'%'));
   $('#eq')?.addEventListener('input',fillEq);$('#prefs')?.addEventListener('click',()=>setTimeout(fillEq));
-  const paintLog=()=>{const on=evOn(),t=+localStorage.getItem('onda.evlogOn')||0,l=JSON.parse(localStorage.getItem('onda.evlog')||'[]');
+  const paintLog=()=>{const on=evOn();let t=0,l=[];try{t=+localStorage.getItem('onda.evlogOn')||0;l=JSON.parse(localStorage.getItem('onda.evlog')||'[]')}catch{}
     $('#evOn').checked=on;$('#evState').textContent=on?`Activo hasta las ${new Date(t+EV_HOURS*36e5).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})}. Guarda como mucho los últimos ${EV_MAX} sucesos.`:'Apagado: no se guarda nada.';
     $('#evLogBox').hidden=!on&&!l.length;const f=t=>{const d=new Date(t);return d.toLocaleDateString('es',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('es',{hour12:false})};
     $('#evLog').textContent=l.length?l.slice().reverse().map(([t,m,v])=>`${f(t)} ${v==='h'?'🔒':'  '} ${m}`).join('\n'):'Vacío.'};
   $('#evPanel')?.addEventListener('toggle',()=>{if($('#evPanel').open)paintLog()});
   $('#evCopy')?.addEventListener('click',()=>{navigator.clipboard?.writeText($('#evLog').textContent).then(()=>msg('Registro copiado.'),()=>msg('No se ha podido copiar.'))});
-  $('#evClear')?.addEventListener('click',()=>{localStorage.removeItem('onda.evlog');evlog=[];paintLog()});
+  $('#evClear')?.addEventListener('click',()=>{try{localStorage.removeItem('onda.evlog')}catch{}evlog=[];paintLog()});
   $('#evOn')?.addEventListener('change',e=>{evSet(e.target.checked);if(e.target.checked)logEv('registro activado');paintLog()});fillEq();
   saveOptions();
   let stats=store.get('usage',{}),ticks=0;
@@ -2358,6 +2401,9 @@ function initOptions(){
     if(!Number.isFinite(e.detail)||e.detail<=0)return;
     usageMonth();stats.music=(stats.music||0)+e.detail;ticks++;
   });
+  // el zapping: lo recibido que se ha podido medir, lo estimado por la calidad de cada emisora y el tiempo que se oye
+  window.addEventListener('onda-audio',e=>{const d=e.detail||{};usageMonth();
+    if(d.obs>0)stats.zapObs=(stats.zapObs||0)+d.obs;if(d.est>0)stats.zapEst=(stats.zapEst||0)+d.est;if(d.sec>0)stats.seconds+=d.sec;ticks++});
   setInterval(()=>{
     if(!playing||!audio||audio.paused)return;
     usageMonth();stats.seconds+=5;
@@ -2384,6 +2430,8 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
   // la copia de la app se renueva sola: cada vez que se abre con conexión se pide la versión publicada
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>reg.update?.()).catch(()=>{});
 }
+// si el navegador no deja guardar nada (algunos modos privados), Onda funciona igual pero lo dice: lo que se elija no se conservará
+try{localStorage.setItem('onda.prueba','1');localStorage.removeItem('onda.prueba')}catch{setTimeout(()=>{if(!$('#msg').textContent)msg('El navegador no deja guardar datos: Onda funciona, pero lo que elijas no se conservará al cerrarla.')},1500)}
 const firstRun=!store.get('welcomed',false)&&store.get('ver',null)===null&&!favs.length&&!recents.length&&!subs.length;
 // aviso al abrir una versión nueva (no la primera vez que se usa Onda)
 {

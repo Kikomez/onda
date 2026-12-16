@@ -577,3 +577,8 @@ html.zapOn body{overflow:hidden}
 .zb.paused .zArt::after{content:'';position:absolute;inset:0;background:rgb(0 0 0/.55) no-repeat center/42% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M6 5h4v14H6zM14 5h4v14h-4z'/%3E%3C/svg%3E")}
 .zb.paused .zT small{color:#fff;font-weight:700}
 .zb.paused .zArt span,.zb.paused .zArt img{opacity:.35}.zb.paused .zArt span{opacity:0}
+.zb.fail .zT small{color:#ff8a78;font-weight:700}.zb.fail .zSt{background:#ff8a78}
+.msg .msgAct{margin:.3rem .2rem 0;padding:.25rem .7rem;border-radius:999px;border:1px solid currentColor;background:none;color:inherit;font:inherit;font-size:.9em;cursor:pointer}
+#spaceInfo .sndSpace{list-style:none;margin:0 0 4px;padding:0 0 0 12px;font-size:.8125rem;color:var(--mute)}
+#spaceInfo .sndSpace li{display:flex;align-items:center;gap:8px}#spaceInfo .sndSpace span{flex:1}#spaceInfo .sndSpace b{font-weight:500}
+#spaceInfo .sndSpace button{font:inherit;font-size:.75rem;padding:0 8px;border-radius:999px;border:1px solid currentColor;background:none;color:inherit;cursor:pointer}

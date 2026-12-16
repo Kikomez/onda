@@ -5,8 +5,8 @@
 //
 // CADA ACTUALIZACIÓN PUBLICADA lleva versión y fecha nuevas (ver README, «Publicar una versión»):
 //   app.js → VERSION y FECHA · index.html → ?v= de los recursos · aquí → APP y los ?v= de SHELL.
-const APP='onda-app-v2702',IMG='onda-img-v2';
-const SHELL=['./','icons/monochrome-512.png','index.html','music.js?v=2702','app.js?v=2702','fx.js?v=2702','tags.js?v=2702','deck.js?v=2702','clasica.js?v=2702','casete.js?v=2702','letra.js?v=2702','sonidos.js?v=2702','reloj.js?v=2702','programa.js?v=2702','zapping.js?v=2702','preferences.css?v=2702','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const APP='onda-app-v2703',IMG='onda-img-v2';
+const SHELL=['./','icons/monochrome-512.png','index.html','music.js?v=2703','app.js?v=2703','fx.js?v=2703','tags.js?v=2703','deck.js?v=2703','clasica.js?v=2703','casete.js?v=2703','letra.js?v=2703','sonidos.js?v=2703','reloj.js?v=2703','programa.js?v=2703','zapping.js?v=2703','preferences.css?v=2703','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 for(const id of ['original','claro','oscuro','oled','glass','retro']){
   for(const size of [32,192])SHELL.push('icons/'+id+'/logo-'+size+'.png');
   if(id!=='original')SHELL.push('manifest-'+id+'.webmanifest');
@@ -27,6 +27,8 @@ async function appFirst(req){
   try{
     const r=await Promise.race([fetch(req,{cache:'no-cache'}),timeout(4000)]);
     if(r.ok)c.put(req,r.clone());
+    // un error del servidor (p. ej. 503 pasajero): mejor la copia guardada, si la hay (la comprobación de versión evita mezclas)
+    else if(r.status>=500){const hit=await c.match(req)||(req.mode==='navigate'?await c.match('index.html')||await c.match('./'):null);if(hit)return hit}
     return r;
   }catch{
     const hit=await c.match(req)||await c.match(req,{ignoreSearch:true})||(req.mode==='navigate'?await c.match('index.html')||await c.match('./'):null);

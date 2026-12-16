@@ -78,6 +78,8 @@ function sources(u,name,signal,extra,small){
       const item=new DOMParser().parseFromString(xml,'application/xml').querySelector('nowplaying-info');
       if(item?.getAttribute('mountName')!==mount)return;
       const val=k=>item.querySelector('[name="'+k+'"]')?.textContent;
+      // en los programas hablados Triton envía el programa con datos internos (artista «7206», álbum «1797397200000»): no es una canción
+      if(/^\d+$/.test(val('track_artist_name')||'')&&/^\d{6,}$/.test(val('track_album_name')||''))return {idle:true};   // sin canción, pero la emisora responde: no es un fallo
       const start=Number(val('cue_time_start'));
       if(start&&Math.abs(Date.now()-start)>900000)return;
       const t=track(val('cue_title'),val('track_artist_name'),val('track_cover_url'),val('track_album_name'));
@@ -87,6 +89,7 @@ function sources(u,name,signal,extra,small){
       if(t&&start&&dur>=30000&&dur<=1800000)t.dur=dur;
       return t;
     },'xml');
+    list[list.length-1].fast=true;   // responde con 1-2 KB y avisa 7-23 s después de empezar la canción: se le pregunta cada 5 s
   }
   const az=path.match(/^\/listen\/([\w.-]+)\//)?.[1]||ports[host+'/'+path.match(/^\/radio\/(\d+)\//)?.[1]];
   if(az)add(u.origin+'/api/nowplaying/'+az,j=>{
@@ -176,22 +179,27 @@ function start(url,name,options,change){
   const period=options.period||({low:30000,auto:15000,high:10000})[options.profile]||15000;
   // «now»: preguntar ya (al volver a primer plano o recuperar la conexión). En segundo plano el iPhone frena y hace fallar
   // consultas, y cada fallo alarga la espera hasta la siguiente (hasta 8 min): al volver, se pregunta en el momento.
+  // la hora de inicio de lo último mostrado: Triton a veces vuelve a dar un momento la canción anterior, y eso se ignora
+  let newest=0;
   let polling=false;
   async function poll(){polling=true;try{await pollOnce()}finally{polling=false}}
   async function pollOnce(){
     let result=null;
     const readers=sources(u,name,signal,options.radioIcy!==false,quality==='low');
-    let icy=false;
+    let icy=false,fast=false;
     for(const read of readers){
-      icy=read.icy;
+      icy=read.icy;fast=!!read.fast;
       if(signal.aborted)return;
       try{result=await read()}catch{}
       if(result)break;
     }
     if(signal.aborted)return;
-    show(result||null);
+    if(result?.idle)show(null);
+    else if(!(result?.start&&result.start<newest)){show(result||null);if(result?.start)newest=result.start}
     misses=result?0:Math.min(4,misses+1);
-    let wait=Math.max(period,icy?(options.profile==='low'?60000:30000):0,misses?30000*2**misses:0);
+    // icyEvery: en el zapping «Solo la que suena», las bandas que no se oyen leen su audio como mucho cada 60 s
+    const base=fast&&result&&!result.idle&&!options.period&&options.profile!=='low'?5000:period;
+    let wait=Math.max(base,icy?Math.max(options.profile==='low'?60000:30000,options.icyEvery||0):0,misses?30000*2**misses:0);
     // si la emisora dice cuándo empezó la canción y cuánto dura, se pregunta justo al acabar (y, si aún no ha cambiado, cada 4 s un rato)
     if(result?.start&&result?.dur){
       const left=result.start+result.dur-Date.now();

@@ -77,42 +77,51 @@ async function play(i,{at}={}){
   const list=blocks(),b=list[i];if(!b)return;
   // lo preparado: si el episodio no llegó a descargarse a tiempo, suena por internet y la descarga se cancela (no se paga dos veces)
   if(pre?.id&&app.dlState(pre.id)!=='ok')app.cancelPre(pre.id);
+  else if(pre?.id&&isTrip()){run.mb=(run.mb||0)+(app.dlSize?.(pre.id)||0)/1e6}   // lo descargado por adelantado cuenta en los datos del viaje
   pre=null;const ready=preSt?.j===i&&preSt.tag===b.tag?preSt.st:null;preSt=null;
   Object.assign(run,{i,endsAt:null,frozen:null,waitFor:null,paused:false,bAt:Date.now()});if(run.skipped===i)run.skipped=null;saveRun();
   const tag=tagFor(b),dur=b.min*60e3,from=at||Date.now();
   if(isTrip()&&b.t==='radio'&&!b._over&&!overData(b)){app.msg('Llegas al límite de datos del viaje: pongo tu música en lugar de la radio.');trip.blocks[i]=b2music(b);saveTrip();return play(i,{at})}
   if(b.t==='radio'||b.t==='style'){
     const station=b.t==='radio'?b.station:ready||await app.stationByTag(b.tag);
-    if(!station){app.msg(`No he encontrado una emisora de ${styleName(b.tag).toLowerCase()}. Sigo con lo siguiente.`);return next()}
+    if(!station)return skip(`No he encontrado una emisora de ${styleName(b.tag).toLowerCase()}. Sigo con lo siguiente.`);
     run.endsAt=from+dur;if(isTrip())run.lastSt=station;saveRun();
     const c=app.cur();
+    skipN=0;
     if(c&&c.kind!=='pod'&&c.kind!=='file'&&c.id===station.id&&app.isPlaying()){c._prog=tag;app.refresh(c)}   // ya suena: no se corta
     else app.play({...station,kind:'radio',_prog:tag});
   }else if(b.t==='music'&&b.songs){
     run.songs=b.songs.slice();run.songI=0;saveRun();playSong();
   }else if(b.t==='ep'){
     const done=e=>!app.pendingList().some(x=>x.ep.id===e.id);
-    if(!b.ep?.url||done(b.ep)){app.msg('Ese episodio ya está escuchado. Sigo con lo siguiente.');return next()}
-    if(!app.online()&&app.dlState(b.ep.id)!=='ok'){app.msg('Sin conexión y sin descargar: me salto «'+b.ep.name+'».');return next()}
-    app.play({...b.ep,_prog:tag},app.resumeAt(b.ep));
+    if(!b.ep?.url||done(b.ep))return skip('Ese episodio ya está escuchado. Sigo con lo siguiente.');
+    if(!app.online()&&app.dlState(b.ep.id)!=='ok')return skip('Sin conexión y sin descargar: me salto «'+b.ep.name+'».');
+    skipN=0;app.play({...b.ep,_prog:tag},app.resumeAt(b.ep));
   }else if(b.t==='music'){
     const files=app.files();
-    if(!files.length){app.msg('Mi música: aún no hay canciones en Archivos. Sigo con lo siguiente.');return next()}
+    if(!files.length)return skip('Mi música: aún no hay canciones en Archivos. Sigo con lo siguiente.');
     const n=Math.min(b.n,files.length);let pick;
     if(b.shuffle){pick=[...files].sort(()=>Math.random()-.5).slice(0,n)}
     else{const c0=run.cursor||0;pick=Array.from({length:n},(_,k)=>files[(c0+k)%files.length]);run.cursor=(c0+n)%files.length}
     run.songs=pick.map(f=>f.id);run.songI=0;saveRun();playSong();
   }else if(b.t==='podcast'){
     const ep=app.pending(b.pid);
-    if(!ep){app.msg('No hay episodios pendientes. Sigo con lo siguiente.');return next()}
-    app.play({...ep,_prog:tag},app.resumeAt(ep));
+    if(!ep)return skip('No hay episodios pendientes. Sigo con lo siguiente.');
+    skipN=0;app.play({...ep,_prog:tag},app.resumeAt(ep));
   }
   paint();
 }
+// lo que no puede sonar se salta; si se da la vuelta entera a la programación sin que suene nada, se para y se avisa
+let skipN=0;
+function skip(text){
+  if(++skipN>blocks().length){skipN=0;run.endsAt=null;saveRun();paint();
+    (app.msgActs||app.msg)('No hay nada que pueda sonar ahora en esta programación.');return}
+  app.msg(text);return next();
+}
 function playSong(){
   const f=app.files().find(x=>x.id===run.songs[run.songI]);
-  if(!f){run.songI++;return run.songI<run.songs.length?playSong():next()}
-  app.play({...f,_prog:tagFor(blocks()[run.i])});
+  if(!f){run.songI++;return run.songI<run.songs.length?playSong():skip('Esas canciones ya no están en Archivos. Sigo con lo siguiente.')}
+  skipN=0;app.play({...f,_prog:tagFor(blocks()[run.i])});
 }
 // el siguiente bloque encadenado (los de hora fija esperan a su hora)
 function chainFrom(i,d){
@@ -914,6 +923,7 @@ window.OndaProg={
     paint();
   },
   active:()=>!!(run?.on&&!run.paused),
+  edit:()=>openEditor(),
   tick,
   // algo ha terminado de sonar: si era de la programación (o hay un cambio pendiente), la programación decide qué sigue
   onEnded(it){

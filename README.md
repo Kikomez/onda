@@ -32,6 +32,17 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.3 (16-12-2026)
+
+- **Zapping**: el cambio de emisora sólo se da por hecho cuando la nueva suena; si no responde, sigue la de antes y su banda lo indica, y nunca quedan dos sonando. Respeta el volumen de Onda. Al abrirlo con una emisora sonando, la pausa y el play de los auriculares, la pantalla bloqueada o el coche llegan a esa emisora. Lo que suena en cada banda se empieza a consultar al responder al aviso del wifi, y lo gastado en Zapping cuenta en el uso del mes (lo medido y lo estimado, por separado).
+- **Sin cobertura**: la emisora se prueba en silencio mientras sigue el relleno, y sólo se vuelve a ella cuando suena de verdad (un error del servidor o la página de un wifi público ya no cortan el relleno).
+- **Temporizador**: al vencer lo para todo, también Zapping, las reconexiones y las vueltas automáticas.
+- **Evitar anuncios**: en pausa no se vuelve sola a la emisora (vuelve al reanudar), y el tiempo máximo se cumple también con una canción tuya.
+- **Mi emisora**: si no hay nada que pueda sonar, se para y lo avisa, con «Añadir música» y «Editar programación».
+- **Qué está sonando**: en algunas emisoras grandes se pregunta cada 5 s (salvo en Ahorro), los programas hablados ya no salen como canciones raras y no reaparece un momento la canción anterior.
+- **Almacenamiento**: nueva línea «Sonidos de fondo», con lo que ocupa cada grabación y un botón para quitarla. En Ahorro no se descarga por adelantado ningún episodio, y lo descargado para un viaje cuenta en sus datos.
+- Si internet devuelve un error del servidor, Onda abre desde su copia guardada; si el navegador no deja guardar datos, Onda funciona y lo avisa. Un sonido que tarda en descargarse ya no sustituye a lo que elegiste después.
+
 ## Onda 2.7.2 (15-12-2026)
 
 - **Zapping**: al salir, Onda se queda con el mismo reproductor que sonaba, sin salto, espera ni recarga de la carátula. Tocar la emisora que suena la pone en pausa (sigue recibiéndose, para seguir al instante) y tocarla otra vez, o tocar otra, vuelve a sonar.

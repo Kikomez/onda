@@ -55,5 +55,15 @@ async function get(id){
   const it={kind:'file',local:true,sound:true,id:'snd-'+id,name:d[1],sub:'Sonido de fondo',artist:'',album:'',url:URL.createObjectURL(blob),dur:0,art:''};
   made.set(id,it);return it;
 }
-window.OndaSonidos={list:LIST.map(([id,n,e])=>[id,n,e]),credits:LIST.filter(x=>x[3]).map(([,n,,a,l,u])=>({name:n,author:a,license:l,url:u})),get,saved};
+// lo guardado en el teléfono, para Ajustes → Almacenamiento: cuánto ocupa cada grabación, y quitar una (se vuelve a descargar si se elige)
+const where=id=>new URL('sonidos/'+id+'.m4a',document.baseURI).href;
+async function stored(){
+  const out=[];try{const c=await caches.open(CACHE);
+    for(const [id,name,emoji,author] of LIST){if(!author)continue;const r=await c.match(where(id));if(!r)continue;
+      let bytes=+r.headers.get('content-length')||0;if(!bytes)try{bytes=(await r.blob()).size}catch{}
+      out.push({id,name,emoji,bytes})}}catch{}
+  return out;
+}
+async function forget(id){try{await (await caches.open(CACHE)).delete(where(id))}catch{}made.delete(id)}
+window.OndaSonidos={list:LIST.map(([id,n,e])=>[id,n,e]),credits:LIST.filter(x=>x[3]).map(([,n,,a,l,u])=>({name:n,author:a,license:l,url:u})),get,saved,stored,forget};
 })();
