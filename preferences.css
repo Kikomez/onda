@@ -466,7 +466,7 @@ html.fx #adsBtn.on{background:#f3f5f9;color:#0b0d12}
 /* 2.5.1 · modo mesilla y escritorio */
 #reloj{position:fixed;inset:0;z-index:46;background:#000;color:#e9ecf3;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #reloj[hidden]{display:none}
-#reloj canvas{position:absolute;inset:0;width:100%;height:100%}
+#reloj>canvas{position:absolute;inset:0;width:100%;height:100%}
 .rjSr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .rjUi{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .45s}
 #reloj.ui .rjUi{opacity:1;pointer-events:auto}
@@ -516,7 +516,8 @@ html.driving #reloj{visibility:hidden}
 @keyframes rjEq{0%,100%{height:4px}50%{height:18px}}
 @media (prefers-reduced-motion:reduce){.rjNp.playing .rjEq b{animation:none;height:10px}}
 #reloj.ui .rjNp{opacity:0}
-@media (orientation:landscape){.rjNp{left:max(14px,env(safe-area-inset-left));margin-left:0;width:min(30vw,260px);bottom:max(10px,env(safe-area-inset-bottom))}}
+/* en horizontal la esfera ocupa toda la pantalla: lo que suena sólo se ve al tocar, en la barra de abajo */
+@media (orientation:landscape){.rjNp{display:none!important}}
 /* de noche: tenue y en rojo, como el reloj */
 #reloj.night .rjNp{filter:grayscale(1) sepia(1) hue-rotate(-40deg) saturate(5) brightness(.42)}
 /* 2.5.6 · modo coche: saltar anuncios */
@@ -614,3 +615,18 @@ html.zapOn body{overflow:hidden}
   .player .nowActs{margin-top:4px}
   .player .ctl{margin-block:4px}
 }
+
+/* reloj: el desplegable de esferas, con miniaturas */
+.rjPick{display:flex;align-items:center;gap:8px}
+.rjPick span{opacity:.7;font-weight:600}.rjPick svg{width:18px;height:18px;fill:currentColor}
+.rjSheet{position:absolute;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));max-height:min(72vh,560px);display:flex;flex-direction:column;
+  border-radius:24px;background:rgb(16 17 21/.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 20px 60px -10px rgb(0 0 0/.8);z-index:3;color:#eef1f6}
+.rjSheet[hidden]{display:none}
+.rjSheetHead{display:flex;justify-content:space-between;align-items:center;padding:12px 12px 6px 18px}
+.rjSheetHead button{font-weight:700;color:#e9ecf3;background:rgb(255 255 255/.1);border-radius:999px;min-height:40px;padding:0 14px}
+.rjGrid{overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;padding:6px 12px 14px;-webkit-overflow-scrolling:touch}
+.rjGrid button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px;border-radius:16px;background:none;color:inherit;font-size:.78rem;font-weight:700}
+.rjGrid canvas{width:100%;height:auto;border-radius:12px;background:#000;box-shadow:0 0 0 1px rgb(255 255 255/.08)}
+.rjGrid button.on canvas{box-shadow:0 0 0 3px #f3f5f9}
+@media (orientation:landscape){.rjSheet{left:auto;width:min(560px,70vw);max-height:calc(100vh - 20px)}.rjGrid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}}
+#reloj.night .rjSheet{color:#ff6b5f}#reloj.night .rjGrid button.on canvas{box-shadow:0 0 0 3px #a8261c}

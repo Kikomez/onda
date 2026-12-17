@@ -32,6 +32,12 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.7 (17-12-2026)
+
+- **Reloj de mesilla**: 20 esferas, que se eligen en un desplegable con una miniatura de cada una (con la hora real y el color elegido). Nuevas: Dial de radio, Despertador, Cielo, Anillos, Matriz LED, Tubos, Mínima, Vinilo, Portada, Póster, Plano, Ascensor (con los minutos en braille), Portero automático (la planta de la hora; la puerta A la primera media hora y la B la segunda) y Vista aérea (los tejados forman la hora, con coches, semáforos y peatones). Cada una con tres colores y modo noche.
+- En horizontal, la esfera ocupa toda la pantalla: lo que suena se ve al tocar, en la barra de abajo.
+- Repaso de calidad: el Dial es una radio con altavoz y mandos, la Portada difumina la carátula sin manchas y el Vinilo tiene plato, reflejos y brazo con contrapeso.
+
 ## Onda 2.7.6 (17-12-2026)
 
 - Onda arranca aunque el teléfono muestre una pantalla guardada de una versión anterior (antes podía quedarse sin responder por el panel «Ajustar desfase»).
