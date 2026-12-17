@@ -516,8 +516,10 @@ html.driving #reloj{visibility:hidden}
 @keyframes rjEq{0%,100%{height:4px}50%{height:18px}}
 @media (prefers-reduced-motion:reduce){.rjNp.playing .rjEq b{animation:none;height:10px}}
 #reloj.ui .rjNp{opacity:0}
-/* en horizontal la esfera ocupa toda la pantalla: lo que suena sólo se ve al tocar, en la barra de abajo */
-@media (orientation:landscape){.rjNp{display:none!important}}
+/* en horizontal, la tarjeta de lo que suena, más baja, en su franja de abajo */
+.rjNp.land{bottom:max(6px,env(safe-area-inset-bottom));margin-left:calc(-1 * min(30vw,230px));width:min(60vw,460px);padding:6px 12px 6px 6px;gap:12px;border-radius:16px}
+.rjNp.land img{width:44px;height:44px;border-radius:9px}
+.rjNp.land .rjT{font-size:.9rem}
 /* de noche: tenue y en rojo, como el reloj */
 #reloj.night .rjNp{filter:grayscale(1) sepia(1) hue-rotate(-40deg) saturate(5) brightness(.42)}
 /* 2.5.6 · modo coche: saltar anuncios */
@@ -630,3 +632,23 @@ html.zapOn body{overflow:hidden}
 .rjGrid button.on canvas{box-shadow:0 0 0 3px #f3f5f9}
 @media (orientation:landscape){.rjSheet{left:auto;width:min(560px,70vw);max-height:calc(100vh - 20px)}.rjGrid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}}
 #reloj.night .rjSheet{color:#ff6b5f}#reloj.night .rjGrid button.on canvas{box-shadow:0 0 0 3px #a8261c}
+
+/* reloj: los mandos, oscuros y con borde, para que se distingan sobre cualquier esfera (también las de fondo blanco) */
+#reloj .rjUi button{background:rgb(14 16 20/.66);color:#f3f5f9;box-shadow:0 0 0 1px rgb(255 255 255/.14),0 6px 18px -6px rgb(0 0 0/.6);text-shadow:none}
+#reloj .rjUi button.on{background:#f3f5f9;color:#0b0d12}
+#reloj .rjNight{background:rgb(14 16 20/.55);box-shadow:0 0 0 1px rgb(255 255 255/.12)}
+#reloj .rjNight button{box-shadow:none;background:none}#reloj .rjNight button.on{background:#f3f5f9}
+#reloj .rjBar{background:rgb(14 16 20/.66);box-shadow:0 0 0 1px rgb(255 255 255/.14)}
+#reloj .rjBar .rjNow{color:#f3f5f9}
+#reloj .rjBar .rjSleep{background:rgb(255 255 255/.12)}
+#reloj.night .rjUi button{color:#ff6b5f;background:rgb(20 0 0/.7)}
+/* la línea con lo que suena: fina, sobre fondo oscuro translúcido, legible encima de cualquier esfera */
+.rjLine{position:absolute;left:50%;transform:translateX(-50%);bottom:max(8px,env(safe-area-inset-bottom));max-width:min(86vw,520px);display:flex;align-items:center;gap:8px;
+  padding:5px 14px;border-radius:999px;background:rgb(10 12 16/.6);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#eef1f6;font-size:.8rem;font-weight:700;pointer-events:none;transition:opacity .4s}
+.rjLine[hidden]{display:none}.rjLine span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.rjLine i{font-style:normal;opacity:.75}
+.rjLine.land{left:max(12px,env(safe-area-inset-left));transform:none;max-width:min(46vw,420px)}
+#reloj.ui .rjLine{opacity:0}
+#reloj.night .rjLine{color:#ff6b5f;background:rgb(20 0 0/.6)}
+/* la tarjeta de lo que suena, oscura: legible también sobre esferas claras */
+#reloj .rjNp{background:rgb(12 14 18/.62);box-shadow:inset 0 0 0 1px rgb(255 255 255/.12),0 14px 34px -14px rgb(0 0 0/.7)}
+#reloj .rjNp .rjGlow{opacity:.22}

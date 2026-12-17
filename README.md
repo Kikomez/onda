@@ -32,6 +32,15 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.8 (17-12-2026)
+
+- **Reloj**: nueva esfera Geometría: cada cifra se construye con rectas y arcos acotados (radios, diámetros, ángulos y cotas) y, al cambiar el minuto, se traza de nuevo. En tres estilos: Calco, Plano y Pizarra.
+- Lo que suena va en una franja propia abajo, con su carátula, en vertical y en horizontal: la esfera se dibuja encima y la tarjeta no tapa nada. En el Ascensor va en su pantalla de información y en el Portero, en su pantalla de vídeo.
+- Los mandos del reloj se distinguen sobre cualquier esfera, también las de fondo claro.
+- **Dial de radio**: una sola aguja sobre la escala del día, con la hora exacta en el visor de frecuencia.
+- **Cielo**: el sol y la luna en su posición real (salida, puesta, altura según la estación y fase de la luna).
+- **Vista aérea**: un barrio de verdad, con manzanas con chaflán y patio, parques y estanque, tráfico en caravana con semáforos sincronizados y peatones.
+
 ## Onda 2.7.7 (17-12-2026)
 
 - **Reloj de mesilla**: 20 esferas, que se eligen en un desplegable con una miniatura de cada una (con la hora real y el color elegido). Nuevas: Dial de radio, Despertador, Cielo, Anillos, Matriz LED, Tubos, Mínima, Vinilo, Portada, Póster, Plano, Ascensor (con los minutos en braille), Portero automático (la planta de la hora; la puerta A la primera media hora y la B la segunda) y Vista aérea (los tejados forman la hora, con coches, semáforos y peatones). Cada una con tres colores y modo noche.
