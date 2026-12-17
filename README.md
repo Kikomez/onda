@@ -32,6 +32,11 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.6 (17-12-2026)
+
+- Onda arranca aunque el teléfono muestre una pantalla guardada de una versión anterior (antes podía quedarse sin responder por el panel «Ajustar desfase»).
+- **Letra**: arriba se ve cuándo empezó la canción y cómo está colocada la letra; abajo, sólo lo que puedes hacer, sin repetir el aviso de que la canción ya sonaba. Los ajustes de los versos guardados antes de la 2.7.4 se descartan una vez, porque se calcularon con la espera anterior del título y ahora retrasarían la letra dos veces.
+
 ## Onda 2.7.5 (16-12-2026)
 
 - Los cuatro botones del reproductor se reparten en dos filas. En pantallas bajas se reducen los espacios verticales para mantener visibles Favoritos y los demás mandos. «Sincronizar» pasa a llamarse «Ajustar desfase» en el reproductor y en la letra. El panel explica cómo corregir un cambio adelantado o tardío.

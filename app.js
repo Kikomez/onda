@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.7.5',FECHA='2026-12-16';
-const NOVEDADES='Los botones bajo la canción se organizan en dos filas. En «Ajustar desfase» puedes corregir cuándo cambian el título, la portada y la letra respecto al audio.';
+const VERSION='2.7.6',FECHA='2026-12-17';
+const NOVEDADES='Nuevo modo Zapping: tus 6 emisoras favoritas principales en una pantalla, con la canción y la carátula de cada una, para cambiar rápidamente entre ellas. Está en el icono nuevo de la cabecera y en Mi Onda. Además, la canción y la carátula de la radio se muestran siempre que se pueden saber.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -12,7 +12,7 @@ const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null
   set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
 // La pantalla (index.html) y este código tienen que ser de la misma versión. Si no lo son (p. ej. la pantalla salió de la copia
 // guardada porque internet tardó), se quita la pantalla vieja de la copia y se recarga una vez.
-const BUILD='2705';
+const BUILD='2706';
 (()=>{const m=document.querySelector('meta[name="onda-build"]')?.content;
   // si el navegador no deja guardar nada, no se recarga (no se podría saber si ya se hizo)
   try{if(m===BUILD){sessionStorage.removeItem('onda.rl');return}
@@ -1291,7 +1291,7 @@ for(const t in tabs)$('#'+t).addEventListener('click',()=>showTab(t));
 
 addEventListener('keydown',e=>{
   if($('#options').open||!$('#welcome').hidden||e.target.matches('input,select,textarea'))return;
-  if($('#syncPanel').open)return;
+  if($('#syncPanel')?.open)return;
   if(e.key==='Escape'){libOpen(false);closeFx();carOpen(false);window.OndaDeck?.close();window.OndaClasica?.close();window.OndaCasete?.close();window.OndaReloj?.close();window.OndaLetra?.close();return}
   const pod=kindOf(cur)==='pod';
   if(e.code==='Space'){e.preventDefault();toggle()}
@@ -1962,10 +1962,10 @@ window.OndaLetra?.init({
 // en Ajustes: los desfases aprendidos de cada emisora, y olvidarlos
 function paintLyrOff(){
   const o=window.OndaLetra?.offsets()||{},names=id=>[...favs,...recents,...lists.radio].find(x=>x?.id===id)?.name||'Emisora';
-  const l=Object.entries(o);$('#lyrOff').textContent=l.length?'Desfases aprendidos: '+l.map(([id,v])=>`${names(id)} ${Math.round(v)} s`).join(' · '):'';
+  const l=Object.entries(o);$('#lyrOff').textContent=l.length?'Ajustes de los versos: '+l.map(([id,v])=>`${names(id)} ${Math.round(v)} s`).join(' · '):'';
   $('#lyrForget').hidden=!l.length;
 }
-$('#lyrForget')?.addEventListener('click',()=>{window.OndaLetra?.forget();paintLyrOff();msg('Desfases olvidados.')});
+$('#lyrForget')?.addEventListener('click',()=>{window.OndaLetra?.forget();paintLyrOff();msg('Ajustes de los versos olvidados.')});
 
 /* ================= ARRANQUE ================= */
 // Sólo se recortan fichas de catálogo regenerables. El progreso se guarda por separado.
@@ -2227,7 +2227,7 @@ function paintSync(){
     b.hidden=!active||(!lastChange&&!pendTrack)||!!pendTrack?.t.ad;
     b.textContent=pendTrack?'Ahora ha cambiado':'Todavía suena la anterior';
   }
-  if(!active){if(panel.open)panel.close();return}
+  if(!active||!panel){if(panel?.open)panel.close();return}
   const pref=syncPref(cur);
   $('#syncName').textContent=cur.name;
   $('#syncAuto').checked=pref.auto;
@@ -2235,24 +2235,25 @@ function paintSync(){
   $('#syncLabel').textContent=pref.auto?'Corrección adicional':'Espera manual';
 }
 document.addEventListener('click',e=>{
-  if(e.target.closest('[data-sync]')){paintSync();$('#syncPanel').showModal()}
+  if(e.target.closest('[data-sync]')){paintSync();$('#syncPanel')?.showModal()}
   if(e.target.closest('[data-change]')){
     if(pendTrack&&!pendTrack.t.ad)promote(pendTrack,true);
     else restoreTrack();
-    if(!pendTrack||window.OndaLetra?.open)$('#syncPanel').close();
+    if(!pendTrack||window.OndaLetra?.open)$('#syncPanel')?.close();
   }
 });
 function editSync(delta,reset=false){
   const pref=syncPref(cur);
-  pref.auto=$('#syncAuto').checked;
+  pref.auto=$('#syncAuto')?.checked??pref.auto;
   pref.trim=Math.max(pref.auto?-LAG_MAX:0,Math.min(LAG_MAX,pref.trim+delta));
   saveSync(reset?null:pref);
   if(pendTrack&&!pendTrack.held){pendTrack.delay=delayFor(pendTrack,cur);syncTick()}
   paintSync();
 }
-$('#syncDone').onclick=()=>$('#syncPanel').close();
-$('#syncAuto').onchange=()=>editSync(0);
-$('#syncReset').onclick=()=>editSync(0,true);
+// con «?.»: si la pantalla viniera de una copia antigua sin este panel, el resto de Onda sigue arrancando
+$('#syncDone')?.addEventListener('click',()=>$('#syncPanel')?.close());
+$('#syncAuto')?.addEventListener('change',()=>editSync(0));
+$('#syncReset')?.addEventListener('click',()=>editSync(0,true));
 for(const b of document.querySelectorAll('[data-shift]'))b.onclick=()=>editSync(Number(b.dataset.shift));
 function displayTrack(t,fallback,image,restore=false){
   if(pendingCover){pendingCover.onload=pendingCover.onerror=null;pendingCover=null}

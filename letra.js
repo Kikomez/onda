@@ -12,8 +12,12 @@ let song=null;               // {key,item,lines:[[s,texto]],synced,dur,state:'bu
 let manual=null,drag=null;   // manual: desfase de esta canción puesto a mano (si no se aprende para la emisora)
 const cache=new Map();
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\(.*?\)|\[.*?\]|feat\..*$|ft\..*$/g,'').replace(/[^a-z0-9ñ]+/g,' ').trim();
-const offsets=()=>{try{return JSON.parse(localStorage.getItem('onda.lyrOffsets')||'{}')}catch{return {}}};
-const saveOffset=(id,v)=>{const o=offsets();o[id]=Math.round(v*10)/10;try{localStorage.setItem('onda.lyrOffsets',JSON.stringify(o))}catch{}};
+// 2.7.6: los ajustes de los versos se guardan con otra clave. Los de antes se calcularon con la espera anterior del título
+// (8 s por defecto y 20 como mucho) y ahora retrasarían los versos dos veces: se descartan una sola vez.
+const KEY='onda.lyrOffsets2';
+try{localStorage.removeItem('onda.lyrOffsets')}catch{}
+const offsets=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch{return {}}};
+const saveOffset=(id,v)=>{const o=offsets();o[id]=Math.round(v*10)/10;try{localStorage.setItem(KEY,JSON.stringify(o))}catch{}};
 
 /* ---------- buscar la letra ---------- */
 function parseLrc(txt){
@@ -101,7 +105,7 @@ function build(){
   document.body.append(root);
   track=root.querySelector('#lyTrack');box=root.querySelector('#lyBox');
   root.querySelector('.lyBack').onclick=()=>window.OndaLetra.close();
-  root.querySelector('#lyReset').onclick=()=>{manual=null;if(radio()&&!song.item.first){const o=offsets();delete o[song.item.station];try{localStorage.setItem('onda.lyrOffsets',JSON.stringify(o))}catch{}}paintState()};
+  root.querySelector('#lyReset').onclick=()=>{manual=null;if(radio()&&!song.item.first){const o=offsets();delete o[song.item.station];try{localStorage.setItem(KEY,JSON.stringify(o))}catch{}}paintState()};
   box.addEventListener('pointerdown',e=>{if(!song?.lines.length||!radio())return;const p=lineAt(Math.max(0,songTime()));drag={y:e.clientY,p0:p,p};box.classList.add('drag');box.setPointerCapture(e.pointerId)});
   box.addEventListener('pointermove',e=>{if(drag)drag.p=Math.max(0,Math.min(song.lines.length-1,drag.p0-(e.clientY-drag.y)/LH))});
   const up=()=>{if(!drag)return;
@@ -117,9 +121,10 @@ function toast(t){const el=$('#lyToast');el.textContent=t;el.classList.add('on')
 function paintState(){
   if(!song)return;
   const own=manual!=null||(radio()&&!song.item.first&&offsets()[song.item.station]!=null);
-  $('#lyM').textContent=!radio()?'Al segundo':own?'Colocada a mano':'Posición estimada';
-  $('#lyReset').hidden=!radio()||!own;
-  $('#lyF').textContent=!song.lines.length?'':!radio()?'':song.item.first?'La canción ya había empezado: arrastra la letra hasta donde va.':own?'':'Arrastra la letra si no coincide.';
+  // arriba, el estado (cuándo empezó y cómo está colocada); abajo, sólo lo que se puede hacer, sin repetir lo de arriba
+  $('#lyM').textContent=!radio()?'Al segundo':own?'Colocada a mano':song.item.first?'Sin colocar':'Posición estimada';
+  $('#lyReset').hidden=!radio()||!own;$('#lyReset').textContent=song.item?.first?'Deshacer':'Volver a lo estimado';   // la primera no tiene estimación
+  $('#lyF').textContent=!song.lines.length||!radio()||own?'':song.item.first?'Arrastra la letra hasta donde va la canción.':'Arrastra la letra si no coincide.';
   $('#lyM').hidden=!song.lines.length;
 }
 function refreshCover(){
@@ -148,7 +153,7 @@ function frame(){
     track.style.transform=`translate3d(0,${(h/2-(pos+.5)*LH).toFixed(1)}px,0)`;
     const cur=radio()?-1:Math.floor(pos);
     for(let i=0;i<ps.length;i++){const d=Math.abs(i-pos);ps[i].style.opacity=radio()?(d<1.6?1:d<2.7?.55:.28):(i===cur?1:.38);ps[i].classList.toggle('now',i===cur)}
-    if(radio()){const e=Math.max(0,Math.floor((app.pos()-song.item.pos)));$('#lyE').textContent=song.item.first?'Ya estaba sonando al conectar':`Empezó hace ${Math.floor(e/60)}:${String(e%60).padStart(2,'0')}`}
+    if(radio()){const e=Math.max(0,Math.floor((app.pos()-song.item.pos)));$('#lyE').textContent=song.item.first?'Ya sonaba al conectar':`Empezó hace ${Math.floor(e/60)}:${String(e%60).padStart(2,'0')}`}
     else $('#lyE').textContent='';
   }else $('#lyE').textContent='';
   raf=requestAnimationFrame(frame);
@@ -165,7 +170,7 @@ window.OndaLetra={
   show(){if(!song)changed();open=true;root.hidden=false;render();cancelAnimationFrame(raf);clearTimeout(raf);frame();app.theme()},
   close(){open=false;root.hidden=true;cancelAnimationFrame(raf);clearTimeout(raf);raf=0;app.theme()},
   get open(){return open},
-  forget(){try{localStorage.removeItem('onda.lyrOffsets')}catch{}if(open)paintState()},
+  forget(){try{localStorage.removeItem(KEY)}catch{}if(open)paintState()},
   offsets,
 };
 })();
