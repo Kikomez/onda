@@ -19,3 +19,7 @@ Grabaciones del proyecto abierto [Blanket](https://github.com/rafaelmardojai/bla
 | Barco | [Boat](https://freesound.org/people/Falcet/sounds/439365/) | Falcet (Porrumentzio) | CC0 |
 
 Los ruidos rosa y marrón los genera Onda en el teléfono.
+
+## Imágenes
+
+Las dos fotos de la esfera Fachada del reloj (el mismo edificio con las ventanas apagadas y encendidas) se generaron con IA para Onda. No muestran ningún edificio real.

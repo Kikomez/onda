@@ -1,5 +1,5 @@
 // Onda · modo mesilla y escritorio: un reloj a pantalla completa con la pantalla siempre encendida y lo que suena,
-// discreto, debajo. Veintiuna esferas inspiradas en los estilos más usados en los relojes inteligentes, dibujadas de nuevo
+// discreto, debajo. Veintidós esferas inspiradas en los estilos más usados en los relojes inteligentes, dibujadas de nuevo
 // (sin marcas ni diseños registrados), cada una con tres colores. Modo noche (tenue, en rojo) a mano o de 22:00 a 7:00.
 (function(){
 'use strict';
@@ -69,6 +69,7 @@ const PAL={
   geometria:[['Calco',{bg:['#f6f2e7','#e9e2d0'],grid:'rgba(60,70,90,',cons:'rgba(205,60,48,.9)',lab:'#b3372c',ink:'#1b1f2a',node:'#cd3c30',glow:false}],
              ['Plano',{bg:['#14427a','#0a2448'],grid:'rgba(170,210,255,',cons:'rgba(170,215,255,.8)',lab:'#cfe6ff',ink:'#ffffff',node:'#9fd0ff',glow:true}],
              ['Pizarra',{bg:['#26302b','#161d19'],grid:'rgba(240,235,215,',cons:'rgba(245,240,220,.7)',lab:'#efe9d2',ink:'#fbf7e8',node:'#f2c46b',glow:true,chalk:true}]],
+  fachada:[['Anochecer',{veil:0,bg:'#29547e'}],['Noche cerrada',{veil:.5,bg:'#0d1a2c'}]],
   palabras:[['Cálido',{bg:'#08090b',on:'#fff4e0',glow:'rgba(255,236,200,.7)',off:'#1d1f24'}],
             ['Blanco frío',{bg:'#06080c',on:'#eaf4ff',glow:'rgba(200,225,255,.7)',off:'#1b2029'}],
             ['Ámbar',{bg:'#0a0702',on:'#ffb43c',glow:'rgba(255,170,40,.75)',off:'#231a0c'}]],
@@ -893,6 +894,50 @@ function geometria(g,W,H,now,n){
   return pr<1;   // mientras se traza, hace falta animar
 }
 
+/* ---------- 22 · fachada: una foto del mismo edificio apagado y encendido; cada minuto se enciende una ventana más ---------- */
+// las dos fotos (941 × 1672) y el recuadro de cada una de sus 60 ventanas, de arriba abajo y de izquierda a derecha
+const FAC={w:941,h:1672,win:[[76,423,49,63],[157,425,49,88],[240,425,49,88],[322,425,49,88],[404,425,49,88],[488,425,48,88],[569,425,50,88],[655,425,46,88],[734,425,51,88],[816,423,49,63],[77,581,46,65],[158,581,50,65],[240,581,48,65],[322,581,49,65],[407,581,44,65],[487,581,49,65],[569,581,49,65],[653,581,48,65],[739,581,45,65],[816,581,49,65],[77,738,48,59],[152,736,53,84],[241,736,48,84],[323,736,49,84],[407,736,46,84],[488,736,47,84],[570,736,51,84],[659,736,42,84],[734,736,54,84],[819,738,47,59],[75,895,49,63],[157,895,49,63],[239,895,50,63],[321,895,49,63],[405,895,49,63],[488,895,48,63],[570,895,49,63],[652,895,48,63],[734,895,48,63],[816,895,49,63],[75,1045,50,68],[157,1047,49,97],[241,1047,48,97],[322,1047,49,97],[404,1047,44,97],[487,1047,50,97],[571,1047,50,97],[652,1047,49,97],[733,1047,54,97],[816,1045,52,68],[75,1208,49,64],[157,1208,50,64],[233,1208,56,64],[321,1208,48,64],[404,1208,49,64],[487,1208,48,64],[569,1208,50,64],[653,1208,49,64],[735,1208,56,64],[817,1208,51,64]],sky:'#29547e',road:'#2a2620',plate:[415,1326,110,26],off:null,on:null,ready:0,cache:null,ckey:''};
+function facLoad(){if(FAC.off)return;const L=(src,k)=>{const im=new Image();im.onload=()=>{FAC.ready++;acc=1};im.src=src;FAC[k]=im};L('fachada/apagada.jpg','off');L('fachada/encendida.jpg','on')}
+const facOrder=(()=>{const r=rng(7),a=[...Array(60).keys()];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a})();
+function fachada(g,W,H,now,n){
+  const p=P(),land=W>H,t=T(now);facLoad();
+  // fuera de la foto: el cielo arriba y la calle abajo, del color de la propia foto
+  g.fillStyle='#16304f';g.fillRect(0,0,W,H);
+  // la foto: en vertical, a todo el ancho y apoyada abajo; en horizontal, a toda la altura y a la izquierda
+  const sc=land?H/FAC.h:Math.min(W/FAC.w,H/FAC.h),dw=FAC.w*sc,dh=FAC.h*sc,dx=land?W*.03:(W-dw)/2,dy=land?0:H-dh;
+  // de fondo, la misma foto muy difuminada y algo oscurecida: los bordes de la foto se funden con ella
+  if(FAC.ready>=2){
+    if(!land){g.drawImage(FAC.off,0,0,FAC.w,3,0,0,W,H*.6);const tg=g.createLinearGradient(0,0,0,H*.6);tg.addColorStop(0,'rgba(5,10,24,.55)');tg.addColorStop(1,'rgba(5,10,24,0)');g.fillStyle=tg;g.fillRect(0,0,W,H*.6)}
+    else{const sg=g.createLinearGradient(0,0,0,H);sg.addColorStop(0,'#1d3f69');sg.addColorStop(.55,'#183251');sg.addColorStop(.85,'#1b1f27');sg.addColorStop(1,'#2a2620');g.fillStyle=sg;g.fillRect(0,0,W,H)}
+    if(p.veil){g.fillStyle=`rgba(5,10,25,${p.veil})`;g.fillRect(0,0,W,H)}}
+  if(FAC.ready<2){g.fillStyle='rgba(255,255,255,.6)';g.font=`600 ${Math.min(W,H)*.04}px ${FONT}`;g.textAlign='center';g.fillText('Cargando la fachada…',W/2,H/2);return true}
+  // la imagen del minuto se compone una vez: la foto apagada y, encima, las ventanas encendidas (con el borde suavizado)
+  const key=[t.M,Math.round(dw),Math.round(dh),color,land].join('|');
+  if(FAC.ckey!==key){FAC.ckey=key;const dpr=Math.min(3,devicePixelRatio||1),c=FAC.cache||document.createElement('canvas');FAC.cache=c;c.width=Math.round(dw*dpr);c.height=Math.round(dh*dpr);
+    const x=c.getContext('2d');x.setTransform(dpr*sc,0,0,dpr*sc,0,0);x.drawImage(FAC.off,0,0);
+    if(p.veil){x.fillStyle=`rgba(5,10,25,${p.veil})`;x.fillRect(0,0,FAC.w,FAC.h)}
+    for(let k=0;k<t.M;k++){const [wx,wy,ww,wh]=FAC.win[facOrder[k]];
+      for(const [ins,al] of [[0,.4],[1,.7],[2,1]]){x.globalAlpha=al;x.drawImage(FAC.on,wx+ins,wy+ins,ww-ins*2,wh-ins*2,wx+ins,wy+ins,ww-ins*2,wh-ins*2)}}
+    x.globalAlpha=1;
+    // la hora en el panel iluminado sobre el portal
+    const [px,py,pw,ph]=FAC.plate;x.fillStyle='rgba(20,14,8,.85)';x.fillRect(px,py,pw,ph);x.shadowColor='rgba(255,190,100,.9)';x.shadowBlur=8;x.fillStyle='#ffd590';x.font=`800 ${ph*.8}px ${FONT}`;x.textAlign='center';x.textBaseline='middle';x.fillText(`${t.H}:${pad(t.M)}`,px+pw/2,py+ph*.56);x.shadowBlur=0;
+    // los bordes, fundidos: arriba en vertical; a los lados en horizontal
+    x.globalCompositeOperation='destination-in';
+    if(land){const gx=x.createLinearGradient(0,0,FAC.w,0);gx.addColorStop(0,'rgba(0,0,0,0)');gx.addColorStop(.04,'#000');gx.addColorStop(.92,'#000');gx.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gx;x.fillRect(0,0,FAC.w,FAC.h)}
+    else{const gy=x.createLinearGradient(0,0,0,FAC.h);gy.addColorStop(0,'rgba(0,0,0,0)');gy.addColorStop(.07,'#000');gy.addColorStop(1,'#000');x.fillStyle=gy;x.fillRect(0,0,FAC.w,FAC.h)}
+    x.globalCompositeOperation='source-over';
+  }
+  g.drawImage(FAC.cache,dx,dy,dw,dh);
+  // la hora grande en el cielo (en horizontal, a la derecha del edificio)
+  g.fillStyle='rgba(255,255,255,.93)';g.textBaseline='middle';
+  if(land){const tx=dx+dw+(W-dx-dw)/2;g.textAlign='center';g.font=`200 ${Math.min(H*.28,(W-dx-dw)*.36)}px ${FONT}`;g.fillText(`${t.H}:${pad(t.M)}`,tx,H*.4);
+    g.font=`600 ${H*.05}px ${FONT}`;g.fillStyle='rgba(255,255,255,.7)';g.fillText(dateTx(now),tx,H*.58);g.font=`600 ${H*.04}px ${FONT}`;g.fillText(`${t.M} de 60 ventanas encendidas`,tx,H*.66)}
+  else{const top=dy+dh*.16;g.textAlign='center';g.font=`200 ${Math.min(W*.22,top*.55)}px ${FONT}`;g.fillText(`${t.H}:${pad(t.M)}`,W/2,top*.42);
+    g.font=`600 ${Math.min(W*.038,top*.1)}px ${FONT}`;g.fillStyle='rgba(255,255,255,.7)';g.fillText(dateTx(now),W/2,top*.72)}
+  bandBg=FAC.road;
+  if(n)nightTint(g,W,H);
+}
+
 // esferas que ya muestran lo que suena, o que ocupan la pantalla entera: sin la tarjeta de abajo
 const SONG=['modular','vinilo','portada','ascensor','portero'],FULL=['plano','ascensor','portero','aereo'],OWN_NP=[...SONG,...FULL];
 // la línea fina con lo que suena: en horizontal, y en las esferas que ocupan la pantalla entera
@@ -904,7 +949,7 @@ let bandBg=null;   // el color de la franja: el fondo de la esfera (las que tien
 const FACES=[['clasica','Analógica',clasica],['crono','Cronógrafo',crono],['modular','Modular',modular],['numeros','Números',numeros],['paletas','Paletas',paletas],['palabras','Palabras',palabras],
   ['dial','Dial de radio',dial],['despertador','Despertador',despertador],['cielo','Cielo',cielo],['anillos','Anillos',anillos],['matriz','Matriz LED',matriz],
   ['tubos','Tubos',tubos],['minima','Mínima',minima],['vinilo','Vinilo',vinilo],['portada','Portada',portada],['poster','Póster',poster],
-  ['plano','Plano',plano],['ascensor','Ascensor',ascensor],['portero','Portero',portero],['aereo','Vista aérea',aereo],['geometria','Geometría',geometria]];
+  ['plano','Plano',plano],['ascensor','Ascensor',ascensor],['portero','Portero',portero],['aereo','Vista aérea',aereo],['geometria','Geometría',geometria],['fachada','Fachada',fachada]];
 
 /* ---------- pantalla ---------- */
 function build(){
@@ -961,7 +1006,7 @@ function paintUi(){
   root.querySelector('.rjPick b').textContent=FACES.find(f=>f[0]===face)?.[1]||'';
   root.querySelectorAll('[data-n]').forEach(b=>{b.classList.toggle('on',b.dataset.n===nightMode);b.setAttribute('aria-checked',String(b.dataset.n===nightMode))});
   paintNp();
-  root.querySelector('.rjColors').innerHTML=PAL[face].map(([l,p],i)=>{const sw=(p.bg&&Array.isArray(p.bg)?p.bg[0]:'')||p.bg0||p.al?.[1]||p.roof?.[0]||(p.plate?p.plate[0]:'')||p.d0||p.h?.[0]||p.c0||p.on||p.a?.[0]||p.p0||p.r?.[0]||p.face||p.rec||p.bg||p.veil||(p.sat!=null?['#3a7bd5','#9db8e6','#2a3f6b'][PAL[face].indexOf(PAL[face].find(x=>x[1]===p))]:'')||p.ink;return `<button data-c="${i}" class="${i===color?'on':''}" aria-label="${l}"><i style="background:${sw}"></i>${l}</button>`}).join('');
+  root.querySelector('.rjColors').innerHTML=PAL[face].map(([l,p],i)=>{const sw=(p.veil!=null?p.bg:'')||(p.bg&&Array.isArray(p.bg)?p.bg[0]:'')||p.bg0||p.al?.[1]||p.roof?.[0]||(p.plate?p.plate[0]:'')||p.d0||p.h?.[0]||p.c0||p.on||p.a?.[0]||p.p0||p.r?.[0]||p.face||p.rec||p.bg||p.veil||(p.sat!=null?['#3a7bd5','#9db8e6','#2a3f6b'][PAL[face].indexOf(PAL[face].find(x=>x[1]===p))]:'')||p.ink;return `<button data-c="${i}" class="${i===color?'on':''}" aria-label="${l}"><i style="background:${sw}"></i>${l}</button>`}).join('');
   const np=app.nowPlaying();root.querySelector('.rjNow').textContent=np.title?[np.title,np.sub].filter(Boolean).join(' · '):'Nada sonando';
   root.querySelector('.rjPlay').innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${app.playing()?'M6 5h4v14H6zM14 5h4v14h-4z':'M8 5v14l11-7z'}"/></svg>`;
   const sl=app.sleep();root.querySelector('.rjSleep b').textContent=sl?(sl.fin?'Fin':Math.max(1,Math.ceil((sl.at-Date.now())/60000))+' min'):'';

@@ -32,6 +32,10 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.9 (17-12-2026)
+
+- **Reloj**: nueva esfera Fachada, con fotos de un edificio de viviendas al anochecer: cada minuto se enciende una ventana más (60 en la hora), la hora va en el cielo y en el panel del portal, y tiene dos ambientes, Anochecer y Noche cerrada. Las fotos se guardan con la aplicación y funcionan sin conexión.
+
 ## Onda 2.7.8 (17-12-2026)
 
 - **Reloj**: nueva esfera Geometría: cada cifra se construye con rectas y arcos acotados (radios, diámetros, ángulos y cotas) y, al cambiar el minuto, se traza de nuevo. En tres estilos: Calco, Plano y Pizarra.
