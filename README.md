@@ -32,6 +32,10 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.10 (17-12-2026)
+
+- **Reloj · Fachada**: siguen encendidas tantas ventanas como minutos, pero cada 15 segundos se apaga una y se enciende otra, para que el edificio tenga vida. En vertical, la hora queda por debajo de la cámara del teléfono.
+
 ## Onda 2.7.9 (17-12-2026)
 
 - **Reloj**: nueva esfera Fachada, con fotos de un edificio de viviendas al anochecer: cada minuto se enciende una ventana más (60 en la hora), la hora va en el cielo y en el panel del portal, y tiene dos ambientes, Anochecer y Noche cerrada. Las fotos se guardan con la aplicación y funcionan sin conexión.

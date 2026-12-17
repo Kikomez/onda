@@ -898,7 +898,20 @@ function geometria(g,W,H,now,n){
 // las dos fotos (941 × 1672) y el recuadro de cada una de sus 60 ventanas, de arriba abajo y de izquierda a derecha
 const FAC={w:941,h:1672,win:[[76,423,49,63],[157,425,49,88],[240,425,49,88],[322,425,49,88],[404,425,49,88],[488,425,48,88],[569,425,50,88],[655,425,46,88],[734,425,51,88],[816,423,49,63],[77,581,46,65],[158,581,50,65],[240,581,48,65],[322,581,49,65],[407,581,44,65],[487,581,49,65],[569,581,49,65],[653,581,48,65],[739,581,45,65],[816,581,49,65],[77,738,48,59],[152,736,53,84],[241,736,48,84],[323,736,49,84],[407,736,46,84],[488,736,47,84],[570,736,51,84],[659,736,42,84],[734,736,54,84],[819,738,47,59],[75,895,49,63],[157,895,49,63],[239,895,50,63],[321,895,49,63],[405,895,49,63],[488,895,48,63],[570,895,49,63],[652,895,48,63],[734,895,48,63],[816,895,49,63],[75,1045,50,68],[157,1047,49,97],[241,1047,48,97],[322,1047,49,97],[404,1047,44,97],[487,1047,50,97],[571,1047,50,97],[652,1047,49,97],[733,1047,54,97],[816,1045,52,68],[75,1208,49,64],[157,1208,50,64],[233,1208,56,64],[321,1208,48,64],[404,1208,49,64],[487,1208,48,64],[569,1208,50,64],[653,1208,49,64],[735,1208,56,64],[817,1208,51,64]],sky:'#29547e',road:'#2a2620',plate:[415,1326,110,26],off:null,on:null,ready:0,cache:null,ckey:''};
 function facLoad(){if(FAC.off)return;const L=(src,k)=>{const im=new Image();im.onload=()=>{FAC.ready++;acc=1};im.src=src;FAC[k]=im};L('fachada/apagada.jpg','off');L('fachada/encendida.jpg','on')}
-const facOrder=(()=>{const r=rng(7),a=[...Array(60).keys()];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a})();
+// el margen de arriba que reserva el teléfono (cámara, isla dinámica), por orientación
+const SAFE={};
+function safeTop(){const k=innerWidth>innerHeight?'h':'v';if(SAFE[k]==null){const d=document.createElement('div');d.style.cssText='position:fixed;top:0;padding-top:env(safe-area-inset-top);visibility:hidden;pointer-events:none';document.body.append(d);SAFE[k]=parseFloat(getComputedStyle(d).paddingTop)||0;d.remove()}return SAFE[k]}
+// las ventanas encendidas: tantas como minutos; cada 15 s se apaga una y se enciende otra (la gente entra y sale de las habitaciones)
+function facLights(t){
+  const pick=(from)=>from[Math.floor(Math.random()*from.length)];
+  if(FAC.hour!==t.H){FAC.hour=t.H;FAC.lit=new Set();FAC.step=null}   // hora nueva: el edificio empieza a oscuras
+  const all=[...Array(60).keys()];
+  while(FAC.lit.size<t.M)FAC.lit.add(pick(all.filter(i=>!FAC.lit.has(i))));
+  while(FAC.lit.size>t.M)FAC.lit.delete(pick([...FAC.lit]));
+  const step=Math.floor(Date.now()/15000);
+  if(FAC.step!==step){if(FAC.step!=null&&t.M>0&&t.M<60){FAC.lit.delete(pick([...FAC.lit]));FAC.lit.add(pick(all.filter(i=>!FAC.lit.has(i))))}FAC.step=step}
+  return [...FAC.lit].sort((a,b)=>a-b);
+}
 function fachada(g,W,H,now,n){
   const p=P(),land=W>H,t=T(now);facLoad();
   // fuera de la foto: el cielo arriba y la calle abajo, del color de la propia foto
@@ -912,11 +925,11 @@ function fachada(g,W,H,now,n){
     if(p.veil){g.fillStyle=`rgba(5,10,25,${p.veil})`;g.fillRect(0,0,W,H)}}
   if(FAC.ready<2){g.fillStyle='rgba(255,255,255,.6)';g.font=`600 ${Math.min(W,H)*.04}px ${FONT}`;g.textAlign='center';g.fillText('Cargando la fachada…',W/2,H/2);return true}
   // la imagen del minuto se compone una vez: la foto apagada y, encima, las ventanas encendidas (con el borde suavizado)
-  const key=[t.M,Math.round(dw),Math.round(dh),color,land].join('|');
+  const lit=facLights(t),key=[lit.join(','),t.M,Math.round(dw),Math.round(dh),color,land].join('|');
   if(FAC.ckey!==key){FAC.ckey=key;const dpr=Math.min(3,devicePixelRatio||1),c=FAC.cache||document.createElement('canvas');FAC.cache=c;c.width=Math.round(dw*dpr);c.height=Math.round(dh*dpr);
     const x=c.getContext('2d');x.setTransform(dpr*sc,0,0,dpr*sc,0,0);x.drawImage(FAC.off,0,0);
     if(p.veil){x.fillStyle=`rgba(5,10,25,${p.veil})`;x.fillRect(0,0,FAC.w,FAC.h)}
-    for(let k=0;k<t.M;k++){const [wx,wy,ww,wh]=FAC.win[facOrder[k]];
+    for(const k of lit){const [wx,wy,ww,wh]=FAC.win[k];
       for(const [ins,al] of [[0,.4],[1,.7],[2,1]]){x.globalAlpha=al;x.drawImage(FAC.on,wx+ins,wy+ins,ww-ins*2,wh-ins*2,wx+ins,wy+ins,ww-ins*2,wh-ins*2)}}
     x.globalAlpha=1;
     // la hora en el panel iluminado sobre el portal
@@ -932,8 +945,11 @@ function fachada(g,W,H,now,n){
   g.fillStyle='rgba(255,255,255,.93)';g.textBaseline='middle';
   if(land){const tx=dx+dw+(W-dx-dw)/2;g.textAlign='center';g.font=`200 ${Math.min(H*.28,(W-dx-dw)*.36)}px ${FONT}`;g.fillText(`${t.H}:${pad(t.M)}`,tx,H*.4);
     g.font=`600 ${H*.05}px ${FONT}`;g.fillStyle='rgba(255,255,255,.7)';g.fillText(dateTx(now),tx,H*.58);g.font=`600 ${H*.04}px ${FONT}`;g.fillText(`${t.M} de 60 ventanas encendidas`,tx,H*.66)}
-  else{const top=dy+dh*.16;g.textAlign='center';g.font=`200 ${Math.min(W*.22,top*.55)}px ${FONT}`;g.fillText(`${t.H}:${pad(t.M)}`,W/2,top*.42);
-    g.font=`600 ${Math.min(W*.038,top*.1)}px ${FONT}`;g.fillStyle='rgba(255,255,255,.7)';g.fillText(dateTx(now),W/2,top*.72)}
+  else{
+    // por debajo de la cámara del teléfono, y sin pisar el tejado
+    const top=dy+dh*.16,fs=Math.min(W*.2,top*.5),sa=W<300?0:safeTop(),ty=Math.min(Math.max(top*.42,sa+fs*.62+8),top-fs*.85);
+    g.textAlign='center';g.font=`200 ${fs}px ${FONT}`;g.fillText(`${t.H}:${pad(t.M)}`,W/2,ty);
+    g.font=`600 ${Math.min(W*.038,top*.1)}px ${FONT}`;g.fillStyle='rgba(255,255,255,.7)';g.fillText(dateTx(now),W/2,ty+fs*.6)}
   bandBg=FAC.road;
   if(n)nightTint(g,W,H);
 }
