@@ -32,6 +32,11 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.11 (17-12-2026)
+
+- **Reloj**: nueva esfera Esqueleto de lujo (diseño propio): el movimiento a la vista con puentes antracita, ruedas de oro, rubíes y tornillos azulados, un tourbillon que da una vuelta por minuto y un anillo de zafiro con los números impresos. En Oro rosa, Oro blanco y Cerámica.
+- En vertical, Geometría, Ascensor y Modular quedan por debajo de la cámara del teléfono.
+
 ## Onda 2.7.10 (17-12-2026)
 
 - **Reloj · Fachada**: siguen encendidas tantas ventanas como minutos, pero cada 15 segundos se apaga una y se enciende otra, para que el edificio tenga vida. En vertical, la hora queda por debajo de la cámara del teléfono.
