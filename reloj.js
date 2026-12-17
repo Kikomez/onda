@@ -3,6 +3,7 @@
 // (sin marcas ni diseños registrados), cada una con tres colores. Modo noche (tenue, en rojo) a mano o de 22:00 a 7:00.
 (function(){
 'use strict';
+const SELF=document.currentScript?.src||location.href;   // para cargar reloj3d.js con la misma versión
 const TAU=Math.PI*2,FONT='Manrope,-apple-system,system-ui,sans-serif';
 const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],MONTHS=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const pad=n=>String(n).padStart(2,'0');
@@ -1032,7 +1033,7 @@ function bridge(g,path,w,p){
 }
 function P2(pts,bb){const p=new Path2D();p.moveTo(...pts[0]);for(let i=1;i<pts.length;i++){const q=pts[i];if(q.length===4)p.quadraticCurveTo(q[0],q[1],q[2],q[3]);else p.lineTo(...q)}p.__bb=bb;return p}
 function tourbillon(g,W,H,now,pi=0){
-  const p=TBPAL[pi],t=now.getHours()%12+now.getMinutes()/60,ms=performance.now(),secF=(now.getSeconds()+(ms%1000)/1000)/60;
+  const p=TBPAL[pi],t=now.getHours()%12+now.getMinutes()/60,ms=performance.now(),secF=(now.getSeconds()+now.getMilliseconds()/1000)/60;
   const R=Math.min(W,H)*.46,cx=W/2,cy=H/2;
   g.fillStyle='#050506';g.fillRect(0,0,W,H);
   // la caja: bisel pulido
@@ -1099,7 +1100,7 @@ function tourbillon(g,W,H,now,pi=0){
 }
 function goldGrad(g,x0,y0,x1,y1,c){const l=g.createLinearGradient(x0,y0,x1,y1);l.addColorStop(0,c[0]);l.addColorStop(.3,c[1]);l.addColorStop(.5,c[0]);l.addColorStop(.75,c[2]);l.addColorStop(1,c[1]);return l}
 function luxTourbillon(g,W,H,now,pi=0){
-  const p=LXPAL[pi],ms=performance.now(),sec=now.getSeconds()+(ms%1000)/1000;
+  const p=LXPAL[pi],ms=performance.now(),sec=now.getSeconds()+now.getMilliseconds()/1000;
   const R=Math.min(W,H)*.45,cx=W/2,cy=H/2;
   g.fillStyle='#070707';g.fillRect(0,0,W,H);
   // la caja: oro pulido con un reflejo
@@ -1151,8 +1152,8 @@ function luxTourbillon(g,W,H,now,pi=0){
   g.save();g.beginPath();g.arc(cx,cy,R*.965,0,TAU);g.clip();const sh=g.createLinearGradient(cx-R,cy-R,cx+R*.3,cy+R*.3);sh.addColorStop(0,'rgba(255,255,255,.16)');sh.addColorStop(.38,'rgba(255,255,255,.03)');sh.addColorStop(.39,'rgba(255,255,255,0)');g.fillStyle=sh;g.fillRect(cx-R,cy-R,2*R,2*R);g.restore();
   return true;
 }
-function lujo(g,W,H,now,n){
-  const q=P(),ms=performance.now(),sec=now.getSeconds()+(ms%1000)/1000,t=now.getHours()%12+now.getMinutes()/60;
+function lujo2d(g,W,H,now,n){
+  const q=P(),ms=performance.now(),sec=now.getSeconds()+now.getMilliseconds()/1000,t=now.getHours()%12+now.getMinutes()/60;
   const R=Math.min(W,H)*.45,cx=W/2,cy=H/2;
   const goldP={metal:q.gold,edge:'#fff6ea'},bridgeP={metal:['#8a8e95','#4b4e55','#24262b'],edge:'#e6e9ee'};
   g.fillStyle='#060606';g.fillRect(0,0,W,H);
@@ -1212,6 +1213,27 @@ function lujo(g,W,H,now,n){
 
 // esferas que ya muestran lo que suena, o que ocupan la pantalla entera: sin la tarjeta de abajo
 const SONG=['modular','vinilo','portada','ascensor','portero'],FULL=['plano','ascensor','portero','aereo'],OWN_NP=[...SONG,...FULL];
+// Tourbillon en 3D: three.js (reloj3d.js) se descarga sólo al elegir esta esfera; mientras llega (si tarda), o si el
+// móvil no tiene WebGL, se ve el dibujo plano. Se dibuja en su propio lienzo y se copia aquí: la franja, el tinte de
+// noche y el desplazamiento contra las marcas funcionan como en las demás.
+const T3={api:null,loading:false,failed:false,t0:0};
+function load3d(){
+  if(T3.api||T3.loading||T3.failed)return;T3.loading=true;T3.t0=performance.now();
+  import(new URL('reloj3d.js'+((SELF.match(/\?v=\d+/)||[''])[0]),SELF).href).then(m=>{
+    T3.api=m.crear();T3.api.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();T3.api=null;T3.failed=true});acc=1;
+  }).catch(()=>{T3.failed=true}).finally(()=>{T3.loading=false});
+}
+function lujo(g,W,H,now,n){
+  if(W>=300)load3d();
+  if(T3.api){
+    try{const c=T3.api.render(Math.round(W),Math.round(H),color,now);g.drawImage(c,0,0,W,H);if(n)nightTint(g,W,H);return true}
+    catch{T3.api=null;T3.failed=true}
+  }
+  // el primer segundo y medio, negro mientras llega el 3D; después (o sin 3D), el dibujo plano
+  if(T3.loading&&W>=300&&performance.now()-T3.t0<1500){g.fillStyle='#050506';g.fillRect(0,0,W,H);return true}
+  return lujo2d(g,W,H,now,n);
+}
+
 // la línea fina con lo que suena: en horizontal, y en las esferas que ocupan la pantalla entera
 // lo que suena va en una franja propia abajo, con su carátula: la esfera se dibuja encima y la tarjeta no tapa nada
 const lineOn=()=>false,lineRoom=()=>0,npOn=()=>false;
@@ -1221,7 +1243,7 @@ let bandBg=null;   // el color de la franja: el fondo de la esfera (las que tien
 const FACES=[['clasica','Analógica',clasica],['crono','Cronógrafo',crono],['modular','Modular',modular],['numeros','Números',numeros],['paletas','Paletas',paletas],['palabras','Palabras',palabras],
   ['dial','Dial de radio',dial],['despertador','Despertador',despertador],['cielo','Cielo',cielo],['anillos','Anillos',anillos],['matriz','Matriz LED',matriz],
   ['tubos','Tubos',tubos],['minima','Mínima',minima],['vinilo','Vinilo',vinilo],['portada','Portada',portada],['poster','Póster',poster],
-  ['plano','Plano',plano],['ascensor','Ascensor',ascensor],['portero','Portero',portero],['aereo','Vista aérea',aereo],['geometria','Geometría',geometria],['fachada','Fachada',fachada],['lujo','Esqueleto de lujo',lujo]];
+  ['plano','Plano',plano],['ascensor','Ascensor',ascensor],['portero','Portero',portero],['aereo','Vista aérea',aereo],['geometria','Geometría',geometria],['fachada','Fachada',fachada],['lujo','Tourbillon',lujo]];
 
 /* ---------- pantalla ---------- */
 function build(){

@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.7.11',FECHA='2026-12-17';
+const VERSION='2.7.12',FECHA='2026-12-17';
 const NOVEDADES='Nuevo modo Zapping: tus 6 emisoras favoritas principales en una pantalla, con la canción y la carátula de cada una, para cambiar rápidamente entre ellas. Está en el icono nuevo de la cabecera y en Mi Onda. Además, la canción y la carátula de la radio se muestran siempre que se pueden saber.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
@@ -12,7 +12,7 @@ const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null
   set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
 // La pantalla (index.html) y este código tienen que ser de la misma versión. Si no lo son (p. ej. la pantalla salió de la copia
 // guardada porque internet tardó), se quita la pantalla vieja de la copia y se recarga una vez.
-const BUILD='2711';
+const BUILD='2712';
 (()=>{const m=document.querySelector('meta[name="onda-build"]')?.content;
   // si el navegador no deja guardar nada, no se recarga (no se podría saber si ya se hizo)
   try{if(m===BUILD){sessionStorage.removeItem('onda.rl');return}

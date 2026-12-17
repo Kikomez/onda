@@ -32,6 +32,11 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.12 (17-12-2026)
+
+- **Reloj**: la esfera Esqueleto de lujo pasa a ser Tourbillon, ahora en 3D: un reloj de verdad que se mueve un poco, como en la muñeca, para que la luz recorra las piezas. Tornillos de acero azulado con cabeza abombada, chaflán y ranura sobre un avellanado de oro pulido, rubíes engastados en chatones, agujas dauphine facetadas, puentes con el canto pulido y corona estriada. El segundero avanza continuo, sin saltos.
+- Si el teléfono no puede dibujar en 3D, se ve la esfera plana de antes.
+
 ## Onda 2.7.11 (17-12-2026)
 
 - **Reloj**: nueva esfera Esqueleto de lujo (diseño propio): el movimiento a la vista con puentes antracita, ruedas de oro, rubíes y tornillos azulados, un tourbillon que da una vuelta por minuto y un anillo de zafiro con los números impresos. En Oro rosa, Oro blanco y Cerámica.

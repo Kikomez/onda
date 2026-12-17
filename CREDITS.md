@@ -23,3 +23,7 @@ Los ruidos rosa y marrón los genera Onda en el teléfono.
 ## Imágenes
 
 Las dos fotos de la esfera Fachada del reloj (el mismo edificio con las ventanas apagadas y encendidas) se generaron con IA para Onda. No muestran ningún edificio real.
+
+## Código de terceros
+
+La esfera Tourbillon del reloj usa [three.js](https://github.com/mrdoob/three.js) r187 (licencia MIT, © 2010-2025 three.js authors), empaquetado en `reloj3d.js`. La fuente de la esfera está en `tools/reloj3d/`.
