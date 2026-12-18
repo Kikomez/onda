@@ -231,3 +231,4 @@ export function crear(){
   }
   return {canvas:renderer.domElement,render};
 }
+export {crearPaisaje} from './paisajes.js';

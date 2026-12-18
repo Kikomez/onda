@@ -32,6 +32,13 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.13 (18-12-2026)
+
+- En **Mi Onda → Reloj de mesilla → Esfera** puedes elegir entre 25 diseños. **Tierra** muestra ocho rutas ilustrativas desde Madrid sobre un globo animado. **Ventana** simula lluvia sobre el cristal al anochecer. La luz y el tiempo atmosférico son efectos visuales.
+- **Ciudad viva** sustituye a Vista aérea y mantiene su selección. Ahora hay un río con reflejos, un puente colgante, tráfico y un transbordador.
+- Desliza un dedo en horizontal para mover la vista. Toca para cambiar de acabado o alternar entre Día, Noche y Auto. Con Reducir movimiento activado, sin WebGL o si faltan los recursos 3D, las tres nuevas esferas muestran un paisaje fijo con la hora actual.
+- La primera carga de estas escenas en movimiento requiere conexión. El módulo 3D se comparte con Tourbillon y las texturas de la Tierra se descargan al elegirla.
+
 ## Onda 2.7.12 (17-12-2026)
 
 - **Reloj**: la esfera Esqueleto de lujo pasa a ser Tourbillon, ahora en 3D: un reloj de verdad que se mueve un poco, como en la muñeca, para que la luz recorra las piezas. Tornillos de acero azulado con cabeza abombada, chaflán y ranura sobre un avellanado de oro pulido, rubíes engastados en chatones, agujas dauphine facetadas, puentes con el canto pulido y corona estriada. El segundero avanza continuo, sin saltos.

@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.7.12',FECHA='2026-12-17';
-const NOVEDADES='Nuevo modo Zapping: tus 6 emisoras favoritas principales en una pantalla, con la canción y la carátula de cada una, para cambiar rápidamente entre ellas. Está en el icono nuevo de la cabecera y en Mi Onda. Además, la canción y la carátula de la radio se muestran siempre que se pueden saber.';
+const VERSION='2.7.13',FECHA='2026-12-18';
+const NOVEDADES='El reloj de mesilla estrena Tierra y Ventana, y Ciudad viva sustituye a Vista aérea. Desliza sobre la escena para cambiar la perspectiva o toca la pantalla para elegir el color y el modo noche.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
 document.addEventListener('error',e=>{if(e.target?.tagName==='IMG'&&e.target.closest('.th'))e.target.remove()},true);
@@ -12,7 +12,7 @@ const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null
   set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
 // La pantalla (index.html) y este código tienen que ser de la misma versión. Si no lo son (p. ej. la pantalla salió de la copia
 // guardada porque internet tardó), se quita la pantalla vieja de la copia y se recarga una vez.
-const BUILD='2712';
+const BUILD='2713';
 (()=>{const m=document.querySelector('meta[name="onda-build"]')?.content;
   // si el navegador no deja guardar nada, no se recarga (no se podría saber si ya se hizo)
   try{if(m===BUILD){sessionStorage.removeItem('onda.rl');return}
@@ -1941,7 +1941,7 @@ window.OndaReloj?.init({
 });
 function paintClockCard(){
   const box=$('#rjCard');if(!box||!window.OndaReloj)return;
-  box.innerHTML=`<div class="pcard"><i class="plogo" style="width:52px;height:52px;background:linear-gradient(140deg,#2a3148,#0e1220);font-size:24px">🕰</i><div><b>Reloj de mesilla</b><span>Veintitrés relojes a pantalla completa, con la pantalla siempre encendida.</span></div><div class="pbtns"><button class="pill on" data-rj="1">Abrir el reloj</button></div></div>`;
+  box.innerHTML=`<div class="pcard"><i class="plogo" style="width:52px;height:52px;background:linear-gradient(140deg,#2a3148,#0e1220);font-size:24px">🕰</i><div><b>Reloj de mesilla</b><span>Veinticinco relojes a pantalla completa, con la pantalla siempre encendida.</span></div><div class="pbtns"><button class="pill on" data-rj="1">Abrir el reloj</button></div></div>`;
 }
 $('#pMine')?.addEventListener('click',e=>{if(e.target.closest('[data-rj]'))window.OndaReloj?.show()});
 paintClockCard();

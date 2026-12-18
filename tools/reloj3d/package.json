@@ -1,8 +1,8 @@
 {
   "private": true,
-  "description": "Esfera Tourbillon del reloj de Onda: se empaqueta en ../../reloj3d.js",
+  "description": "Esferas 3D del reloj de Onda: se empaqueta en ../../reloj3d.js",
   "scripts": {
-    "build": "esbuild tourbillon.js --bundle --format=esm --minify --legal-comments=none --banner:js=\"/* Onda · esfera Tourbillon (fuente: tools/reloj3d/tourbillon.js). Incluye three.js r187, licencia MIT, (c) 2010-2025 three.js authors. */\" --outfile=../../reloj3d.js"
+    "build": "esbuild tourbillon.js --bundle --format=esm --minify --legal-comments=none --banner:js=\"/* Onda · esferas 3D (fuente: tools/reloj3d). Incluye three.js r187, licencia MIT, (c) 2010-2026 three.js authors. */\" --outfile=../../reloj3d.js"
   },
   "devDependencies": {
     "esbuild": "0.25.12",

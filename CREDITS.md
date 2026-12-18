@@ -24,6 +24,8 @@ Los ruidos rosa y marrón los genera Onda en el teléfono.
 
 Las dos fotos de la esfera Fachada del reloj (el mismo edificio con las ventanas apagadas y encendidas) se generaron con IA para Onda. No muestran ningún edificio real.
 
+Las texturas de Tierra (`earth_atmos_2048.jpg`, `earth_clouds_1024.png` y `earth_lights_2048.png`) proceden de los [ejemplos de planetas de Three.js](https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets). Los fondos WebP son capturas de las propias escenas.
+
 ## Código de terceros
 
-La esfera Tourbillon del reloj usa [three.js](https://github.com/mrdoob/three.js) r187 (licencia MIT, © 2010-2025 three.js authors), empaquetado en `reloj3d.js`. La fuente de la esfera está en `tools/reloj3d/`.
+Las esferas Tourbillon, Tierra, Ventana y Ciudad viva usan [three.js](https://github.com/mrdoob/three.js) r187 (licencia MIT, © 2010-2026 three.js authors), empaquetado en `reloj3d.js`. El código fuente y la licencia están en `tools/reloj3d/`.
