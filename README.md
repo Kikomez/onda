@@ -32,6 +32,11 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.15 (20-12-2026)
+
+- **Anuncios**: al evitar los anuncios, la emisora no se desconecta: sigue sonando en silencio por detrás y al volver se oye sin conexión nueva. Así, las emisoras que ponen un anuncio al conectar (como Los40 Classic) no lo repiten. Con la pantalla bloqueada el iPhone no lo permite y se hace como antes.
+- Cuando la emisora marca publicidad, la vuelta sola se decide por la canción que sonaba antes de la tanda.
+
 ## Onda 2.7.14 (20-12-2026)
 
 - **Anuncios**: si durante los anuncios vuelves a la emisora a mano (con «Volver a…» del modo coche, con el botón de anuncios o tocando la emisora), Onda ya no la vuelve a quitar a los pocos segundos. El salto automático se reactiva cuando la emisora anuncia una canción (o a los 15 minutos), y «Evitar anuncios» sigue funcionando cuando lo pulsas.

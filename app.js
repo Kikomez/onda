@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.7.14',FECHA='2026-12-20';
+const VERSION='2.7.15',FECHA='2026-12-20';
 const NOVEDADES='El reloj de mesilla estrena Tierra y Ventana, y Ciudad viva sustituye a Vista aérea. Desliza sobre la escena para cambiar la perspectiva o toca la pantalla para elegir el color y el modo noche.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
@@ -12,7 +12,7 @@ const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null
   set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
 // La pantalla (index.html) y este código tienen que ser de la misma versión. Si no lo son (p. ej. la pantalla salió de la copia
 // guardada porque internet tardó), se quita la pantalla vieja de la copia y se recarga una vez.
-const BUILD='2714';
+const BUILD='2715';
 (()=>{const m=document.querySelector('meta[name="onda-build"]')?.content;
   // si el navegador no deja guardar nada, no se recarga (no se podría saber si ya se hizo)
   try{if(m===BUILD){sessionStorage.removeItem('onda.rl');return}
@@ -362,7 +362,7 @@ function showNow(it){
   S.hasItem=true;window.OndaLetra?.changed();if(typeof paintActs==='function'&&$('#adsBtn'))paintActs();if($('#sndCard'))paintSounds();
 }
 // En iPhone se reutiliza siempre el mismo reproductor: una vez desbloqueado con un toque, puede volver a sonar solo (reconexiones, siguiente episodio, audio descargado).
-let el1=null,evc=null,objUrl=null;
+let el1=null,evc=null,objUrl=null,elSpare=null,adKeep=null,adReturning=false;
 let wantPlay=false,reconT=null,retries=0,lastProg=0,lastT=0;
 // Lo que usa el reproductor al pulsar play se declara aquí arriba: si algo de más abajo fallara al abrir, el botón seguiría funcionando.
 let cancelMusic=null,radioTrack=null,pendingCover=null,pendTrack=null,adBackT=null,gapReturn=null,gapIv=null;
@@ -373,6 +373,10 @@ function stop(){
   if(audio){try{audio._feedStop?.()}catch{}audio.pause();audio.removeAttribute('src');audio.load();audio=null}   // _feedStop: el zapping deja de alimentarlo
   if(objUrl){URL.revokeObjectURL(objUrl);objUrl=null}
 }
+// iPhone: un segundo reproductor con permiso (se le da en silencio al tocar la pantalla, sin cortar lo que suena), para que la
+// alternativa de los anuncios suene mientras la emisora sigue, silenciada, en el suyo
+function blessSpare(){if(!isIOS||elSpare)return;const e=new Audio();e.playsInline=true;e.muted=true;e.src=SILENT;e.play().then(()=>{e.pause();e.muted=false},()=>{});elSpare=e}
+document.addEventListener('click',blessSpare,true);document.addEventListener('touchend',blessSpare,true);
 function unlock(){if(!isIOS)return;el1=el1||new Audio();if(!el1.src){el1.src=SILENT;el1.play().then(()=>{if(!audio)el1.pause()},()=>{})}}
 
 function start(it,mode,src,ext){
@@ -430,10 +434,13 @@ function start(it,mode,src,ext){
     }catch{a._an=false}
   }
   // adoptado: ya suena, sin conexión nueva (ni salto, ni espera)
-  if(ext&&!ext.paused){logEv('adoptar','el reproductor del zapping');lastProg=Date.now();retries=0;setState(true,'En directo');nowOnAir(a);return}
+  if(ext&&!ext.paused){logEv('adoptar','el reproductor que ya sonaba');lastProg=Date.now();retries=0;setState(true,'En directo');nowOnAir(a);return}
   $('#liveTx').textContent='Conectando…';setBusy(true);
   logEv('conectar',`${k} · ${mode} · ${(()=>{try{return new URL(a.src).host}catch{return '?'}})()}${isIOS&&a===el1?' · mismo reproductor':''}`);
-  a.play().then(()=>logEv('play() aceptado')).catch(e=>{logEv('play() rechazado',e.name);if(a===audio&&e.name==='NotAllowedError'){wantPlay=false;setState(false,'En pausa');msg('Pulsa reproducir para empezar.')}});
+  a.play().then(()=>logEv('play() aceptado')).catch(e=>{logEv('play() rechazado',e.name);
+    // la alternativa de los anuncios no puede sonar: mejor la emisora, que seguía por detrás
+    if(a===audio&&it._ad&&adReturn&&adKeep){logEv('anuncios','la alternativa no suena: vuelve la emisora');adBack();return}
+    if(a===audio&&e.name==='NotAllowedError'){wantPlay=false;setState(false,'En pausa');msg('Pulsa reproducir para empezar.')}});
 }
 
 /* ---- reconexión: si se corta la cobertura, vuelve a intentarlo solo y sigue donde estaba ---- */
@@ -485,7 +492,9 @@ function begin(it,at,ext){   // ext: un reproductor que ya suena con esta emisor
   const ticket=++picks;   // lo que se estuviera preparando para sonar (un sonido que aún se descarga) ya no debe sonar
   logEv('elige',`${kindOf(it)}${it._ad?' (anuncios)':it._prog?' (programación)':''} · ${it.name}`);
   // elegir a mano la misma emisora durante los anuncios es volver a ella: se respeta igual que el botón «Volver»
-  if(!it._ad){if(adReturn&&(adReturn.station.id||adReturn.station.url)===(it.id||it.url))holdAds(adReturn.station);adReturn=null;stopAdWatch()}
+  // volver a la emisora (sola o a mano) adopta su reproductor, que seguía en silencio: sin conexión nueva ni anuncio de entrada
+  let kept=null;
+  if(!it._ad){if(adReturn&&(adReturn.station.id||adReturn.station.url)===(it.id||it.url)){if(!adReturning)holdAds(adReturn.station);if(!ext)kept=ext=adKeepTake(it)}adReturn=null;stopAdWatch()}
   if(!it._gap)gapStop();
   if(gapTry&&it!==gapTry.st)gapTry=null;
   const viaProg=progFlag;progFlag=false;if(!viaProg&&it!==cur)window.OndaProg?.onManual(it);
@@ -516,6 +525,7 @@ function begin(it,at,ext){   // ext: un reproductor que ya suena con esta emisor
     msg(k==='pod'?'Sin conexión: este episodio no está descargado.':'Sin conexión: la radio necesita internet.');
   }else if(ext)start(it,'plain',undefined,ext);
   else start(it,k==='file'?'blob':(isIOS?'plain':'cors'));
+  if(kept){kept.muted=false;logEv('anuncios','vuelve a la emisora que seguía por detrás');if(isIOS&&kept!==el1){const alt=el1;el1=kept;if(!elSpare&&alt)elSpare=alt}}
   if(k==='radio'&&it.id&&!it.manual)fetch(API[0]+'/json/url/'+encodeURIComponent(it.id)).catch(()=>{});
   if(k==='pod'&&!it._ad){const i=pq.findIndex(e=>e.id===it.id);if(i>=0){pq.splice(i,1);store.set('pq',pq)}if(prog[it.id]?.done)setProg(it,0,it.dur,false);renderPod()}
 }
@@ -1728,6 +1738,8 @@ function adBackManual(){if(adReturn)holdAds(adReturn.station);adBack()}
 async function adBreak(why){
   if(why==='botón')adHold=null;else if(adHeld(cur))return;
   if(kindOf(cur)!=='radio'||adReturn||cur?._ad||window.OndaZap?.active())return;
+  // lo que sonaba justo antes (al marcar publicidad, la emisora deja de decirlo enseguida): la referencia para volver
+  const before=radioTrack&&!radioTrack.ad?trackText(radioTrack):null;
   const ticket=picks,station=cur,min=Math.max(1,+settings.adMin||3);let mode=settings.adMode||'music',alt=null;
   if(mode==='off')return;
   if(mode==='music'){const f=lists.files.filter(x=>x.dur>0);if(f.length)alt={...f[Math.floor(Math.random()*f.length)],_ad:true};else mode='sound'}
@@ -1736,14 +1748,28 @@ async function adBreak(why){
   if(mode==='station'){const s=[...favs,...recents].find(x=>x&&kindOf(x)==='radio'&&x.id===settings.adStation&&x.id!==station.id);if(s)alt={...unprog(s),_ad:true};else mode='sound'}
   if(mode==='sound'){const ids=(window.OndaSonidos?.list||[]).map(x=>x[0]),sid=ids.includes(settings.adSound)?settings.adSound:'lluvia';try{alt={...await window.OndaSonidos.get(sid),_ad:true}}catch{return}}
   if(!alt||cur!==station||ticket!==picks||!wantPlay)return;
+  // la emisora no se corta: su reproductor sigue conectado, en silencio. Al volver se oye el directo sin conexión nueva (las que
+  // ponen un anuncio al conectar, como las de Triton, no lo repiten). En el iPhone hace falta el segundo reproductor con
+  // permiso, y con la pantalla bloqueada no: el iPhone para los reproductores silenciados.
+  const keepEl=audio&&!audio.paused&&audio.readyState>=2&&kindOf(cur)==='radio'&&(!isIOS||(!document.hidden&&(audio!==el1||elSpare)))?audio:null;
+  if(keepEl){
+    keepEl.muted=true;keepEl._moveAt=Date.now();keepEl.addEventListener('timeupdate',()=>{keepEl._moveAt=Date.now()});
+    audio=null;if(isIOS&&keepEl===el1){el1=elSpare;elSpare=null}
+    adKeep={el:keepEl,key:station.id||station.url};logEv('anuncios','la emisora sigue en silencio por detrás');
+  }
   adReturn={station,until:Date.now()+min*60e3};   // vuelve con lo primero que llegue: canción nueva en la emisora, fin de la alternativa o el máximo
   // mientras suena la alternativa, se sigue la información de la emisora (sin su audio): en cuanto anuncia una canción
   // distinta de la que había, se vuelve. Sólo las emisoras que la publican aparte del audio; con las demás, el tiempo.
-  startAdWatch(station,streamUrl||station.url,radioTrack&&!radioTrack.ad?trackText(radioTrack):null);
+  startAdWatch(station,streamUrl||station.url,before);
   msg(`Mientras hay anuncios en ${station.name}, suena ${alt.name}. Vuelvo cuando anuncie otra canción.`);
   progFlag=true;begin(alt,altAt);paintActs();
 }
-function adBack(){const r=adReturn;adReturn=null;stopAdWatch();if(!r)return;msg('');progFlag=true;begin(r.station);paintActs()}
+function adBack(){const r=adReturn;if(!r){stopAdWatch();return}msg('');progFlag=true;adReturning=true;try{begin(r.station)}finally{adReturning=false}paintActs()}
+// el reproductor de la emisora durante los anuncios: sigue conectado y en silencio. Sólo vale si sigue avanzando
+function adKeepTake(st){const k=adKeep;adKeep=null;if(!k)return null;const el=k.el;
+  if(k.key===(st.id||st.url)&&!el.paused&&!el.error&&Date.now()-(el._moveAt||0)<4000)return el;
+  logEv('anuncios','la emisora de fondo se había parado: conexión nueva');adKeepKill(el);return null}
+function adKeepKill(el){try{el.pause();el.removeAttribute('src');el.load()}catch{}if(isIOS&&!elSpare&&el!==el1)elSpare=el}
 // el episodio reservado para los anuncios: tiene que estar descargado (suena al instante)
 function adEpisode(){const d=dls[settings.adEp];if(!d)return null;return light(epMap.get(d.ep.id)||d.ep)}
 function adEpStart(ep){
@@ -1751,9 +1777,10 @@ function adEpStart(ep){
   if(settings.adEpFrom==='resume'&&pos?.id===ep.id&&pos.t>fixed&&(!d||pos.t<d-20))return Math.max(fixed,pos.t-3);   // retoma unos segundos antes
   return d&&fixed>=d-5?0:fixed;
 }
-function stopAdWatch(){try{adWatch?.()}catch{}adWatch=null;clearTimeout(adBackT);adBackT=null}
+function stopAdWatch(){try{adWatch?.()}catch{}adWatch=null;clearTimeout(adBackT);adBackT=null;if(adKeep){const k=adKeep;adKeep=null;adKeepKill(k.el)}}
 function startAdWatch(station,url,before){
-  stopAdWatch();let base=before;const t0=Date.now();
+  try{adWatch?.()}catch{}adWatch=null;clearTimeout(adBackT);adBackT=null;   // sin soltar la emisora que sigue por detrás
+  let base=before;const t0=Date.now();
   try{adWatch=window.OndaMusic?.start(url,station.name,{...settings,radioIcy:false,artQuality:'off',radioCatalog:false,period:12000},t=>{
     if(!adReturn||adReturn.station!==station||!t||t.ad)return;
     const txt=trackText(t);
