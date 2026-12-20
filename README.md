@@ -32,6 +32,10 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.14 (20-12-2026)
+
+- **Anuncios**: si durante los anuncios vuelves a la emisora a mano (con «Volver a…» del modo coche, con el botón de anuncios o tocando la emisora), Onda ya no la vuelve a quitar a los pocos segundos. El salto automático se reactiva cuando la emisora anuncia una canción (o a los 15 minutos), y «Evitar anuncios» sigue funcionando cuando lo pulsas.
+
 ## Onda 2.7.13 (18-12-2026)
 
 - En **Mi Onda → Reloj de mesilla → Esfera** puedes elegir entre 25 diseños. **Tierra** muestra ocho rutas ilustrativas desde Madrid sobre un globo animado. **Ventana** simula lluvia sobre el cristal al anochecer. La luz y el tiempo atmosférico son efectos visuales.

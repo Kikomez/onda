@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.7.13',FECHA='2026-12-18';
+const VERSION='2.7.14',FECHA='2026-12-20';
 const NOVEDADES='El reloj de mesilla estrena Tierra y Ventana, y Ciudad viva sustituye a Vista aérea. Desliza sobre la escena para cambiar la perspectiva o toca la pantalla para elegir el color y el modo noche.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
@@ -12,7 +12,7 @@ const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null
   set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
 // La pantalla (index.html) y este código tienen que ser de la misma versión. Si no lo son (p. ej. la pantalla salió de la copia
 // guardada porque internet tardó), se quita la pantalla vieja de la copia y se recarga una vez.
-const BUILD='2713';
+const BUILD='2714';
 (()=>{const m=document.querySelector('meta[name="onda-build"]')?.content;
   // si el navegador no deja guardar nada, no se recarga (no se podría saber si ya se hizo)
   try{if(m===BUILD){sessionStorage.removeItem('onda.rl');return}
@@ -366,7 +366,7 @@ let el1=null,evc=null,objUrl=null;
 let wantPlay=false,reconT=null,retries=0,lastProg=0,lastT=0;
 // Lo que usa el reproductor al pulsar play se declara aquí arriba: si algo de más abajo fallara al abrir, el botón seguiría funcionando.
 let cancelMusic=null,radioTrack=null,pendingCover=null,pendTrack=null,adBackT=null,gapReturn=null,gapIv=null;
-let adReturn=null,adWatch=null,picks=0,gapTry=null;   // picks: cuenta de elecciones; gapTry: vuelta a la emisora tras el relleno, a prueba   // publicidad: {station, until (0: al acabar la canción)} y el vigilante de la emisora
+let adReturn=null,adWatch=null,adHold=null,picks=0,gapTry=null;   // picks: cuenta de elecciones; gapTry: vuelta a la emisora tras el relleno, a prueba   // publicidad: {station, until (0: al acabar la canción)} y el vigilante de la emisora
 function stop(){
   stopMusic();
   evc?.abort();evc=null;
@@ -484,7 +484,8 @@ let progFlag=false;
 function begin(it,at,ext){   // ext: un reproductor que ya suena con esta emisora (el del zapping), que Onda adopta tal cual
   const ticket=++picks;   // lo que se estuviera preparando para sonar (un sonido que aún se descarga) ya no debe sonar
   logEv('elige',`${kindOf(it)}${it._ad?' (anuncios)':it._prog?' (programación)':''} · ${it.name}`);
-  if(!it._ad){adReturn=null;stopAdWatch()}
+  // elegir a mano la misma emisora durante los anuncios es volver a ella: se respeta igual que el botón «Volver»
+  if(!it._ad){if(adReturn&&(adReturn.station.id||adReturn.station.url)===(it.id||it.url))holdAds(adReturn.station);adReturn=null;stopAdWatch()}
   if(!it._gap)gapStop();
   if(gapTry&&it!==gapTry.st)gapTry=null;
   const viaProg=progFlag;progFlag=false;if(!viaProg&&it!==cur)window.OndaProg?.onManual(it);
@@ -1373,7 +1374,7 @@ $('#carPlay')?.addEventListener('click',()=>{toggle();setTimeout(paintCar,50)});
 $('#carPrev')?.addEventListener('click',()=>kindOf(cur)==='pod'?skip(-15):step(-1));
 $('#carNext')?.addEventListener('click',()=>kindOf(cur)==='pod'?skip(30):step(1));
 $('#carAd')?.addEventListener('click',()=>adBreak('botón'));
-$('#carFav')?.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.volver)return;if(b.dataset.adback){gapReturn?gapBack('botón'):adBack();return}
+$('#carFav')?.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.volver)return;if(b.dataset.adback){gapReturn?gapBack('botón'):adBackManual();return}
   const list=presets();playAt(list.filter(Boolean),list.filter(Boolean).indexOf(list[+b.dataset.i]))});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')carHold()});
 new MutationObserver(paintCar).observe($('#liveTx'),{childList:true,characterData:true,subtree:true});
@@ -1719,7 +1720,13 @@ window.OndaClasica?.init(S,{
    La publicidad de la emisora no se quita: mientras dura suena una alternativa (una canción tuya, un episodio descargado
    elegido, otra emisora o un sonido de fondo) y después se vuelve a la emisora. Se lanza con «Evitar anuncios» o sola, si la
    emisora los marca. */
+// adHold: el usuario ha vuelto a la emisora a mano durante los anuncios. Mientras dure esa tanda (hasta que la emisora
+// anuncie una canción, o 15 minutos), las marcas de publicidad no vuelven a quitarla; el botón sí.
+const adHeld=st=>!!(adHold&&st&&adHold.key===(st.id||st.url)&&Date.now()<adHold.until);
+function holdAds(st){adHold={key:st.id||st.url,at:Date.now(),until:Date.now()+15*60e3};logEv('anuncios','vuelve a mano: sin saltos automáticos en esta tanda')}
+function adBackManual(){if(adReturn)holdAds(adReturn.station);adBack()}
 async function adBreak(why){
+  if(why==='botón')adHold=null;else if(adHeld(cur))return;
   if(kindOf(cur)!=='radio'||adReturn||cur?._ad||window.OndaZap?.active())return;
   const ticket=picks,station=cur,min=Math.max(1,+settings.adMin||3);let mode=settings.adMode||'music',alt=null;
   if(mode==='off')return;
@@ -1847,7 +1854,7 @@ function paintActs(){
   else{ad.hidden=!radio||settings.adMode==='off';ad.querySelector('span').textContent='Evitar anuncios';ad.classList.remove('on')}
   if(carOn)paintCar();
 }
-$('#adsBtn')?.addEventListener('click',()=>gapReturn?gapBack('botón'):adReturn?adBack():adBreak('botón'));
+$('#adsBtn')?.addEventListener('click',()=>gapReturn?gapBack('botón'):adReturn?adBackManual():adBreak('botón'));
 $('#progsBtn')?.addEventListener('click',()=>{if(!cur)return;libOpen(true);showTab('tPod');doSearch(cur.name.replace(/\b(fm|am|radio|online|en directo)\b/gi,'').trim()||cur.name)});
 /* los sonidos, en Mi Onda */
 function paintSounds(){
@@ -2257,6 +2264,8 @@ $('#syncReset')?.addEventListener('click',()=>editSync(0,true));
 for(const b of document.querySelectorAll('[data-shift]'))b.onclick=()=>editSync(Number(b.dataset.shift));
 function displayTrack(t,fallback,image,restore=false){
   if(pendingCover){pendingCover.onload=pendingCover.onerror=null;pendingCover=null}
+  // tras volver a mano, la primera canción de verdad (pasados 30 s, para no tomar la que quedó de antes) cierra la tanda
+  if(t&&!t.ad&&adHold&&Date.now()-adHold.at>30000)adHold=null;
   if(t?.ad){if(settings.adAuto!==false)adBreak('la emisora ha marcado publicidad');t=null}
   const previous=radioTrack;
   radioTrack=t;
