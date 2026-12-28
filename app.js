@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.7.18',FECHA='2026-12-28';
+const VERSION='2.7.19',FECHA='2026-12-28';
 const NOVEDADES='El reloj de mesilla estrena Tierra y Ventana, y Ciudad viva sustituye a Vista aérea. Desliza sobre la escena para cambiar la perspectiva o toca la pantalla para elegir el color y el modo noche.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
@@ -12,7 +12,7 @@ const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null
   set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
 // La pantalla (index.html) y este código tienen que ser de la misma versión. Si no lo son (p. ej. la pantalla salió de la copia
 // guardada porque internet tardó), se quita la pantalla vieja de la copia y se recarga una vez.
-const BUILD='2718';
+const BUILD='2719';
 (()=>{const m=document.querySelector('meta[name="onda-build"]')?.content;
   // si el navegador no deja guardar nada, no se recarga (no se podría saber si ya se hizo)
   try{if(m===BUILD){sessionStorage.removeItem('onda.rl');return}
@@ -454,10 +454,24 @@ function start(it,mode,src,ext){
   if(ext&&!ext.paused){logEv('adoptar','el reproductor que ya sonaba');lastProg=Date.now();retries=0;setState(true,'En directo');nowOnAir(a);return}
   $('#liveTx').textContent='Conectando…';setBusy(true);
   logEv('conectar',`${k} · ${mode} · ${(()=>{try{return new URL(a.src).host}catch{return '?'}})()}${isIOS&&a===el1?' · mismo reproductor':''}`);
-  a.play().then(()=>logEv('play() aceptado')).catch(e=>{logEv('play() rechazado',e.name);
+  let tries=0;
+  const go=()=>a.play().then(()=>logEv(tries?'play() aceptado al reintentar':'play() aceptado')).catch(e=>{logEv('play() rechazado',e.name);
+    if(a!==audio)return;
     // la alternativa de los anuncios no puede sonar: mejor la emisora, que seguía por detrás
-    if(a===audio&&it._ad&&adReturn&&adKeep){logEv('anuncios','la alternativa no suena: vuelve la emisora');adBack();return}
-    if(a===audio&&e.name==='NotAllowedError'){wantPlay=false;setState(false,'En pausa');msg('Pulsa reproducir para empezar.')}});
+    if(it._ad&&adReturn&&adKeep){logEv('anuncios','la alternativa no suena: vuelve la emisora');adBack();return}
+    // la alternativa o el relleno no pueden sonar (pantalla apagada, otra app con el audio): no se queda en silencio con
+    // «Volver a…»; se vuelve a la emisora
+    // sin cobertura de verdad: no hay a qué volver todavía; se sigue esperando (las pruebas en silencio traen la emisora
+    // en cuanto vuelva la señal), sin pedir que se pulse reproducir
+    if(it._gap&&gapReturn&&!online()){logEv('sin cobertura','el relleno no suena: se espera a la emisora');return}
+    if((it._ad&&adReturn)||(it._gap&&gapReturn)){
+      const st=(it._ad?adReturn:gapReturn).station;logEv(it._ad?'anuncios':'sin cobertura','la alternativa no suena: vuelve la emisora');
+      if(it._ad){adReturn=null;stopAdWatch()}else gapStop();
+      paintActs();setTimeout(()=>{if(cur===it){progFlag=true;begin(st)}},1500);return}
+    // con la pantalla apagada, otra app (un aviso del navegador del coche) puede tener el audio unos segundos: se insiste
+    if(e.name==='NotAllowedError'&&document.hidden&&wantPlay&&++tries<=4){setTimeout(()=>{if(a===audio&&wantPlay)go()},3000*tries);return}
+    if(e.name==='NotAllowedError'){wantPlay=false;setState(false,'En pausa');msg('Pulsa reproducir para empezar.')}});
+  go();
 }
 
 /* ---- reconexión: si se corta la cobertura, vuelve a intentarlo solo y sigue donde estaba ---- */
@@ -495,9 +509,16 @@ addEventListener('online',()=>{document.documentElement.classList.remove('off');
 addEventListener('offline',()=>{document.documentElement.classList.add('off');renderPod()});
 if(!online())document.documentElement.classList.add('off');
 // vigilante: si lo que suena por internet deja de avanzar un buen rato, se reconecta
+let heldSince=0,heldTry=0;
 setInterval(()=>{
   if(adReturn?.until&&Date.now()>=adReturn.until&&wantPlay){adBack();return}   // en pausa no se vuelve: al reanudar, sí
   if(gapTry&&cur===gapTry.st&&wantPlay&&!audio?._played&&Date.now()-gapTry.at>8000){gapTry=null;gapDirectFailed();logEv('sin cobertura','la emisora no arrancó en 8 s: vuelve el relleno');gapStart();return}
+  // la radio no avanza pero tiene audio recibido y hay conexión: no es la cobertura, es que el teléfono lo retiene (un aviso
+  // de Waze u otra app). Se reintenta sin cortar la emisora; si a los 30 s sigue igual, se actúa como siempre
+  if(wantPlay&&audio&&kindOf(cur)==='radio'&&!cur?._ad&&!cur?._gap&&audio._played&&reconT==null&&Date.now()-lastProg>6000&&online()&&(bufAhead(audio)??0)>=1){
+    if(!heldSince){heldSince=Date.now();logEv('audio retenido','tiene audio recibido: se reintenta sin cortar la emisora')}
+    if(Date.now()-heldSince<30000){if(Date.now()-heldTry>=6000){heldTry=Date.now();audio.play().catch(e=>logEv('reintento rechazado',e.name))}return}
+  }else if(Date.now()-lastProg<3000)heldSince=0;
   // la radio lleva 6 s sin avanzar (cobertura perdida): se tapa el silencio con el relleno elegido
   if(wantPlay&&!gapReturn&&!adReturn&&kindOf(cur)==='radio'&&!cur?._ad&&!cur?._gap&&settings.gapMode!=='off'&&!window.OndaZap?.active()&&(audio?._played||reconT!=null)&&Date.now()-lastProg>6000){gapStart();return}
   if(!wantPlay||!audio||audio._local||!audio._played||reconT!=null)return;

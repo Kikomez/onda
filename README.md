@@ -32,6 +32,11 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.19 (28-12-2026)
+
+- **Radio con avisos de otras apps (Waze)**: si el teléfono retiene el audio de Onda unos segundos (un aviso de navegación) teniendo audio recibido y conexión, Onda ya no lo toma por una pérdida de cobertura: no corta la emisora ni pone el relleno, y reintenta seguir. Antes, con la pantalla apagada, cambiaba al relleno, el iPhone no lo dejaba sonar y la radio se quedaba parada con «Volver a…».
+- Si el relleno o la alternativa de los anuncios no pueden sonar, Onda vuelve a la emisora; sin cobertura de verdad, la espera y vuelve sola en cuanto hay señal. Con la pantalla apagada, si otra app tiene el audio un momento, insiste unas veces antes de dejarlo en pausa.
+
 ## Onda 2.7.18 (28-12-2026)
 
 - **Carátulas de la radio**: en las emisoras que no dan la carátula (como Rock FM), Onda la busca primero en el catálogo de iTunes (se envían artista y título) y, si no está, en MusicBrainz y Cover Art Archive. Casa aunque la emisora escriba el título algo distinto («PASSENGER» es «The Passenger»). Si MusicBrainz está ocupado, espera su turno y lo vuelve a intentar. Se corrige además una búsqueda repetida por canción que hacía fallar la segunda.
