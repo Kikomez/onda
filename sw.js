@@ -5,8 +5,8 @@
 //
 // CADA ACTUALIZACIÓN PUBLICADA lleva versión y fecha nuevas (ver README, «Publicar una versión»):
 //   app.js → VERSION y FECHA · index.html → ?v= de los recursos · aquí → APP y los ?v= de SHELL.
-const APP='onda-app-v2717',IMG='onda-img-v2';
-const SHELL=['./','icons/monochrome-512.png','index.html','music.js?v=2717','app.js?v=2717','fx.js?v=2717','tags.js?v=2717','deck.js?v=2717','clasica.js?v=2717','casete.js?v=2717','letra.js?v=2717','sonidos.js?v=2717','reloj.js?v=2717','programa.js?v=2717','zapping.js?v=2717','preferences.css?v=2717','fachada/apagada.jpg','fachada/encendida.jpg','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const APP='onda-app-v2718',IMG='onda-img-v2';
+const SHELL=['./','icons/monochrome-512.png','index.html','music.js?v=2718','app.js?v=2718','fx.js?v=2718','tags.js?v=2718','deck.js?v=2718','clasica.js?v=2718','casete.js?v=2718','letra.js?v=2718','sonidos.js?v=2718','reloj.js?v=2718','programa.js?v=2718','zapping.js?v=2718','preferences.css?v=2718','fachada/apagada.jpg','fachada/encendida.jpg','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 for(const id of ['aereo','tierra','ventana'])SHELL.push('paisajes/'+id+'.webp','paisajes/'+id+'-h.webp');
 for(const id of ['original','claro','oscuro','oled','glass','retro']){
   for(const size of [32,192])SHELL.push('icons/'+id+'/logo-'+size+'.png');

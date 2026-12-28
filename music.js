@@ -152,22 +152,50 @@ async function icyLive(stream,parse,signal,emit){
 }
 const cache=new Map();
 let nextQuery=0;
-async function lookup(t,signal){
-  if(!key(t.artist)||!key(t.title))return;
-  const id=key(t.artist)+'/'+key(t.title);
-  if(cache.has(id))return cache.get(id);
-  if(Date.now()<nextQuery)return;
-  nextQuery=Date.now()+1100;
+const wait=ms=>new Promise(ok=>setTimeout(ok,ms));
+// para casar el título de la emisora con el del catálogo: sin paréntesis, sin «- Remastered…» y sin el artículo inicial
+// («PASSENGER» de la emisora es «The Passenger» en el disco)
+const core=x=>key(clean(x).replace(/\(.*?\)|\[.*?\]|\s[-–]\s.*$/g,'').replace(/^(the|el|la|los|las)\s+/i,''));
+const near=(a,b)=>a&&b&&(a===b||(Math.min(a.length,b.length)>=4&&(a.includes(b)||b.includes(a))));
+// iTunes: el catálogo de Apple, rápido y con casi todo; la carátula se pide al tamaño que haga falta
+async function itunes(t,signal){
+  const j=await request('https://itunes.apple.com/search?'+new URLSearchParams({term:t.artist+' '+t.title,entity:'song',limit:'15',country:'ES'}),signal);
+  if(!j?.results)return;   // sin respuesta: no se sabe
+  const ar=core(t.artist),ti=core(t.title),extra=/\b(live|en directo|acoustic|ac[uú]stic|remix|karaoke|instrumental)\b/i;
+  const ok=j.results.filter(r=>r.artworkUrl100&&near(core(r.artistName),ar)&&near(core(r.trackName),ti));
+  const score=r=>(core(r.trackName)===ti?0:2)+(extra.test(r.trackName+' '+r.collectionName)&&!extra.test(t.title)?4:0)+(t.album&&core(r.collectionName)===core(t.album)?-1:0);
+  const best=ok.sort((a,b)=>score(a)-score(b))[0];
+  return best?best.artworkUrl100.replace(/\/\d+x\d+bb\./,'/500x500bb.'):'';
+}
+// MusicBrainz y Cover Art Archive: de reserva. Pide una consulta por segundo y a menudo responde «ocupado»: se espera el
+// turno y se reintenta una vez
+async function brainz(t,signal){
   const quote=s=>'"'+s.replace(/["\\]/g,' ')+'"';
   const query='recording:'+quote(t.title)+' AND artist:'+quote(t.artist);
-  const j=await request('https://musicbrainz.org/ws/2/recording/?fmt=json&limit=6&query='+encodeURIComponent(query),signal);
+  let j;
+  for(let i=0;i<2&&!j?.recordings;i++){
+    const w=nextQuery-Date.now();nextQuery=Math.max(Date.now(),nextQuery)+1100;
+    if(w>0)await wait(w);if(signal.aborted)return;
+    j=await request('https://musicbrainz.org/ws/2/recording/?fmt=json&limit=6&query='+encodeURIComponent(query),signal);
+    if(!j?.recordings&&i===0)await wait(2500);
+  }
   if(!j?.recordings)return;
   const releases=j.recordings.filter(r=>key(r.title)===key(t.title)&&
     key(r['artist-credit']?.map(a=>a.name+(a.joinphrase||'')).join(''))===key(t.artist))
     .flatMap(r=>r.releases||[]).filter(r=>r.status==='Official'&&/^[a-f0-9-]{36}$/.test(r.id));
   const rank=r=>t.album&&key(r.title)===key(t.album)?0:key(r.title)===key(t.title)?1:r['release-group']?.['primary-type']==='Album'?2:3;
   const release=releases.sort((a,b)=>rank(a)-rank(b))[0];
-  const art=release?'https://coverartarchive.org/release/'+release.id+'/front-500':'';
+  return release?'https://coverartarchive.org/release/'+release.id+'/front-500':'';
+}
+async function lookup(t,signal){
+  if(!key(t.artist)||!key(t.title))return;
+  const id=key(t.artist)+'/'+key(t.title);
+  if(cache.has(id))return cache.get(id);
+  const a=await itunes(t,signal).catch(()=>undefined);
+  if(signal.aborted)return;
+  let art=a;
+  if(!art){const b=await brainz(t,signal).catch(()=>undefined);art=b||(a===''&&b===''?'':undefined)}   // «no hay» sólo si los dos lo dicen
+  if(art===undefined)return;
   if(cache.size>=80)cache.delete(cache.keys().next().value);
   cache.set(id,art);return art;
 }
@@ -182,7 +210,7 @@ function start(url,name,options,change){
     clearTimeout(expiry);
     if(t&&!live&&!inband)expiry=setTimeout(()=>show(null),socket?480000:180000);   // en vivo sólo avisa al cambiar: una canción larga no caduca
     if(t&&quality==='off')t={...t,art:''};
-    const id=t?JSON.stringify(t):'';
+    const id=t?JSON.stringify({...t,icy:undefined,exact:undefined}):'';   // el mismo título con otra marca no es otra canción (ni otra búsqueda de carátula)
     if(last===id)return;
     last=id;
     const token=++revision;
@@ -193,7 +221,7 @@ function start(url,name,options,change){
         const sizes=quality==='high'?[1200,500,250]:quality==='low'?[250]:[500,250];
         const attempt=()=>{
           if(!sizes.length||signal.aborted||token!==revision)return;
-          change({...t,art:art.replace('front-500','front-'+sizes.shift())},attempt);
+          const z=sizes.shift();change({...t,art:art.replace('front-500','front-'+z).replace('/500x500bb.','/'+z+'x'+z+'bb.')},attempt);
         };
         attempt();
       }).catch(()=>{});
@@ -224,7 +252,7 @@ function start(url,name,options,change){
     if(signal.aborted||inband)return;
     // la emisora sólo da el título dentro del audio: se queda una conexión abierta leyéndolo (sólo para lo que se oye)
     if(icy&&result&&options.icyLive&&used?.stream){
-      live=true;show(result);
+      live=true;if(!result.ad)result.icy=true;show(result);
       icyLive(used.stream,used.parse,signal,t=>{if(inband||signal.aborted)return;if(t)t.icy=true;show(t||null)});
       return;
     }

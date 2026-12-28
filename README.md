@@ -32,6 +32,10 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.18 (28-12-2026)
+
+- **Carátulas de la radio**: en las emisoras que no dan la carátula (como Rock FM), Onda la busca primero en el catálogo de iTunes (se envían artista y título) y, si no está, en MusicBrainz y Cover Art Archive. Casa aunque la emisora escriba el título algo distinto («PASSENGER» es «The Passenger»). Si MusicBrainz está ocupado, espera su turno y lo vuelve a intentar. Se corrige además una búsqueda repetida por canción que hacía fallar la segunda.
+
 ## Onda 2.7.17 (28-12-2026)
 
 - **Letra**: cuando la letra de la canción termina y la emisora aún no ha dicho cuál es la siguiente, la pantalla lo dice («Terminada · esperando la siguiente») y Onda pregunta en ese momento qué suena, en lugar de quedarse parada en el último verso.

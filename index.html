@@ -6,7 +6,7 @@
 <meta name="description" content="Reproductor web de radio por internet y música local, sin cuentas ni suscripciones.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://itunes.apple.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src * data: blob:; media-src * data: blob:; connect-src * wss://caratulaskiss.azurewebsites.net data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="onda-build" content="2717">
+<meta name="onda-build" content="2718">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -290,7 +290,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 @media(min-width:900px),(orientation:landscape){#mini{display:none}}
 @media(prefers-reduced-motion:no-preference){.art img{animation:appear .32s ease-out}@keyframes appear{from{opacity:0;transform:scale(.94)}}}
 </style>
-<link rel="stylesheet" href="preferences.css?v=2717">
+<link rel="stylesheet" href="preferences.css?v=2718">
 </head>
 <body>
 <div class="amb" aria-hidden="true"></div>
@@ -534,7 +534,7 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 <small id="spaceMsg" role="status"></small>
 <small>La limpieza conserva tu música, descargas, favoritas, programación y ajustes. Gestiona los episodios en Podcasts → Descargados.</small></details>
 <details name="onda-settings"><summary>Qué está sonando</summary>
-<small>Onda muestra siempre la canción y la carátula cuando se pueden saber: del servicio de datos de la emisora o, si no tiene, leyendo el nombre dentro de su propio audio (como mucho cada 30 segundos; cada 60 en Bajo consumo). Si falta la carátula, la busca enviando artista y título a MusicBrainz y pidiendo la imagen a Cover Art Archive.</small>
+<small>Onda muestra siempre la canción y la carátula cuando se pueden saber: del servicio de datos de la emisora o, si no tiene, leyendo el nombre dentro de su propio audio (en cuanto cambia; en Bajo consumo, cada 60 segundos). Si falta la carátula, la busca enviando artista y título al catálogo de iTunes y, si no está, a MusicBrainz, con la imagen de Cover Art Archive.</small>
 <small>Si el título se adelanta, pulsa Ajustar desfase → Todavía suena la anterior. Al oír la nueva canción, pulsa Ahora ha cambiado. Onda aprende el ajuste para esa emisora. También puedes ajustarlo por segundos o restablecerlo.</small>
 <label><input type="checkbox" data-key="lyrics"> Buscar la letra de las canciones</label>
 <small>Al activar esta opción se envían el artista y el título de la canción actual y de la siguiente, cuando se conoce, a LRCLIB, una base abierta de letras. En la radio, la letra se coloca de forma aproximada y se puede arrastrar; Onda aprende el desfase de cada emisora. <span id="lyrOff"></span></small> <button id="lyrForget" hidden>Olvidar ajustes de los versos</button>
@@ -580,18 +580,18 @@ details.pset summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
   <button data-change hidden></button>
   <div class="syncEnd"><button id="syncReset">Restablecer</button><button id="syncDone">Listo</button></div>
 </dialog>
-<script src="tags.js?v=2717"></script>
-<script src="fx.js?v=2717"></script>
-<script src="deck.js?v=2717"></script>
-<script src="clasica.js?v=2717"></script>
-<script src="casete.js?v=2717"></script>
-<script src="letra.js?v=2717"></script>
-<script src="sonidos.js?v=2717"></script>
-<script src="reloj.js?v=2717"></script>
-<script src="programa.js?v=2717"></script>
-<script src="music.js?v=2717"></script>
-<script src="zapping.js?v=2717"></script>
-<script src="app.js?v=2717"></script>
+<script src="tags.js?v=2718"></script>
+<script src="fx.js?v=2718"></script>
+<script src="deck.js?v=2718"></script>
+<script src="clasica.js?v=2718"></script>
+<script src="casete.js?v=2718"></script>
+<script src="letra.js?v=2718"></script>
+<script src="sonidos.js?v=2718"></script>
+<script src="reloj.js?v=2718"></script>
+<script src="programa.js?v=2718"></script>
+<script src="music.js?v=2718"></script>
+<script src="zapping.js?v=2718"></script>
+<script src="app.js?v=2718"></script>
 </body>
 </html>
 
