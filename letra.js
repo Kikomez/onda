@@ -153,7 +153,13 @@ function frame(){
     track.style.transform=`translate3d(0,${(h/2-(pos+.5)*LH).toFixed(1)}px,0)`;
     const cur=radio()?-1:Math.floor(pos);
     for(let i=0;i<ps.length;i++){const d=Math.abs(i-pos);ps[i].style.opacity=radio()?(d<1.6?1:d<2.7?.55:.28):(i===cur?1:.38);ps[i].classList.toggle('now',i===cur)}
-    if(radio()){const e=Math.max(0,Math.floor((app.pos()-song.item.pos)));$('#lyE').textContent=song.item.first?'Ya sonaba al conectar':`Empezó hace ${Math.floor(e/60)}:${String(e%60).padStart(2,'0')}`}
+    if(radio()){
+      const e=Math.max(0,Math.floor((app.pos()-song.item.pos)));
+      // la letra ya ha terminado y la emisora aún no ha dicho la siguiente: se le pregunta en el momento (una vez) y se dice
+      const over=song.dur&&s>song.dur+2;
+      if(over&&!song.asked){song.asked=true;app.ask?.()}
+      $('#lyE').textContent=over?'Terminada · esperando la siguiente':song.item.first?'Ya sonaba al conectar':`Empezó hace ${Math.floor(e/60)}:${String(e%60).padStart(2,'0')}`;
+    }
     else $('#lyE').textContent='';
   }else $('#lyE').textContent='';
   raf=requestAnimationFrame(frame);

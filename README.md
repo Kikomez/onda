@@ -32,6 +32,10 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.17 (28-12-2026)
+
+- **Letra**: cuando la letra de la canción termina y la emisora aún no ha dicho cuál es la siguiente, la pantalla lo dice («Terminada · esperando la siguiente») y Onda pregunta en ese momento qué suena, en lugar de quedarse parada en el último verso.
+
 ## Onda 2.7.16 (28-12-2026)
 
 - **Canción de la radio**: en las emisoras que llevan el título dentro del propio audio, el título cambia cuando de verdad empieza la canción, sin ajustes. En las HLS con etiquetas (cada trozo de audio dice qué suena) es exacto. En las MP3 que lo mandan en el audio (como Rock FM), Onda deja de mirarlo cada 30 s: lo lee en el momento en que cambia y lo muestra cuando el reproductor llega a ese punto. En esas emisoras no aparece «Ajustar desfase», porque no hace falta.
