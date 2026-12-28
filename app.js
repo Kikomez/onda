@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.7.15',FECHA='2026-12-20';
+const VERSION='2.7.16',FECHA='2026-12-28';
 const NOVEDADES='El reloj de mesilla estrena Tierra y Ventana, y Ciudad viva sustituye a Vista aérea. Desliza sobre la escena para cambiar la perspectiva o toca la pantalla para elegir el color y el modo noche.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
@@ -12,7 +12,7 @@ const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null
   set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
 // La pantalla (index.html) y este código tienen que ser de la misma versión. Si no lo son (p. ej. la pantalla salió de la copia
 // guardada porque internet tardó), se quita la pantalla vieja de la copia y se recarga una vez.
-const BUILD='2715';
+const BUILD='2716';
 (()=>{const m=document.querySelector('meta[name="onda-build"]')?.content;
   // si el navegador no deja guardar nada, no se recarga (no se podría saber si ya se hizo)
   try{if(m===BUILD){sessionStorage.removeItem('onda.rl');return}
@@ -392,6 +392,23 @@ function start(it,mode,src,ext){
     a.defaultPlaybackRate=a.playbackRate=rate();onTime(a,true)},o);
   a.addEventListener('playing',()=>{if(gapTry?.st===it){gapTry=null;gapDirectN=0}if(!it._gap)gapDirectN=0;a._played=true;a._reloading=false;retries=0;if(k==='radio')nowOnAir(a);lastProg=Date.now();a.playbackRate=rate();setState(true,k==='radio'?'En directo':local&&k==='pod'?'Descargado':'Reproduciendo');msg(it._gap&&gapReturn?gapReturn.msg:'')},o);   // el aviso del relleno se queda
   a.addEventListener('waiting',()=>{$('#liveTx').textContent='Cargando…';setBusy(true)},o);
+  // HLS con el título en cada trozo (etiquetas ID3): el iPhone las entrega cuando suena ese trozo. Es el título exacto
+  if(k==='radio'&&a.textTracks){
+    const onTrack=tr=>{
+      if(!tr||tr.kind!=='metadata')return;tr.mode='hidden';
+      tr.addEventListener('cuechange',()=>{
+        if(a!==audio)return;let title='',artist='';
+        for(const c of tr.activeCues||[]){
+          const v=c.value,k2=v?.key,d=typeof v?.data==='string'?v.data:typeof v?.text==='string'?v.text:'';
+          if(k2==='TIT2')title=d;else if(k2==='TPE1')artist=d;
+        }
+        const txt=(artist&&title?artist+' - '+title:title).trim();
+        if(txt&&cancelMusic?.feed&&(txt!==a._inband||a._inbandFor!==cancelMusic)){a._inband=txt;a._inbandFor=cancelMusic;if(!a._inbandSeen){a._inbandSeen=true;logEv('título','dentro del audio (exacto)')}cancelMusic?.feed?.(txt)}
+      },o);
+    };
+    for(const tr of a.textTracks)onTrack(tr);
+    a.textTracks.addEventListener('addtrack',e=>onTrack(e.track),o);
+  }
   for(const ev of ['play','playing','pause','waiting','stalled','ended','abort','emptied'])a.addEventListener(ev,()=>logEv('audio: '+ev,`rs ${a.readyState} ns ${a.networkState}`),o);
   a.addEventListener('error',()=>logEv('audio: error',a.error?.code),o);
   a.addEventListener('pause',()=>{if(a.ended||a._finished||a._outro||a._reloading)return;wantPlay=false;a._pausedAt=Date.now();setState(false,'En pausa',k==='radio');if(k==='pod')saveCur()},o);
@@ -2181,6 +2198,7 @@ function autoDelay(t,st,measure,el){
   return bounded(lag+(start-now)/1000);
 }
 function delayFor(p,st){
+  if(p.t.exact||p.t.icy)return p.measured??0;   // leído en el propio audio: lo medido, nunca el ajuste manual
   const pref=syncPref(st);
   return p.t.ad?p.auto:bounded((pref.auto?p.auto:0)+pref.trim);
 }
@@ -2227,6 +2245,16 @@ function trackIn(t,fallback,next){
   pendTrack=null;
   window.OndaLetra?.prepare(null);
   if(!t||(radioTrack&&text===trackText(radioTrack)))return displayTrack(t,fallback);
+  // el título viene dentro del trozo de audio que está sonando (HLS): se muestra ya, sin esperas ni ajustes
+  if(t.exact)return displayTrack(t,fallback);
+  // el título se ha leído dentro del audio en el momento de llegar (ICY en vivo): se muestra cuando el reproductor llega a
+  // ese punto, es decir, tras lo que tiene recibido y aún no ha sonado (lo mide el propio reproductor; sin ajuste manual)
+  if(t.icy&&radioTrack){
+    const p=pendTrack={station:cur,text,t,fallback,pos:mediaPos(),auto:0};
+    p.measured=p.delay=bufAhead()??lagEstimate??0;
+    if(p.delay<=0)return promote(p);
+    warmTrack(p);paintSync();return;
+  }
   // Al conectar puede estar ya a mitad de canción. Sólo esperar si aún no ha empezado.
   const lead=(t.start-Date.now())/1000;
   if(!next&&!radioTrack&&!t.ad&&!(lead>0&&lead<=LAG_MAX))return displayTrack(t,fallback);
@@ -2255,7 +2283,7 @@ function restoreTrack(){
 }
 function paintSync(){
   const panel=$('#syncPanel');
-  const active=!!radioTrack&&!!cur?.id;
+  const active=!!radioTrack&&!!cur?.id&&!radioTrack.exact&&!radioTrack.icy;   // el título leído en el propio audio no se ajusta
   for(const b of document.querySelectorAll('[data-sync]'))b.hidden=!active;
   for(const b of document.querySelectorAll('[data-change]')){
     b.hidden=!active||(!lastChange&&!pendTrack)||!!pendTrack?.t.ad;
@@ -2356,7 +2384,7 @@ function displayTrack(t,fallback,image,restore=false){
 }
 function nowOnAir(a){
   if(cancelMusic||!settings.metadata||a!==audio||a.paused||!online())return;
-  try{cancelMusic=window.OndaMusic?.start(a._url||a.src,cur.name,settings,trackIn)}   // _url: la dirección de la emisora si el audio llega por otra vía
+  try{cancelMusic=window.OndaMusic?.start(a._url||a.src,cur.name,{...settings,icyLive:settings.profile!=='low'},trackIn)}   // _url: la dirección de la emisora si el audio llega por otra vía
   catch{/* La escucha continúa aunque falte el proveedor. */}
 }
 // Cada variante comparte la identidad y el ámbito de la PWA.

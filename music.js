@@ -114,14 +114,41 @@ function sources(u,name,signal,extra,small){
   }
   if(extra){
     const stream=host==='cadena100-cope.flumotion.com'?'https://cadena100-cope-rrcast.flumotion.com/cope/cadena100-low.mp3':u.href;
-    if(!/\.m3u8(?:$|\?)/i.test(stream))add(stream,x=>{
+    const parse=x=>{
       if(path==='/inselradiosommer'&&host.endsWith('.revma.com')){
         const pair=x.split(' - ');if(pair.length===2)return track(pair[0],pair[1]);
       }
       return track(x);
-    },'icy');
+    };
+    if(!/\.m3u8(?:$|\?)/i.test(stream)){add(stream,parse,'icy');Object.assign(list[list.length-1],{stream,parse})}
   }
   return list;
+}
+// ICY en vivo: una sola conexión abierta que lee el título dentro del audio en el momento en que cambia, en lugar de una
+// lectura cada 30 s (que lo daba hasta 30 s tarde). Cada «StreamTitle» que llega es un cambio en el punto exacto del audio.
+const latin=b=>{let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return s};
+async function icyLive(stream,parse,signal,emit){
+  for(let fails=0;!signal.aborted;){
+    try{
+      const r=await fetch(stream,{signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',headers:{'Icy-MetaData':'1'}});
+      if(!r.ok||!r.body)throw new Error('sin audio');
+      const reader=r.body.getReader();let tail='';
+      for(;;){
+        const {value,done}=await reader.read();if(done)break;count(value.byteLength);
+        const data=tail+latin(value),re=/StreamTitle='([^\x00]{0,1024}?)';/gi;let m,end=0;
+        while((m=re.exec(data))){
+          fails=0;end=re.lastIndex;
+          const raw=Uint8Array.from(m[1],x=>x.charCodeAt(0));let txt;
+          try{txt=new TextDecoder('utf-8',{fatal:true}).decode(raw)}catch{txt=new TextDecoder('windows-1252').decode(raw)}
+          emit(parse(txt.trim()));
+        }
+        tail=data.slice(Math.max(end,data.length-1100));   // un bloque puede quedar partido entre dos lecturas
+      }
+    }catch{}
+    if(signal.aborted)return;
+    // se ha cortado (cobertura, la emisora): se vuelve a conectar enseguida, sin las esperas largas de las consultas
+    fails++;await new Promise(ok=>setTimeout(ok,Math.min(20000,2000*fails)));
+  }
 }
 const cache=new Map();
 let nextQuery=0;
@@ -149,11 +176,11 @@ function start(url,name,options,change){
   if(u.protocol!=='https:')return;
   const quality=options.artQuality||'high';
   const controller=new AbortController(),{signal}=controller;
-  let timer,expiry,socket,last='',revision=0,misses=0;
+  let timer,expiry,socket,last='',revision=0,misses=0,live=false,inband=false;   // live: ICY en vivo; inband: el título viene en el propio audio (HLS)
   function show(t){
     if(signal.aborted)return;
     clearTimeout(expiry);
-    if(t)expiry=setTimeout(()=>show(null),socket?480000:180000);
+    if(t&&!live&&!inband)expiry=setTimeout(()=>show(null),socket?480000:180000);   // en vivo sólo avisa al cambiar: una canción larga no caduca
     if(t&&quality==='off')t={...t,art:''};
     const id=t?JSON.stringify(t):'';
     if(last===id)return;
@@ -178,25 +205,32 @@ function start(url,name,options,change){
   // menudo. Leer el nombre dentro del propio audio (ICY) gasta más: como mucho cada 30 s. «period»: el vigilante de los anuncios.
   const period=options.period||({low:30000,auto:15000,high:10000})[options.profile]||15000;
   // «now»: preguntar ya (al volver a primer plano o recuperar la conexión). En segundo plano el iPhone frena y hace fallar
-  // consultas, y cada fallo alarga la espera hasta la siguiente (hasta 8 min): al volver, se pregunta en el momento.
+  // consultas, y cada fallo alarga la espera hasta la siguiente (hasta 1 min): al volver, se pregunta en el momento.
   // la hora de inicio de lo último mostrado: Triton a veces vuelve a dar un momento la canción anterior, y eso se ignora
   let newest=0;
   let polling=false;
   async function poll(){polling=true;try{await pollOnce()}finally{polling=false}}
   async function pollOnce(){
+    if(live||inband)return;
     let result=null;
     const readers=sources(u,name,signal,options.radioIcy!==false,quality==='low');
-    let icy=false,fast=false;
+    let icy=false,fast=false,used=null;
     for(const read of readers){
-      icy=read.icy;fast=!!read.fast;
+      icy=read.icy;fast=!!read.fast;used=read;
       if(signal.aborted)return;
       try{result=await read()}catch{}
       if(result)break;
     }
-    if(signal.aborted)return;
+    if(signal.aborted||inband)return;
+    // la emisora sólo da el título dentro del audio: se queda una conexión abierta leyéndolo (sólo para lo que se oye)
+    if(icy&&result&&options.icyLive&&used?.stream){
+      live=true;show(result);
+      icyLive(used.stream,used.parse,signal,t=>{if(inband||signal.aborted)return;if(t)t.icy=true;show(t||null)});
+      return;
+    }
     if(result?.idle)show(null);
     else if(!(result?.start&&result.start<newest)){show(result||null);if(result?.start)newest=result.start}
-    misses=result?0:Math.min(4,misses+1);
+    misses=result?0:Math.min(1,misses+1);   // sin respuesta (túnel, sin cobertura): se vuelve a preguntar al minuto como mucho, no a los 8 min
     // icyEvery: en el zapping «Solo la que suena», las bandas que no se oyen leen su audio como mucho cada 60 s
     const base=fast&&result&&!result.idle&&!options.period&&options.profile!=='low'?5000:period;
     let wait=Math.max(base,icy?Math.max(options.profile==='low'?60000:30000,options.icyEvery||0):0,misses?30000*2**misses:0);
@@ -225,10 +259,16 @@ function start(url,name,options,change){
   if(isKiss)kiss();
   else poll().catch(()=>{});
   const stop=()=>{controller.abort();clearTimeout(timer);clearTimeout(expiry);socket?.close()};
+  // el título que trae el propio audio (HLS con etiquetas ID3): llega justo cuando suena ese trozo; manda sobre todo lo demás
+  stop.feed=text=>{
+    if(signal.aborted||!text)return;
+    if(!inband){inband=true;clearTimeout(timer)}
+    const t=song(name,text);if(t)t.exact=true;show(t||null);
+  };
   stop.now=()=>{
     if(signal.aborted)return;
     if(isKiss){if(!socket||socket.readyState>1){clearTimeout(timer);kiss()}return}   // la conexión abierta se cayó: se abre otra
-    if(polling)return;misses=0;clearTimeout(timer);poll().catch(()=>{});
+    if(polling||live||inband)return;misses=0;clearTimeout(timer);poll().catch(()=>{});
   };
   return stop;
 }

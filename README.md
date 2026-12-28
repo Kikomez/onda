@@ -32,6 +32,11 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.16 (28-12-2026)
+
+- **Canción de la radio**: en las emisoras que llevan el título dentro del propio audio, el título cambia cuando de verdad empieza la canción, sin ajustes. En las HLS con etiquetas (cada trozo de audio dice qué suena) es exacto. En las MP3 que lo mandan en el audio (como Rock FM), Onda deja de mirarlo cada 30 s: lo lee en el momento en que cambia y lo muestra cuando el reproductor llega a ese punto. En esas emisoras no aparece «Ajustar desfase», porque no hace falta.
+- Si se pierde la cobertura, Onda vuelve a preguntar qué suena al minuto como mucho (antes podía tardar hasta 8 minutos y el título se quedaba congelado, también en la pantalla del coche).
+
 ## Onda 2.7.15 (20-12-2026)
 
 - **Anuncios**: al evitar los anuncios, la emisora no se desconecta: sigue sonando en silencio por detrás y al volver se oye sin conexión nueva. Así, las emisoras que ponen un anuncio al conectar (como Los40 Classic) no lo repiten. Con la pantalla bloqueada el iPhone no lo permite y se hace como antes.
