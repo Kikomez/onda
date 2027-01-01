@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 // VERSIÓN: cada actualización publicada lleva versión y fecha nuevas, aquí, en ?v= de index.html y en APP de sw.js (ver README).
-const VERSION='2.7.19',FECHA='2026-12-28';
+const VERSION='2.7.20',FECHA='2027-01-01';
 const NOVEDADES='El reloj de mesilla estrena Tierra y Ventana, y Ciudad viva sustituye a Vista aérea. Desliza sobre la escena para cambiar la perspectiva o toca la pantalla para elegir el color y el modo noche.';
 const $=s=>document.querySelector(s);
 // un logo de emisora que no carga se quita (sin manejadores en línea: la política de seguridad no los permite)
@@ -12,7 +12,7 @@ const store={get(k,d){try{const v=localStorage.getItem('onda.'+k);return v==null
   set(k,v){const j=JSON.stringify(v);try{localStorage.setItem('onda.'+k,j)}catch{try{store.trim?.();localStorage.setItem('onda.'+k,j)}catch{}}}};
 // La pantalla (index.html) y este código tienen que ser de la misma versión. Si no lo son (p. ej. la pantalla salió de la copia
 // guardada porque internet tardó), se quita la pantalla vieja de la copia y se recarga una vez.
-const BUILD='2719';
+const BUILD='2720';
 (()=>{const m=document.querySelector('meta[name="onda-build"]')?.content;
   // si el navegador no deja guardar nada, no se recarga (no se podría saber si ya se hizo)
   try{if(m===BUILD){sessionStorage.removeItem('onda.rl');return}
@@ -36,6 +36,10 @@ const DB=(()=>{
   const tx=async(st,mode,fn)=>{const d=await open();return new Promise((ok,ko)=>{const t=d.transaction(st,mode),q=fn(t.objectStore(st));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>ko(t.error||new Error('idb'))})};
   return {partKeys:()=>tx('audio','readonly',o=>o.getAllKeys(IDBKeyRange.bound('part:','part;',false,true))),
     get:(st,k)=>tx(st,'readonly',o=>o.get(k)),put:(st,v,k)=>tx(st,'readwrite',o=>k===undefined?o.put(v):o.put(v,k)),
+    // Leer y actualizar en una transacción para conservar otros campos y respetar los borrados.
+    updateFile:(id,patch)=>tx('files','readwrite',o=>{
+      const q=o.get(id);q.onsuccess=()=>{if(q.result)o.put({...q.result,...patch})};
+    }),
     del:(st,k)=>tx(st,'readwrite',o=>o.delete(k)),all:st=>tx(st,'readonly',o=>o.getAll()),clear:st=>tx(st,'readwrite',o=>o.clear())};
 })();
 const online=()=>navigator.onLine!==false;
@@ -165,7 +169,7 @@ const GENRES=[['','Populares'],['@cerca','Cerca de ti'],['pop','Pop'],['rock','R
 let favs=store.get('favs',[]);
 let recents=store.get('recent',[]),favOrder=false,recAll=false;
 const lists={radio:[],fav:favs,files:[],rec:recents};
-let queue=[],qi=-1,cur=null,audio=null,ctx=null,an=null,data=null,playing=false,genre='';
+let queue=[],qi=-1,queueGap=false,cur=null,audio=null,ctx=null,an=null,data=null,playing=false,genre='';
 const isFav=id=>favs.some(f=>f.id===id);
 
 function row(it,i,kind){
@@ -190,6 +194,7 @@ function render(){
   $('#recHead').hidden=!recents.length;
   $('#recHead').innerHTML=`<h2>Recientes</h2><span>${recents.length>4?`<button class="lnk" data-rec="all">${recAll?'Ver menos':'Ver todo ('+recents.length+')'}</button>`:''}<button class="lnk" data-rec="clear">Borrar</button></span>`;
   $('#recList').innerHTML=rv.map((it,i)=>row(it,i,'rec')).join('');
+  if(favs.length<2)favOrder=false;
   $('#favHead').innerHTML=`<h2>Favoritas</h2>${favs.length>1?`<button class="lnk" data-ord="1">${favOrder?'Hecho':'Ordenar'}</button>`:''}`;
   $('#favList').innerHTML=favs.length?favs.map((it,i)=>row(it,i,'fav')).join(''):'<p class="empty">Aún no tienes favoritas. Busca en «Emisoras» y pulsa el corazón de las que quieras tener aquí.</p>';
   paintCar();try{paintZap()}catch{}
@@ -390,7 +395,7 @@ function start(it,mode,src,ext){
     if(it._at&&isFinite(a.duration)&&it._at<a.duration-5)a.currentTime=it._at;
     else if(intro&&!it._ad&&isFinite(a.duration)&&intro<a.duration*.5)a.currentTime=intro; // saltar la sintonía de entrada
     a.defaultPlaybackRate=a.playbackRate=rate();onTime(a,true)},o);
-  a.addEventListener('playing',()=>{if(gapTry?.st===it){gapTry=null;gapDirectN=0}if(!it._gap)gapDirectN=0;a._played=true;a._reloading=false;retries=0;if(k==='radio')nowOnAir(a);lastProg=Date.now();a.playbackRate=rate();setState(true,k==='radio'?'En directo':local&&k==='pod'?'Descargado':'Reproduciendo');msg(it._gap&&gapReturn?gapReturn.msg:'')},o);   // el aviso del relleno se queda
+  a.addEventListener('playing',()=>{if(k==='pod')confirmEpisode(it);if(gapTry?.st===it){gapTry=null;gapDirectN=0}if(!it._gap)gapDirectN=0;a._played=true;a._reloading=false;retries=0;if(k==='radio')nowOnAir(a);lastProg=Date.now();a.playbackRate=rate();setState(true,k==='radio'?'En directo':local&&k==='pod'?'Descargado':'Reproduciendo');msg(it._gap&&gapReturn?gapReturn.msg:'')},o);   // el aviso del relleno se queda
   a.addEventListener('waiting',()=>{$('#liveTx').textContent='Cargando…';setBusy(true)},o);
   // HLS con el título en cada trozo (etiquetas ID3): el iPhone las entrega cuando suena ese trozo. Es el título exacto
   if(k==='radio'&&a.textTracks){
@@ -454,9 +459,10 @@ function start(it,mode,src,ext){
   if(ext&&!ext.paused){logEv('adoptar','el reproductor que ya sonaba');lastProg=Date.now();retries=0;setState(true,'En directo');nowOnAir(a);return}
   $('#liveTx').textContent='Conectando…';setBusy(true);
   logEv('conectar',`${k} · ${mode} · ${(()=>{try{return new URL(a.src).host}catch{return '?'}})()}${isIOS&&a===el1?' · mismo reproductor':''}`);
+  const ticket=picks;
   let tries=0;
   const go=()=>a.play().then(()=>logEv(tries?'play() aceptado al reintentar':'play() aceptado')).catch(e=>{logEv('play() rechazado',e.name);
-    if(a!==audio)return;
+    if(a!==audio||ticket!==picks||!wantPlay)return;
     // la alternativa de los anuncios no puede sonar: mejor la emisora, que seguía por detrás
     if(it._ad&&adReturn&&adKeep){logEv('anuncios','la alternativa no suena: vuelve la emisora');adBack();return}
     // la alternativa o el relleno no pueden sonar (pantalla apagada, otra app con el audio): no se queda en silencio con
@@ -467,9 +473,9 @@ function start(it,mode,src,ext){
     if((it._ad&&adReturn)||(it._gap&&gapReturn)){
       const st=(it._ad?adReturn:gapReturn).station;logEv(it._ad?'anuncios':'sin cobertura','la alternativa no suena: vuelve la emisora');
       if(it._ad){adReturn=null;stopAdWatch()}else gapStop();
-      paintActs();setTimeout(()=>{if(cur===it){progFlag=true;begin(st)}},1500);return}
+      paintActs();setTimeout(()=>{if(cur===it&&a===audio&&wantPlay&&ticket===picks){progFlag=true;begin(st)}},1500);return}
     // con la pantalla apagada, otra app (un aviso del navegador del coche) puede tener el audio unos segundos: se insiste
-    if(e.name==='NotAllowedError'&&document.hidden&&wantPlay&&++tries<=4){setTimeout(()=>{if(a===audio&&wantPlay)go()},3000*tries);return}
+    if(e.name==='NotAllowedError'&&document.hidden&&wantPlay&&++tries<=4){setTimeout(()=>{if(a===audio&&wantPlay&&ticket===picks)go()},3000*tries);return}
     if(e.name==='NotAllowedError'){wantPlay=false;setState(false,'En pausa');msg('Pulsa reproducir para empezar.')}});
   go();
 }
@@ -525,7 +531,7 @@ setInterval(()=>{
   if(Date.now()-lastProg>12000)reconnectSoon();
 },2000);
 
-let progFlag=false;
+let progFlag=false,pendingEpisode=null;
 function begin(it,at,ext){   // ext: un reproductor que ya suena con esta emisora (el del zapping), que Onda adopta tal cual
   const ticket=++picks;   // lo que se estuviera preparando para sonar (un sonido que aún se descarga) ya no debe sonar
   logEv('elige',`${kindOf(it)}${it._ad?' (anuncios)':it._prog?' (programación)':''} · ${it.name}`);
@@ -545,7 +551,7 @@ function begin(it,at,ext){   // ext: un reproductor que ya suena con esta emisor
   if(it!==cur||!streamsFor.length)resetStream(it);
   clearTimeout(reconT);reconT=null;retries=0;
   cur=it;it._at=at||0;S.listen=0;
-  const k=kindOf(it);setMode(k);
+  const k=kindOf(it);pendingEpisode=k==='pod'&&!it._ad?it:null;setMode(k);
   if(!it._ad)store.set('last',k==='file'?null:k==='pod'?lightCh(it):unprog(it));
   addRecent(it);paintSpeed();loadEnv(it);
   showNow(it);render();msg('');
@@ -565,9 +571,17 @@ function begin(it,at,ext){   // ext: un reproductor que ya suena con esta emisor
   else start(it,k==='file'?'blob':(isIOS?'plain':'cors'));
   if(kept){kept.muted=false;logEv('anuncios','vuelve a la emisora que seguía por detrás');if(isIOS&&kept!==el1){const alt=el1;el1=kept;if(!elSpare&&alt)elSpare=alt}}
   if(k==='radio'&&it.id&&!it.manual)fetch(API[0]+'/json/url/'+encodeURIComponent(it.id)).catch(()=>{});
-  if(k==='pod'&&!it._ad){const i=pq.findIndex(e=>e.id===it.id);if(i>=0){pq.splice(i,1);store.set('pq',pq)}if(prog[it.id]?.done)setProg(it,0,it.dur,false);renderPod()}
 }
-function playAt(list,i){const it=list[i];if(!it)return;queue=list;qi=i;begin(it)}
+// Una elección fallida no consume la cola. La reconexión del mismo episodio tampoco.
+function confirmEpisode(it){
+  if(it!==pendingEpisode||cur!==it)return;
+  pendingEpisode=null;
+  const i=pq.findIndex(e=>e.id===it.id);
+  if(i>=0){pq.splice(i,1);store.set('pq',pq)}
+  if(prog[it.id]?.done)setProg(it,0,it.dur,false);
+  renderPod();
+}
+function playAt(list,i){const it=list[i];if(!it)return;queue=list;qi=i;queueGap=false;begin(it)}
 function pauseMain(){
   picks++;
   if(reconT!=null){cancelReconnect();return}
@@ -576,6 +590,7 @@ function pauseMain(){
   else setState(false,'En pausa',kindOf(cur)==='radio');
 }
 function toggle(direct){   // direct: la orden viene del zapping para lo que suena en Onda (aún no ha cambiado a ninguna banda)
+  linkRequest++;
   if(!direct&&window.OndaZap?.active()){window.OndaZap.remote('toggle');return}
   if(!cur){const l=carOn?presets().filter(Boolean):favs.length?favs:lists.radio;if(l.length)playAt(l,0);return}
   ctx?.resume();
@@ -595,9 +610,16 @@ function step(d){
     const stations=presets().filter(Boolean),i=stations.findIndex(x=>x.id===cur?.id);
     if(stations.length)return playAt(stations,i<0?0:(i+d+stations.length)%stations.length);
   }
-  if(kindOf(cur)==='file'&&settings.repeat&&audio?.ended)return begin(cur);
-  if(kindOf(cur)==='file'&&settings.shuffle&&queue.length>1)d=1+Math.floor(Math.random()*(queue.length-1));
-  if(!queue.length)return;playAt(queue,(qi+d+queue.length)%queue.length)}
+  const file=kindOf(cur)==='file';
+  if(!queue.length){
+    if(file&&audio?.ended){wantPlay=false;setState(false,'Terminado')}
+    return;
+  }
+  if(file&&settings.repeat&&audio?.ended&&!queueGap)return begin(cur);
+  if(file&&settings.shuffle&&queue.length>1)d=1+Math.floor(Math.random()*(queue.length-(queueGap?0:1)));
+  if(queueGap&&d>0)d--;
+  playAt(queue,(qi+d+queue.length)%queue.length);
+}
 function skip(d){if(audio&&isFinite(audio.duration)){audio.currentTime=Math.max(0,Math.min(audio.duration-1,audio.currentTime+d));onTime(audio,true)}}
 
 /* progreso, barra y pantalla de bloqueo */
@@ -609,7 +631,7 @@ function onTime(a,force){
   S.prog=t/d;
   if(!dragging){$('#seek').value=Math.round(t/d*1000);$('#seek').style.setProperty('--v',t/d*100+'%');$('#tCur').textContent=fmtT(t);$('#tLeft').textContent='-'+fmtT(d-t)}
   const now=Date.now();
-  if(kindOf(cur)==='pod'&&(force||now-lastSave>5000)&&t>1){lastSave=now;setProg(cur,t,d,false)}
+  if(kindOf(cur)==='pod'&&cur!==pendingEpisode&&(force||now-lastSave>5000)&&t>1){lastSave=now;setProg(cur,t,d,false)}
   const outro=kindOf(cur)==='pod'?podSet(cur.pid).outro||0:0;
   if(outro&&!a._outro&&d-t<=outro&&t>(podSet(cur.pid).intro||0)+60&&!a.paused){a._outro=true;a.pause();epEnded()} // saltar el final
   if(force||now-lastPos>5000){lastPos=now;posState()}
@@ -677,7 +699,13 @@ function toggleFav(it){
   lists.fav=favs;store.set('favs',favs);imageSpace();render();
 }
 $('#favCur')?.addEventListener('click',()=>toggleFav(cur));
-function moveFav(i,d){const j=i+d;if(j<0||j>=favs.length)return;[favs[i],favs[j]]=[favs[j],favs[i]];lists.fav=favs;store.set('favs',favs);imageSpace();render()}
+function moveFav(i,d){
+  const j=i+d;if(j<0||j>=favs.length)return;
+  const current=queue[qi];
+  [favs[i],favs[j]]=[favs[j],favs[i]];
+  if(queue===favs)qi=favs.indexOf(current);
+  lists.fav=favs;store.set('favs',favs);imageSpace();render();
+}
 function onList(e){
   const li=e.target.closest('li');if(!li)return;
   const kind=li.dataset.k,l=lists[kind],i=+li.dataset.i;
@@ -711,10 +739,14 @@ function fileItem(rec){
     sub:[rec.artist,rec.album].filter(Boolean).join(' — ')||fmtMB(rec.size),url:URL.createObjectURL(rec.blob),art:rec.cover?URL.createObjectURL(rec.cover):''};
 }
 async function loadFiles(){
-  try{const all=(await DB.all('files')).sort((a,b)=>a.addedAt-b.addedAt);lists.files=all.map(fileItem);render();
+  try{const all=(await DB.all('files')).sort((a,b)=>a.addedAt-b.addedAt);lists.files=[...all.map(fileItem),...lists.files];render();
     // las canciones guardadas antes de conocer su duración la calculan ahora, de una en una
-    for(const rec of all)if(!rec.dur){const it=lists.files.find(f=>f.id===rec.id);const d=await measureDur(it.url);if(d){rec.dur=d;it.dur=d;DB.put('files',rec).catch(()=>{})}}
+    for(const rec of all)if(!rec.dur){const it=lists.files.find(f=>f.id===rec.id);if(it)await saveDuration(it)}
   }catch{}
+}
+async function saveDuration(it){
+  const dur=await measureDur(it.url);
+  if(dur){it.dur=dur;await DB.updateFile(it.id,{dur}).catch(()=>{})}
 }
 function measureDur(url){return new Promise(ok=>{const a=new Audio();a.preload='metadata';const done=v=>{a.removeAttribute('src');a.load();ok(v)};
   a.onloadedmetadata=()=>done(isFinite(a.duration)?Math.round(a.duration):0);a.onerror=()=>done(0);setTimeout(()=>done(0),15000);a.src=url})}
@@ -732,28 +764,49 @@ function addFiles(fl){
     const rec={id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),blob:f,name:f.name.replace(/\.[^.]+$/,'').replace(/_+/g,' '),size:f.size,addedAt:Date.now()+n};
     const it=fileItem(rec);
     (window.readTags?window.readTags(f):Promise.resolve({})).then(t=>{
+      if(!lists.files.includes(it))return;
       if(t.title)rec.name=it.name=t.title;if(t.artist)rec.artist=it.artist=t.artist;if(t.album)rec.album=it.album=t.album;
       if(t.artist||t.album)it.sub=[t.artist,t.album].filter(Boolean).join(' — ');
       if(t.cover){rec.cover=t.cover;it.art=URL.createObjectURL(t.cover)}
       render();if(cur===it)showNow(it);
-    }).finally(()=>DB.put('files',rec).then(async()=>{if(cur===it&&!curEnv)loadEnv(it);const d=await measureDur(it.url);if(d){rec.dur=it.dur=d;DB.put('files',rec).catch(()=>{})}}).catch(e=>msg(e?.name==='QuotaExceededError'?'No queda espacio para guardar más canciones en este dispositivo.':'No se pudo guardar «'+rec.name+'» para la próxima vez.')));
+    }).finally(async()=>{
+      if(!lists.files.includes(it))return;
+      try{await DB.put('files',rec)}
+      catch(e){msg(e?.name==='QuotaExceededError'?'No queda espacio para guardar más canciones en este dispositivo.':'No se pudo guardar «'+rec.name+'» para la próxima vez.');return}
+      if(!lists.files.includes(it))return;
+      if(cur===it&&!curEnv)loadEnv(it);
+      await saveDuration(it);
+    });
     return it;
   });
   const was=lists.files.length;lists.files=[...lists.files,...add];render();
   if(!playing)playAt(lists.files,was);
 }
+function removeFiles(items){
+  const removed=new Set(items.map(it=>it.id));
+  lists.files=lists.files.filter(f=>!removed.has(f.id));
+  // Si suena la canción eliminada, qi queda en el hueco anterior a la siguiente.
+  if(queue.some(it=>removed.has(it.id))){
+    const before=queue.slice(0,qi).filter(it=>removed.has(it.id)).length;
+    if(removed.has(queue[qi]?.id))queueGap=true;
+    queue=queue.filter(it=>!removed.has(it.id));qi-=before;
+  }
+  for(const it of items)if(cur?.url!==it.url){
+    URL.revokeObjectURL(it.url);if(it.art)URL.revokeObjectURL(it.art);
+  }
+  render();
+}
 function delFile(it){
   if(!it)return;
-  lists.files=lists.files.filter(f=>f!==it);render();
+  removeFiles([it]);
   DB.del('files',it.id).catch(()=>{});
-  if(cur!==it){URL.revokeObjectURL(it.url);if(it.art)URL.revokeObjectURL(it.art)}
   msg(`«${it.name}» quitada de la biblioteca.`);
 }
 document.addEventListener('click',e=>{
   if(e.target.id!=='filesClear')return;
   if(!clearArm){clearArm=true;render();clearT=setTimeout(()=>{clearArm=false;render()},4000);return}
   clearTimeout(clearT);clearArm=false;
-  DB.clear('files').catch(()=>{});lists.files=[];render();msg('Biblioteca de canciones vaciada.');
+  DB.clear('files').catch(()=>{});removeFiles(lists.files);msg('Biblioteca de canciones vaciada.');
 });
 $('#files')?.addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
 const drop=$('#drop');
@@ -1053,7 +1106,7 @@ function setProg(ep,t,d,done){
   store.set('prog',prog);
 }
 const resumeAt=ep=>{const p=prog[ep.id];return p&&!p.done&&p.t>15&&(!p.d||p.t<p.d-20)?p.t-3:0};
-function saveCur(){if(kindOf(cur)==='pod'&&audio&&!audio._finished&&isFinite(audio.duration)&&audio.currentTime>1)setProg(cur,audio.currentTime,audio.duration,false)}
+function saveCur(){if(kindOf(cur)==='pod'&&cur!==pendingEpisode&&audio&&!audio._finished&&isFinite(audio.duration)&&audio.currentTime>1)setProg(cur,audio.currentTime,audio.duration,false)}
 function epEnded(){
   audio._finished=true;
   if(cur?._ad){if(adReturn)adBack();else{wantPlay=false;setState(false,'Terminado')}return}
@@ -1305,19 +1358,24 @@ async function share(it,title){
   try{await navigator.clipboard.writeText(url);msg('Enlace copiado. Pégalo donde quieras.')}catch{msg('Enlace: '+url)}
 }
 $('#share')?.addEventListener('click',()=>share(cur));
+let linkRequest=0;
 async function openLink(){
+  const request=++linkRequest,ticket=picks;
+  const active=()=>request===linkRequest&&ticket===picks;
   const h=new URLSearchParams(location.hash.slice(1));if(!h.has('r')&&!h.has('p'))return;
   history.replaceState(null,'',base());
   if(h.has('r')){
     try{
       const r=await api('/json/stations/byuuid/'+encodeURIComponent(h.get('r')));
+      if(!active())return;
       if(!r?.[0])throw 0;
-      const it=norm(r[0]);saveCur();stop();resetStream(it);wantPlay=false;cur=it;queue=[it];qi=0;setMode('radio');showNow(it);render();
+      const it=norm(r[0]);saveCur();stop();resetStream(it);wantPlay=false;cur=it;queue=[it];qi=0;queueGap=false;setMode('radio');showNow(it);render();
       setState(false,'Listo');msg(`Pulsa reproducir para escuchar «${it.name}».`);
-    }catch{msg('No se ha encontrado la emisora del enlace.')}
+    }catch{if(active())msg('No se ha encontrado la emisora del enlace.')}
   }else{
     const pid=+h.get('p'),eid=h.get('e');
     showTab('tPod');await openShow(pid);
+    if(!active()||pv.view!=='show'||pv.pid!==pid)return;
     const e=eid&&epMap.get('e'+eid);
     if(e){pv.id=e.id;go({view:'ep'})}
     if(matchMedia('(orientation:landscape) and (max-height:540px)').matches)libOpen(true);
@@ -1509,7 +1567,7 @@ function loadEnv(it){
   if(k==='file'){
     if(it.env){curEnv=it.env;return}
     envBusy=envBusy.then(async()=>{const rec=await DB.get('files',it.id).catch(()=>null);if(!rec)return;
-      if(rec.env){it.env=rec.env}else{const e=await computeEnv(rec.blob,/mpeg|mp3/.test(rec.blob.type)||/\.mp3$/i.test(rec.blob.name||''),0).catch(()=>null);if(!e)return;it.env=rec.env=e;DB.put('files',rec).catch(()=>{})}
+      if(rec.env){it.env=rec.env}else{const e=await computeEnv(rec.blob,/mpeg|mp3/.test(rec.blob.type)||/\.mp3$/i.test(rec.blob.name||''),0).catch(()=>null);if(!e)return;it.env=e;DB.updateFile(it.id,{env:e}).catch(()=>{})}
       if(cur===it)curEnv=it.env}).catch(()=>{});
   }else if(k==='pod'&&dls[it.id]){
     envBusy=envBusy.then(async()=>{let e=await DB.get('audio','env:'+it.id).catch(()=>null);
@@ -2262,7 +2320,10 @@ function syncTick(){
 function trackIn(t,fallback,next){
   const text=t?(t.ad?'#ad':trackText(t)):'';
   if(t&&pendTrack?.text===text){
-    Object.assign(pendTrack,{t,fallback});warmTrack(pendTrack);return;
+    Object.assign(pendTrack,{t,fallback});warmTrack(pendTrack);
+    // El propio audio ya confirma la canción que esperaba el ajuste manual.
+    if(t.exact)promote(pendTrack);
+    return;
   }
   pendTrack=null;
   window.OndaLetra?.prepare(null);

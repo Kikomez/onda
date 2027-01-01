@@ -1270,7 +1270,17 @@ function size(){
   DPR=Math.min(3,devicePixelRatio||1);cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);acc=1;
 }
 // pantalla siempre encendida mientras está abierto (iPhone: desde iOS 18.4, en la app instalada)
-async function wake(){try{if(!lock&&navigator.wakeLock&&!document.hidden){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}}catch{lock=null}}
+let wakeRequest=null;
+async function wake(){
+  if(lock||wakeRequest||!navigator.wakeLock||document.hidden||!window.OndaReloj.open)return;
+  const token=wakeRequest={};
+  try{
+    const granted=await navigator.wakeLock.request('screen');
+    if(wakeRequest!==token||document.hidden||!window.OndaReloj.open){await granted.release();return}
+    lock=granted;
+    granted.addEventListener('release',()=>{if(lock===granted)lock=null},{once:true});
+  }catch{}finally{if(wakeRequest===token)wakeRequest=null}
+}
 document.addEventListener('visibilitychange',()=>{if(window.OndaReloj?.open&&!document.hidden)wake()});
 let lastMin=-1,animate=false,npT=0;
 function draw(){
@@ -1293,7 +1303,7 @@ window.OndaReloj={
   show(){face=app.opt('rjFace')||'clasica';if(!FACES.some(f=>f[0]===face))face='clasica';color=+(app.opt('rjColor_'+face)||0);if(!PAL[face][color])color=0;nightMode=app.opt('rjNight')||'auto';secs=app.opt('rjSecs')!==false;
     this.open=true;root.hidden=false;size();paintUi();wake();lastMin=-1;app.theme();
     root.classList.add('ui');clearTimeout(hideT);hideT=setTimeout(()=>root.classList.remove('ui'),5000)},
-  close(){if(!this.open)return;this.open=false;releaseView();root.hidden=true;root.querySelector('.rjSheet').hidden=true;try{lock?.release()}catch{}lock=null;app.theme()},
+  close(){if(!this.open)return;this.open=false;wakeRequest=null;releaseView();root.hidden=true;root.querySelector('.rjSheet').hidden=true;try{lock?.release()}catch{}lock=null;app.theme()},
   // la analógica y el cronógrafo, con el segundero suave, a 30 imágenes por segundo; las demás, dos por segundo
   // (y las paletas, fluidas mientras caen)
   draw(dt){if(!this.open||document.hidden)return;acc+=dt;const fast=(face==='clasica'||face==='crono'||face==='minima'||face==='anillos'||face==='poster')&&secs||animate;if(acc<(fast?(paisajes.includes(face)?1/24:1/30):.5))return;acc=0;draw()},

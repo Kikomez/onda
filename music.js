@@ -205,15 +205,26 @@ function start(url,name,options,change){
   const quality=options.artQuality||'high';
   const controller=new AbortController(),{signal}=controller;
   let timer,expiry,socket,last='',revision=0,misses=0,live=false,inband=false;   // live: ICY en vivo; inband: el título viene en el propio audio (HLS)
+  let current=null;
   function show(t){
     if(signal.aborted)return;
     clearTimeout(expiry);
     if(t&&!live&&!inband)expiry=setTimeout(()=>show(null),socket?480000:180000);   // en vivo sólo avisa al cambiar: una canción larga no caduca
     if(t&&quality==='off')t={...t,art:''};
+    // ID3 puede confirmar un título anunciado antes por la emisora. Mantener el
+    // álbum, la portada y cualquier búsqueda en curso al confirmar la sincronía.
+    if(t?.exact&&current&&current.track.title===t.title&&current.track.artist===t.artist){
+      if(!current.track.exact){
+        current.track.exact=true;
+        change({...current.track,art:current.art},current.retry);
+      }
+      return;
+    }
     const id=t?JSON.stringify({...t,icy:undefined,exact:undefined}):'';   // el mismo título con otra marca no es otra canción (ni otra búsqueda de carátula)
     if(last===id)return;
     last=id;
     const token=++revision;
+    const entry=current=t?{track:t,art:t.art,retry:null}:null;
     const fallback=()=>{
       if(!t||quality==='off'||!options.radioCatalog||signal.aborted||token!==revision)return;
       lookup(t,signal).then(art=>{
@@ -221,11 +232,15 @@ function start(url,name,options,change){
         const sizes=quality==='high'?[1200,500,250]:quality==='low'?[250]:[500,250];
         const attempt=()=>{
           if(!sizes.length||signal.aborted||token!==revision)return;
-          const z=sizes.shift();change({...t,art:art.replace('front-500','front-'+z).replace('/500x500bb.','/'+z+'x'+z+'bb.')},attempt);
+          const z=sizes.shift();
+          entry.art=art.replace('front-500','front-'+z).replace('/500x500bb.','/'+z+'x'+z+'bb.');
+          entry.retry=attempt;
+          change({...t,art:entry.art},attempt);
         };
         attempt();
       }).catch(()=>{});
     };
+    if(entry)entry.retry=fallback;
     change(t,fallback);
     if(t&&!t.art)fallback();
   }

@@ -32,6 +32,17 @@ Reproductor web de radio por internet, podcasts y música local. Sin cuentas, si
 
 Abre la web publicada en Safari → Compartir → «Añadir a pantalla de inicio».
 
+## Onda 2.7.20 (01-01-2027)
+
+- Detener la reproducción o agotar el temporizador cancela la vuelta pendiente a la radio si falló la alternativa de anuncios o el relleno.
+- Los episodios salen de «A continuación» y se reinicia su marca de terminado cuando empiezan a sonar.
+- Si el audio HLS confirma una canción pendiente, se muestra al momento y conserva la carátula.
+- Al cerrar el reloj se libera también el permiso de pantalla encendida que llegue después del cierre.
+- Las canciones eliminadas durante la importación o el análisis permanecen borradas al volver a abrir Onda.
+- Anterior y Siguiente omiten las canciones eliminadas. Si quitas la que suena, puede terminar sin volver a entrar en la cola.
+- Al quedar una sola favorita, se cierra el modo de ordenación. Al reordenar se conserva la posición de la emisora que suena en la nueva lista.
+- Una respuesta tardía de un enlace de radio respeta la selección posterior de otra emisora.
+
 ## Onda 2.7.19 (28-12-2026)
 
 - **Radio con avisos de otras apps (Waze)**: si el teléfono retiene el audio de Onda unos segundos (un aviso de navegación) teniendo audio recibido y conexión, Onda ya no lo toma por una pérdida de cobertura: no corta la emisora ni pone el relleno, y reintenta seguir. Antes, con la pantalla apagada, cambiaba al relleno, el iPhone no lo dejaba sonar y la radio se quedaba parada con «Volver a…».
